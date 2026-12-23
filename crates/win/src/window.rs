@@ -42,7 +42,7 @@ fn handle(hwnd: isize) -> HWND {
     HWND(hwnd as *mut _)
 }
 
-/// Sets the title bar and taskbar icon to mstsc's, when available.
+/// Sets the title bar and taskbar icon to the logo, when the program carries it.
 pub fn set_app_icon(hwnd: isize) {
     let hwnd = handle(hwnd);
     // SAFETY: plain queries and messages; the icons are never destroyed, so the window can keep them.
@@ -428,7 +428,7 @@ mod tests {
     }
 
     #[test]
-    fn app_icon_is_set_when_mstsc_has_it() {
+    fn app_icon_is_set_when_the_program_has_one() {
         let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
         set_app_icon(window.hwnd());
         // SAFETY: the test window is alive.

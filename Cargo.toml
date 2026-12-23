@@ -5,6 +5,7 @@ members = [
     "crates/engine",
     "crates/rdpfile",
     "crates/test-server",
+    "crates/updater",
     "crates/win",
     "crates/ui/*",
 ]
@@ -19,6 +20,8 @@ publish = false
 [workspace.dependencies]
 anyhow = "1"
 async-trait = "0.1"
+aws-lc-rs = "1"
+base64 = "0.22"
 gpui-kit = "=1.1.0"
 image = { version = "0.25", default-features = false }
 ironrdp = { version = "=0.19.0", features = ["input", "pdu"] }
@@ -43,7 +46,11 @@ ironrdp-tls = "=0.3.2"
 log = "0.4"
 raw-window-handle = "0.6"
 rcgen = "0.14"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "system-proxy"] }
 rustls = { version = "0.23", default-features = false }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sha2 = "0.11"
 smallvec = "1"
 tempfile = "3"
@@ -85,6 +92,7 @@ rdpfile = { path = "crates/rdpfile" }
 session = { path = "crates/ui/session" }
 test-server = { path = "crates/test-server" }
 ui-kit = { path = "crates/ui/ui-kit" }
+updater = { path = "crates/updater" }
 win = { path = "crates/win" }
 
 [workspace.lints.clippy]

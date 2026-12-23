@@ -1,7 +1,7 @@
 use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 use gpui_kit::*;
-use image::{Frame, RgbaImage};
+use image::{Frame, RgbaImage, imageops::FilterType};
 use win::icons::Icon;
 
 type Loaded = HashMap<(Icon, u32), Option<Arc<RenderImage>>>;
@@ -9,6 +9,30 @@ type Loaded = HashMap<(Icon, u32), Option<Arc<RenderImage>>>;
 thread_local! {
     /// By icon and physical size. `None` when this Windows does not have the icon.
     static LOADED: RefCell<Loaded> = RefCell::default();
+}
+
+/// Our logo, scaled here: the GPU would leave jagged edges.
+pub fn logo(size: f32, window: &Window) -> AnyElement {
+    thread_local! {
+        static LOADED: RefCell<HashMap<u32, Option<Arc<RenderImage>>>> = RefCell::default();
+    }
+    let physical = (size * window.scale_factor()).round() as u32;
+    let image = LOADED.with_borrow_mut(|loaded| loaded.entry(physical).or_insert_with(|| draw_logo(physical)).clone());
+    match image {
+        Some(image) => img(image).size(px(size)).into_any_element(),
+        None => drawing(Icon::App, size).into_any_element(),
+    }
+}
+
+fn draw_logo(physical: u32) -> Option<Arc<RenderImage>> {
+    const LOGO: &[u8] = include_bytes!("../../../app/assets/icon/rusty-rdc-512.png");
+    let logo = image::load_from_memory(LOGO).ok()?;
+    let mut pixels = logo.resize(physical, physical, FilterType::Lanczos3).into_rgba8();
+    // GPUI wants BGRA.
+    for pixel in pixels.pixels_mut() {
+        pixel.0.swap(0, 2);
+    }
+    Some(Arc::new(RenderImage::new(smallvec::smallvec![Frame::new(pixels)])))
 }
 
 /// Windows' own mstsc icon when this computer has it, else a plain drawing. `size` in logical pixels.

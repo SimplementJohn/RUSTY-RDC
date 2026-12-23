@@ -37,6 +37,7 @@ impl SessionView {
             shared.toggle.clone(),
         ));
         let has_bar = index == 0 && shared.options.settings.connection_bar;
+        theme::follow_windows(window, cx);
         native::hook(hwnd, input.clone());
         let capture = Capture::install(hwnd, {
             let input = input.clone();
@@ -280,7 +281,7 @@ impl Render for SessionView {
             .size_full()
             .overflow_hidden()
             // Around a desktop smaller than the window.
-            .bg(rgb(0x202020))
+            .bg(theme::surround())
             .child(self.picture(placement, client, window, cx))
             .children(self.reconnecting(window, cx))
             .children(self.connection_bar(window, cx))

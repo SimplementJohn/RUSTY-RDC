@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use gpui_kit::{prelude::FluentBuilder, *};
-use ui_kit::i18n::tr;
+use ui_kit::{i18n::tr, theme};
 
 /// Logical pixels.
 pub const WIDTH: f32 = 520.;
@@ -154,7 +154,13 @@ pub fn draw(
             // Windows 10 and 11 both have it.
             .font_family("Segoe MDL2 Assets")
             .text_size(px(10.))
-            .hover(move |style| style.bg(if danger { rgb(0xc42b1c) } else { rgb(0x2a7fc9) }))
+            .hover(move |style| {
+                style.bg(if danger {
+                    theme::close_hover()
+                } else {
+                    theme::bar_hover()
+                })
+            })
             .active(|style| style.opacity(0.8))
             .tooltip(move |_, cx| hint_view(hint, cx))
             .on_click(on_click)
@@ -196,8 +202,8 @@ pub fn draw(
                 .items_center()
                 .rounded_b(px(4.))
                 .overflow_hidden()
-                .bg(rgb(0x0063b1))
-                .text_color(rgb(0xffffff))
+                .bg(theme::bar())
+                .text_color(theme::on_bar())
                 .font_family("Segoe UI")
                 .text_size(px(12.))
                 .child(pin)
@@ -245,7 +251,7 @@ fn signal(round_trip: u32) -> impl IntoElement {
             div()
                 .w(px(3.))
                 .h(px(3. + 3. * index as f32))
-                .bg(rgb(0xffffff))
+                .bg(theme::on_bar())
                 .when(index >= lit, |bar| bar.opacity(0.35))
         }))
         .tooltip(move |_, cx| hint_view(quality_text(round_trip), cx))
@@ -266,9 +272,9 @@ impl Render for Hint {
             .py(px(4.))
             .rounded(px(4.))
             .border_1()
-            .border_color(rgb(0xe5e5e5))
-            .bg(rgb(0xf9f9f9))
-            .text_color(rgb(0x1b1b1b))
+            .border_color(theme::hint_border())
+            .bg(theme::hint())
+            .text_color(theme::hint_text())
             .font_family("Segoe UI")
             .text_size(px(12.))
             .child(self.0.clone())

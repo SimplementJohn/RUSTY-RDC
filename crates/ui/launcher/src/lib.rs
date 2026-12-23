@@ -1,4 +1,4 @@
-//! The main window: collapsed form, and the five option tabs. It edits [`Settings`] and asks `app` for the rest.
+//! The main window: collapsed form, and the option tabs. It edits [`Settings`] and asks `app` for the rest.
 
 mod banner;
 mod layout;
@@ -27,6 +27,34 @@ pub struct Environment {
     pub sizes: Vec<(u16, u16)>,
 }
 
+/// What the GitHub tab shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Updates {
+    /// Of the running program, with its architecture.
+    pub version: SharedString,
+    pub automatic: bool,
+    pub state: UpdateState,
+    /// The project has a Buy Me a Coffee page.
+    pub donations: bool,
+}
+
+/// The texts are version numbers.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum UpdateState {
+    /// Not checked yet.
+    #[default]
+    Unknown,
+    Checking,
+    Latest,
+    /// There is one, which this program cannot install itself: the button opens its page.
+    Available(SharedString),
+    Downloading(SharedString),
+    /// Installed: the next start runs it.
+    Ready(SharedString),
+    CheckFailed,
+    InstallFailed(SharedString),
+}
+
 pub enum LauncherEvent {
     Connect,
     /// The address changed: `app` refreshes the environment and the user name.
@@ -40,6 +68,16 @@ pub enum LauncherEvent {
     MoreResources,
     GatewaySettings,
     Help,
+    OpenProject,
+    ReportProblem,
+    Donate,
+    AutomaticUpdates(bool),
+    /// Already applied: `app` saves it.
+    AppearanceChanged(theme::Appearance),
+    CheckForUpdates,
+    OpenRelease,
+    /// Starts the new version in place of this one.
+    Restart,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,15 +87,17 @@ pub enum Tab {
     LocalResources,
     Experience,
     Advanced,
+    GitHub,
 }
 
 impl Tab {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::General,
         Self::Display,
         Self::LocalResources,
         Self::Experience,
         Self::Advanced,
+        Self::GitHub,
     ];
 
     fn title(self) -> &'static str {
@@ -67,6 +107,7 @@ impl Tab {
             Self::LocalResources => tr("Ressources locales", "Local Resources"),
             Self::Experience => tr("Expérience", "Experience"),
             Self::Advanced => tr("Avancé", "Advanced"),
+            Self::GitHub => "GitHub",
         }
     }
 }
@@ -74,6 +115,7 @@ impl Tab {
 pub struct Launcher {
     settings: Settings,
     environment: Environment,
+    updates: Updates,
     address: Entity<TextField>,
     username: Entity<TextField>,
     /// `None` when collapsed.
@@ -88,7 +130,14 @@ impl Launcher {
     pub const COLLAPSED: (f32, f32) = (405.0, 213.0);
     pub const EXPANDED: (f32, f32) = (405.0, 454.0);
 
+    /// Client size of the window in the current style.
+    pub fn window_size(expanded: bool) -> Size<Pixels> {
+        let (width, height) = if expanded { Self::EXPANDED } else { Self::COLLAPSED };
+        size(px(width), px(height))
+    }
+
     pub fn new(settings: Settings, environment: Environment, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        theme::follow_windows(window, cx);
         let recent = environment.recent.clone();
         let address = cx.new(|cx| TextField::new(cx).history(recent));
         let username = cx.new(TextField::new);
@@ -112,6 +161,7 @@ impl Launcher {
         let mut this = Self {
             settings,
             environment,
+            updates: Updates::default(),
             address,
             username,
             tab: None,
@@ -140,6 +190,11 @@ impl Launcher {
         }
         self.environment = environment;
         self.sync_fields(cx);
+        cx.notify();
+    }
+
+    pub fn set_updates(&mut self, updates: Updates, cx: &mut Context<Self>) {
+        self.updates = updates;
         cx.notify();
     }
 
@@ -232,6 +287,7 @@ impl Launcher {
             Tab::LocalResources => self.local_resources_page(window, cx),
             Tab::Experience => self.experience_page(window, cx),
             Tab::Advanced => self.advanced_page(window, cx),
+            Tab::GitHub => self.github_page(window, cx),
         };
         let this = cx.entity();
         let tabs = tabs(
@@ -261,7 +317,7 @@ impl Launcher {
                     .top(px(20.))
                     .right(px(-2.))
                     .bottom(px(-1.))
-                    .bg(rgb(0xf3f3f3)),
+                    .bg(theme::tab()),
             )
             .child(tabs)
     }

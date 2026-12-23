@@ -59,7 +59,10 @@ fn read(response: Response, limit: u64) -> Result<Vec<u8>, Error> {
 
 /// `None`: `running` is the newest version, or nothing was released yet.
 pub fn check(running: &str) -> Result<Option<Release>, Error> {
-    let response = client()?.get(LATEST).header("Accept", "application/vnd.github+json").send()?;
+    let response = client()?
+        .get(LATEST)
+        .header("Accept", "application/vnd.github+json")
+        .send()?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
     }
@@ -83,7 +86,11 @@ fn newer(running: &str, feed: &[u8]) -> Result<Option<Release>, Error> {
             .map(|asset| asset.browser_download_url.clone())
             .ok_or_else(|| Error::Feed(format!("{name} is missing from the release")))
     };
-    Ok(Some(Release { program: url(&name)?, signature: url(&format!("{name}.sig"))?, version }))
+    Ok(Some(Release {
+        program: url(&name)?,
+        signature: url(&format!("{name}.sig"))?,
+        version,
+    }))
 }
 
 /// The new program, only once its signature is verified.
@@ -104,7 +111,9 @@ mod tests {
     fn feed(tag: &str, names: &[String]) -> Vec<u8> {
         let assets: Vec<_> = names
             .iter()
-            .map(|name| serde_json::json!({ "name": name, "browser_download_url": format!("https://x.example/{name}") }))
+            .map(
+                |name| serde_json::json!({ "name": name, "browser_download_url": format!("https://x.example/{name}") }),
+            )
             .collect();
         serde_json::to_vec(&serde_json::json!({ "tag_name": tag, "assets": assets })).unwrap()
     }
@@ -116,7 +125,13 @@ mod tests {
 
     #[test]
     fn only_a_higher_version_is_an_update() {
-        assert_eq!(newer("0.2.0", &feed("v0.10.0", &names("0.10.0"))).unwrap().unwrap().version, Version::new(0, 10, 0));
+        assert_eq!(
+            newer("0.2.0", &feed("v0.10.0", &names("0.10.0")))
+                .unwrap()
+                .unwrap()
+                .version,
+            Version::new(0, 10, 0)
+        );
         assert!(newer("0.10.0", &feed("v0.10.0", &names("0.10.0"))).unwrap().is_none());
         assert!(newer("0.10.0", &feed("v0.2.0", &names("0.2.0"))).unwrap().is_none());
         assert!(newer("0.2.0-rc.1", &feed("v0.2.0", &names("0.2.0"))).unwrap().is_some());

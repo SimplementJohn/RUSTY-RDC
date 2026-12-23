@@ -8,7 +8,11 @@ use crate::Error;
 /// What the release workflow signs. Naming the version and architecture stops an old or foreign signed build from
 /// being offered as a newer one. Keep in step with `.github/workflows/build.yml`.
 fn message(version: &Version, arch: &str, program: &[u8]) -> String {
-    let hash: String = digest(&SHA256, program).as_ref().iter().map(|byte| format!("{byte:02x}")).collect();
+    let hash: String = digest(&SHA256, program)
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     format!("rusty-rdc update v{version} {arch} sha256:{hash}\n")
 }
 

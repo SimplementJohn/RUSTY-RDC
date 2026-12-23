@@ -176,6 +176,7 @@ pub fn open<T: 'static, V: Render>(
                         should_close.settle(None, cx);
                         true
                     });
+                    theme::follow_windows(window, cx);
                     let focus = cx.focus_handle();
                     focus.focus(window, cx);
                     let cancel = answer.cancel();

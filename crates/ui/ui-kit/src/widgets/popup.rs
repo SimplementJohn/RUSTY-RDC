@@ -41,7 +41,7 @@ pub fn popup(popup: Popup, window: &Window) -> AnyElement {
     let rows = options.iter().enumerate().map(|(index, option)| {
         let active = highlighted == Some(index);
         let on_pick = on_pick.clone();
-        let color = if active { theme::field() } else { theme::text() };
+        let color = if active { theme::on_selection() } else { theme::text() };
         div()
             .id(index)
             .flex_none()
@@ -49,8 +49,8 @@ pub fn popup(popup: Popup, window: &Window) -> AnyElement {
             .pt(px(1.))
             .px(px(3.))
             .overflow_hidden()
-            .bg(if active { theme::selection() } else { theme::field() })
-            .hover(|row| if active { row } else { row.bg(rgb(0xe0eef9)) })
+            .bg(if active { theme::selection() } else { theme::popup() })
+            .hover(|row| if active { row } else { row.bg(theme::row_hover()) })
             // Wide enough never to wrap: the row cuts it.
             .child(div().w(px(2000.)).child(Paragraph::new(option.clone(), color)))
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
@@ -69,9 +69,9 @@ pub fn popup(popup: Popup, window: &Window) -> AnyElement {
         .flex_col()
         .overflow_y_scroll()
         .track_scroll(scroll)
-        .bg(theme::field())
+        .bg(theme::popup())
         .border_1()
-        .border_color(rgb(0x8a8a8a))
+        .border_color(theme::popup_border())
         .on_mouse_down_out(move |event, window, cx| {
             // A click on the owner closes the list there.
             if !owner.contains(&event.position) {
@@ -94,7 +94,14 @@ pub fn chevron(enabled: bool) -> impl IntoElement {
             arrow.line_to(bounds.origin + point(px(4.5), px(4.5)));
             arrow.line_to(bounds.origin + point(px(8.5), px(0.5)));
             if let Ok(arrow) = arrow.build() {
-                window.paint_path(arrow, rgb(if enabled { 0x707070 } else { 0xb0b0b0 }));
+                window.paint_path(
+                    arrow,
+                    if enabled {
+                        theme::arrow()
+                    } else {
+                        theme::disabled_arrow()
+                    },
+                );
             }
         },
     )

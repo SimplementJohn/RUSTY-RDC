@@ -1,4 +1,5 @@
-//! Icons read at run time from this computer's own `mstsc`. None is copied into the repository.
+//! Icons read at run time from this computer's own `mstsc`, except the logo, which is ours. None of Microsoft's is
+//! copied into the repository.
 
 use windows::{
     Win32::{
@@ -38,6 +39,7 @@ pub struct Bitmap {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Icon {
+    /// The logo, from the resources of the running program. Examples and tests have none.
     App,
     LogonSettings,
     ConnectionFile,
@@ -55,6 +57,8 @@ pub enum Icon {
 }
 
 enum Source {
+    /// Icon group in the running program.
+    Program(u16),
     /// Icon group in `mstsc.exe`.
     Mstsc(u16),
     /// Windows' own message icons: `mstsc` only has small ones.
@@ -63,7 +67,7 @@ enum Source {
 
 fn source(icon: Icon) -> Source {
     match icon {
-        Icon::App => Source::Mstsc(101),
+        Icon::App => Source::Program(1),
         Icon::LogonSettings => Source::Mstsc(13007),
         Icon::ConnectionFile => Source::Mstsc(13005),
         Icon::DisplayConfig => Source::Mstsc(13002),
@@ -90,6 +94,7 @@ pub(crate) fn load_handle(icon: Icon, size: u32) -> Option<IconHandle> {
     // Icon files hold nothing larger.
     let size = size.clamp(1, 256);
     match source(icon) {
+        Source::Program(id) => Library::program()?.icon(id, size),
         Source::Mstsc(id) => Library::system("mstsc.exe")?.icon(id, size),
         Source::Stock(id) => stock_icon(id, size),
     }
@@ -120,16 +125,19 @@ impl Library {
         // SAFETY: the buffer is valid for its whole length.
         let length = unsafe { GetSystemDirectoryW(Some(&mut directory)) } as usize;
         let path = format!("{}\\{name}", String::from_utf16_lossy(directory.get(..length)?));
-        // SAFETY: the path is a valid string. Windows redirects to the .mun file that holds the icons.
-        unsafe {
-            LoadLibraryExW(
-                &HSTRING::from(path),
-                None,
-                LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE,
-            )
-        }
-        .ok()
-        .map(Self)
+        // Windows redirects to the .mun file that holds the icons.
+        Self::open(&HSTRING::from(path))
+    }
+
+    fn program() -> Option<Self> {
+        Self::open(&HSTRING::from(std::env::current_exe().ok()?.as_os_str()))
+    }
+
+    fn open(path: &HSTRING) -> Option<Self> {
+        // SAFETY: the path is a valid string.
+        unsafe { LoadLibraryExW(path, None, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE) }
+            .ok()
+            .map(Self)
     }
 
     fn icon(&self, group: u16, size: u32) -> Option<IconHandle> {

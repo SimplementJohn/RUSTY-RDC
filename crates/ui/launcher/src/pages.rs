@@ -1,9 +1,10 @@
-//! The five option tabs. Rectangles are those of the mstsc dialogs, in dialog units.
+//! The option tabs. Rectangles are those of the mstsc dialogs, in dialog units. The GitHub tab is ours.
 
 mod advanced;
 mod display;
 mod experience;
 mod general;
+mod github;
 mod local_resources;
 
 use gpui_kit::*;

@@ -383,7 +383,7 @@ impl TextField {
         };
         let paint_color = |index: usize| {
             if selection.contains(&index) {
-                theme::field()
+                theme::on_selection()
             } else {
                 color
             }
@@ -455,9 +455,9 @@ impl Render for TextField {
 
         let combo = self.history.is_some();
         let (background, border) = match (self.enabled, focused) {
-            (false, _) => (theme::page(), rgb(0xececec)),
+            (false, _) => (theme::page(), theme::disabled_field_border()),
             (true, true) => (theme::field(), theme::focus_border()),
-            (true, false) => (theme::field(), rgb(0x8a8a8a)),
+            (true, false) => (theme::field(), theme::field_border()),
         };
         let field = cx.entity();
         let measured = field.clone();

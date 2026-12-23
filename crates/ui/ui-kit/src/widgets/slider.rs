@@ -132,18 +132,22 @@ fn paint(bounds: Bounds<Pixels>, max: usize, value: usize, enabled: bool, window
     window.paint_quad(quad(
         at(8., 8., width - 16., 4.),
         px(0.),
-        rgb(0xe7eaea),
+        theme::track(),
         px(1.),
-        rgb(0xd6d6d6),
+        theme::track_border(),
         BorderStyle::Solid,
     ));
     for position in 0..=max {
         let height = if position == 0 || position == max { 4. } else { 3. };
-        window.paint_quad(fill(at(middle(position), 22., 1., height), rgb(0xc4c4c4)));
+        window.paint_quad(fill(at(middle(position), 22., 1., height), theme::tick()));
     }
 
     // The thumb points at its tick.
-    let color = if enabled { theme::accent() } else { rgb(0xcccccc) };
+    let color = if enabled {
+        theme::accent()
+    } else {
+        theme::disabled_thumb()
+    };
     let left = middle(value) - 5.;
     window.paint_quad(fill(at(left, 2., 11., 14.), color));
     let mut tip = PathBuilder::fill();

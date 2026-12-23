@@ -29,9 +29,12 @@ impl Paths {
 /// Puts a verified program in place of the running one, which goes on until it quits.
 pub fn install(paths: &Paths, program: &[u8]) -> io::Result<()> {
     let mut staged = fs::File::create(&paths.staged)?;
-    staged.write_all(program).and_then(|()| staged.sync_all()).inspect_err(|_| {
-        let _ = fs::remove_file(&paths.staged);
-    })?;
+    staged
+        .write_all(program)
+        .and_then(|()| staged.sync_all())
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&paths.staged);
+        })?;
     drop(staged);
     if paths.previous.exists() {
         fs::remove_file(&paths.previous)?;

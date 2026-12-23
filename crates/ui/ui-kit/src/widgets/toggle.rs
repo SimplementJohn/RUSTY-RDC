@@ -32,7 +32,7 @@ pub fn checkbox(
                 tick.line_to(bounds.origin + point(px(5.5), px(8.5)));
                 tick.line_to(bounds.origin + point(px(9.5), px(4.5)));
                 if let Ok(tick) = tick.build() {
-                    window.paint_path(tick, rgb(0xffffff));
+                    window.paint_path(tick, theme::on_accent());
                 }
             },
         )
@@ -60,7 +60,7 @@ pub fn radio(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    let dot = selected.then(|| div().absolute().inset(px(4.)).rounded_full().bg(rgb(0xffffff)));
+    let dot = selected.then(|| div().absolute().inset(px(4.)).rounded_full().bg(theme::on_accent()));
     let mark = mark(selected, enabled).rounded_full().children(dot);
     toggle(
         id.into(),
@@ -76,9 +76,9 @@ pub fn radio(
 fn mark(on: bool, enabled: bool) -> Div {
     let (background, border) = match (on, enabled) {
         (true, true) => (theme::accent(), None),
-        (true, false) => (rgb(0xc5c5c5), None),
-        (false, true) => (rgb(0xf3f3f3), Some(rgb(0x626262))),
-        (false, false) => (rgb(0xf9f9f9), Some(rgb(0xc5c5c5))),
+        (true, false) => (theme::disabled_mark_border(), None),
+        (false, true) => (theme::mark(), Some(theme::mark_border())),
+        (false, false) => (theme::disabled_mark(), Some(theme::disabled_mark_border())),
     };
     div()
         .relative()

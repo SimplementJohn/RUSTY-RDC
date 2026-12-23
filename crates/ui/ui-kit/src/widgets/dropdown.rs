@@ -97,9 +97,17 @@ pub fn dropdown(
         .items_center()
         .rounded(px(3.))
         .border_1()
-        .border_color(if enabled { rgb(0xd2d2d2) } else { rgb(0xe5e5e5) })
-        .bg(if enabled { theme::control() } else { rgb(0xf5f5f5) })
-        .when(enabled, |this| this.hover(|style| style.bg(rgb(0xf6f6f6))))
+        .border_color(if enabled {
+            theme::list_border()
+        } else {
+            theme::disabled_border()
+        })
+        .bg(if enabled {
+            theme::control()
+        } else {
+            theme::disabled_control()
+        })
+        .when(enabled, |this| this.hover(|style| style.bg(theme::list_hover())))
         .child(
             canvas(
                 move |bounds, _, cx| state.update(cx, |state, _| state.bounds = bounds),
@@ -126,7 +134,7 @@ pub fn dropdown(
                 .right(px(2.))
                 .bottom(px(-1.))
                 .h(px(1.))
-                .when(enabled, |edge| edge.bg(rgb(0xbcbcbc))),
+                .when(enabled, |edge| edge.bg(theme::list_edge())),
         )
         .children((ring && open.is_none()).then(|| {
             div()

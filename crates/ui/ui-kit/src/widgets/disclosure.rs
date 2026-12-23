@@ -35,11 +35,11 @@ pub fn disclosure(
 
     let (text, underlined) = parse_label(label);
     let color = if enabled { theme::text() } else { theme::disabled_text() };
-    let half = |from: u32, to: u32| {
+    let half = |from: Rgba, to: Rgba| {
         div().w_full().h_1_2().bg(linear_gradient(
             180.,
-            linear_color_stop(rgb(from), 0.),
-            linear_color_stop(rgb(to), 1.),
+            linear_color_stop(from, 0.),
+            linear_color_stop(to, 1.),
         ))
     };
     let arrow = canvas(
@@ -53,7 +53,7 @@ pub fn disclosure(
             arrow.line_to(bounds.origin + point(px(8.5), px(tip)));
             arrow.close();
             if let Ok(arrow) = arrow.build() {
-                window.paint_path(arrow, rgb(0x2f4a9c));
+                window.paint_path(arrow, theme::round_arrow());
             }
         },
     );
@@ -71,16 +71,16 @@ pub fn disclosure(
                 .rounded_full()
                 .overflow_hidden()
                 .border_1()
-                .border_color(rgb(0xa3b0db))
-                .bg(rgb(0xe4e9e6))
+                .border_color(theme::round_border())
+                .bg(theme::round_face())
                 .child(
                     div()
                         .absolute()
                         .inset(px(1.))
                         .rounded_full()
                         .overflow_hidden()
-                        .child(half(0xfdfefe, 0xdce2df))
-                        .child(half(0xd3dad6, 0xe9efeb)),
+                        .child(half(theme::round_top(), theme::round_above_middle()))
+                        .child(half(theme::round_below_middle(), theme::round_bottom())),
                 )
                 .child(arrow.absolute().inset(px(-1.))),
         )

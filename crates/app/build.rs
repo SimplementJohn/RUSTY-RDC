@@ -12,7 +12,10 @@ fn main() {
     let numbers = version.split('-').next().unwrap_or_default().replace('.', ",");
     embed_resource::compile(
         "assets/icon/app.rc",
-        [format!("APP_VERSION=\"{version}\""), format!("APP_VERSION_NUMBERS={numbers},0")],
+        [
+            format!("APP_VERSION=\"{version}\""),
+            format!("APP_VERSION_NUMBERS={numbers},0"),
+        ],
     )
     .manifest_optional()
     .expect("the icon and version resources compile");

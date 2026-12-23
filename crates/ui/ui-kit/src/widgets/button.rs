@@ -38,11 +38,15 @@ pub fn button(
 
     let group = SharedString::from(format!("button-{id}"));
     let (background, border, shade) = if !enabled {
-        (rgb(0xf5f5f5), rgb(0xe5e5e5), rgb(0xe5e5e5))
+        (
+            theme::disabled_control(),
+            theme::disabled_border(),
+            theme::disabled_border(),
+        )
     } else if default {
-        (theme::control(), theme::focus_border(), rgb(0x006bbe))
+        (theme::control(), theme::focus_border(), theme::default_edge())
     } else {
-        (theme::control(), theme::control_border(), rgb(0xbababa))
+        (theme::control(), theme::control_border(), theme::control_edge())
     };
     div()
         .id(id)
@@ -69,9 +73,13 @@ pub fn button(
                 .bg(background)
                 .when(enabled, |face| {
                     face.group_hover(group.clone(), |style| {
-                        style.bg(rgb(0xe0eef9)).border_color(theme::focus_border())
+                        style.bg(theme::button_hover()).border_color(theme::focus_border())
                     })
-                    .group_active(group, |style| style.bg(rgb(0xcce4f7)).border_color(rgb(0x005499)))
+                    .group_active(group, |style| {
+                        style
+                            .bg(theme::button_pressed())
+                            .border_color(theme::button_pressed_border())
+                    })
                 })
                 .child(caption(label, enabled, window, cx).align(TextAlign::Center))
                 // The darker edge under the button.

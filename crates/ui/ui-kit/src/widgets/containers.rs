@@ -54,7 +54,7 @@ pub fn tabs(
 ) -> AnyElement {
     let id = id.into();
     let (focus, ring) = use_focus(&id, true, window, cx);
-    let edge = rgb(0xe5e5e5);
+    let edge = theme::tab_border();
     let count = titles.len().max(1);
     let switch = {
         let on_change = on_change.clone();
@@ -97,7 +97,7 @@ pub fn tabs(
                     .w(width)
                     .h(px(18.))
                     .border_l(px(first_edge))
-                    .bg(rgb(0xf3f3f3))
+                    .bg(theme::tab())
                     .child(div().absolute().top(px(2.)).left(px(6. - first_edge)).child(title))
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| on_change(index, window, cx)),
             );
