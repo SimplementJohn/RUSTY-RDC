@@ -4,11 +4,13 @@ What we are building, in order. No dates.
 
 ## 0.1: a client you can use every day
 
+Released as an early version. The open boxes are written and wait for a check against a real Windows host.
+
 - [x] Launcher with its tabs, `.rdp` files, history
 - [ ] Sessions: sign-in, certificates, resize, full screen, several monitors, keyboard
 - [ ] Clipboard, sound, microphone, drives, printers, ports, smart cards, WebAuthn
 - [ ] Remote Desktop gateway, automatic reconnection
-- [ ] Command line of `mstsc`
+- [x] Command line of `mstsc`
 - [ ] **Verified against real Windows hosts.** Version 0.1.0 is an early version released before that, and says so
 
 ## Later
