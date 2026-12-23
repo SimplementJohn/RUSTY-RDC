@@ -21,7 +21,7 @@ The build is described in the [README](README.md#build-from-source). The everyda
 
 ## When a PR is ready for review
 
-The `PR gate` check reads the pull requests of contributors once they are not drafts. If something is missing, it says so in a comment, sets `status: needs info` and turns the PR back into a draft. Add what is missing, then mark it ready again. The rules:
+The `PR gate` check reads the pull requests of contributors once they are not drafts. If something is missing, the check fails, and its page lists what to add. Edit the description or push, and it runs again. The rules:
 
 | Gate | Rule |
 |---|---|

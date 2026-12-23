@@ -76,4 +76,4 @@ A new option of an `.rdp` file usually touches `rdpfile` (key and type), `launch
 3. Title: `type(scope): message`, from the user's view.
 4. Fill in the Summary and Tests sections of the template. Tests says what ran and what did not. Never write that something works if you did not run it.
 5. A change under `crates/ui/` in a `src/` folder needs a screenshot taken with `--demo`. No visible change: tick `- [x] No visible change` and say why.
-6. Check the PR gate's comment, or run `python .github/scripts/pr_gate.py --dry-run <PR number>`. The labels `gate: no visual` and `gate: skip` are for maintainers only.
+6. Look at the `Ready for review` check, or run `python .github/scripts/pr_gate.py --dry-run <PR number>`. The labels `gate: no visual` and `gate: skip` are for maintainers only.
