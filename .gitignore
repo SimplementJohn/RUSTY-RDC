@@ -1,0 +1,7 @@
+/target
+/img/
+*.rdp
+!crates/rdpfile/tests/fixtures/*.rdp
+Thumbs.db
+*.log
+*.pdb

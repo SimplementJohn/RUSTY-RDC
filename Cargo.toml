@@ -1,0 +1,102 @@
+[workspace]
+members = [
+    "crates/app",
+    "crates/credentials",
+    "crates/engine",
+    "crates/rdpfile",
+    "crates/test-server",
+    "crates/win",
+    "crates/ui/*",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+async-trait = "0.1"
+gpui-kit = "=1.1.0"
+image = { version = "0.25", default-features = false }
+ironrdp = { version = "=0.19.0", features = ["input", "pdu"] }
+ironrdp-cfg = "=0.5.0"
+ironrdp-client = { version = "=0.3.0", features = [
+    "clipboard",
+    "easy-print",
+    "gateway",
+    "rdpdr",
+    "remote-guard",
+    "rustls",
+    "smartcard",
+    "sound",
+    "video",
+    "webauthn",
+] }
+ironrdp-cliprdr-native = "=0.10.0"
+ironrdp-propertyset = "=0.1.1"
+ironrdp-rdpdr-native = "=0.10.0"
+ironrdp-tls = "=0.3.2"
+log = "0.4"
+raw-window-handle = "0.6"
+rcgen = "0.14"
+rustls = { version = "0.23", default-features = false }
+smallvec = "1"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "io-util", "sync"] }
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security_Credentials",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+zeroize = "1"
+
+credentials = { path = "crates/credentials" }
+dialogs = { path = "crates/ui/dialogs" }
+engine = { path = "crates/engine" }
+launcher = { path = "crates/ui/launcher" }
+rdpfile = { path = "crates/rdpfile" }
+session = { path = "crates/ui/session" }
+test-server = { path = "crates/test-server" }
+ui-kit = { path = "crates/ui/ui-kit" }
+win = { path = "crates/win" }
+
+[workspace.lints.clippy]
+todo = "warn"
+dbg_macro = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+# Pixel loops: unusable unoptimised.
+[profile.dev.package.engine]
+opt-level = 2
+

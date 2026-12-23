@@ -1,0 +1,6 @@
+//! Theme and plain widgets that look like the Windows common controls of mstsc. Nothing here knows about RDP.
+
+pub mod i18n;
+pub mod icon;
+pub mod theme;
+pub mod widgets;

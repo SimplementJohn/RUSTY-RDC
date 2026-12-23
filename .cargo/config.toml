@@ -1,0 +1,7 @@
+# aws-lc-rs (rustls) assembles with NASM on Windows x64. The prebuilt objects it ships avoid
+# asking every contributor to install NASM. Ignored on ARM64.
+[env]
+AWS_LC_SYS_PREBUILT_NASM = "1"
+
+[alias]
+t = "test --workspace"
