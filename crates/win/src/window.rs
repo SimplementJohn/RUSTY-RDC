@@ -322,6 +322,19 @@ pub fn set_client_size(hwnd: isize, width: u32, height: u32) {
     }
 }
 
+/// Puts a window in the middle of its monitor.
+pub fn center(hwnd: isize) {
+    let (Some(rect), Some(monitor)) = (window_rect(handle(hwnd)), crate::monitors::of_window(hwnd)) else {
+        return;
+    };
+    let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
+    let left = monitor.left + (monitor.width as i32 - width) / 2;
+    let top = monitor.top + (monitor.height as i32 - height) / 2;
+    let flags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE;
+    // SAFETY: fails harmlessly on an invalid window.
+    _ = unsafe { SetWindowPos(handle(hwnd), None, left, top, 0, 0, flags) };
+}
+
 /// Shows a window in front, or hides it from the screen and the taskbar.
 pub fn set_visible(hwnd: isize, visible: bool) {
     // SAFETY: both fail harmlessly on an invalid window.

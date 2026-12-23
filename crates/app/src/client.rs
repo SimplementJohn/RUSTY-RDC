@@ -211,10 +211,19 @@ impl Client {
                     return;
                 }
             };
-            let hwnd = window.update(cx, |_, window, _| win::window::hwnd(window)).unwrap_or(0);
+            let size = Launcher::window_size(false);
+            let Ok((hwnd, width, height)) = window.update(cx, |_, window, _| {
+                let physical = |length: Pixels| (length.as_f32() * window.scale_factor()).round() as u32;
+                (win::window::hwnd(window), physical(size.width), physical(size.height))
+            }) else {
+                return;
+            };
             // Windows calls GPUI back in these: no update may be running.
             win::window::set_app_icon(hwnd);
             win::window::show_disabled_maximize(hwnd);
+            // GPUI applies its own size only to windows it shows itself.
+            win::window::set_client_size(hwnd, width, height);
+            win::window::center(hwnd);
             if tab.is_some() {
                 _ = window.update(cx, |_, window, cx| {
                     view.update(cx, |view, cx| view.show_options(tab, window, cx));
