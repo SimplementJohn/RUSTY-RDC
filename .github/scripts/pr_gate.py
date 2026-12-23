@@ -1,7 +1,7 @@
 """Checks whether a pull request is ready for review (CONTRIBUTING.md, "When a PR is ready for review").
 
-Run by .github/workflows/pr-gate.yml under pull_request_target: it reads the PR as data
-through the API and never checks out or runs code from the PR.
+Run by .github/workflows/pr-gate.yml: it reads the PR as data through the API and never checks out or runs code from
+the PR. GitHub gives a pull request from a fork a read-only token: the answer is then only in the result of the check.
 
 Locally, after opening a PR or before marking it ready again: `python3 .github/scripts/pr_gate.py --dry-run <number>`.
 It prints what is missing and changes nothing on GitHub.
@@ -217,6 +217,14 @@ def convert_to_draft(github: GitHub, node_id: str) -> None:
         print(f"::warning::could not convert to draft: {errors}")
 
 
+def write_summary(text: str) -> None:
+    """Shows the text on the page of the check."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as summary:
+            summary.write(text + "\n")
+
+
 def run_gate(github: GitHub, number: int) -> bool:
     raw, pull_request = load_pull_request(github, number)
     if raw["state"] != "open":
@@ -229,10 +237,16 @@ def run_gate(github: GitHub, number: int) -> bool:
         print(f"#{number}: draft, gate runs when it is marked ready for review")
         return True
     missing = check(pull_request)
-    upsert_comment(github, number, render_comment(missing, is_draft))
-    update_labels(github, number, pull_request.labels, ready=not missing)
-    if missing and not is_draft:
-        convert_to_draft(github, raw["node_id"])
+    try:
+        upsert_comment(github, number, render_comment(missing, is_draft))
+        update_labels(github, number, pull_request.labels, ready=not missing)
+        if missing and not is_draft:
+            convert_to_draft(github, raw["node_id"])
+    except urllib.error.HTTPError as error:
+        if error.code != 403:
+            raise
+        print("The token is read-only: no comment and no label.")
+        write_summary(render_comment(missing, is_draft))
     print(f"#{number}: {'ready' if not missing else 'missing ' + str(len(missing))}")
     for item in missing:
         print(f"  - {item}")
