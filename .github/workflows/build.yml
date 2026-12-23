@@ -41,6 +41,7 @@ jobs:
       TARGET: ${{ matrix.target }}
       # The exe is all we ship: without this it needs the Visual C++ runtime, which a fresh Windows lacks.
       RUSTFLAGS: -C target-feature=+crt-static
+      CMAKE_TOOLCHAIN_FILE: ${{ github.workspace }}/.github/static-crt.cmake
       # Public half of the update signing key. A build without it reports new versions but installs none.
       RUSTY_RDC_UPDATE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
     steps:
