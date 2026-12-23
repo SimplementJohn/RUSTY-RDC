@@ -1,0 +1,143 @@
+//! The command line, as mstsc has it. Case does not matter, and `-` works like `/`.
+
+use std::path::PathBuf;
+
+use launcher::Tab;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Arguments {
+    pub file: Option<PathBuf>,
+    /// Shows the file in the launcher instead of connecting.
+    pub edit: bool,
+    pub server: Option<String>,
+    pub admin: bool,
+    pub public: bool,
+    pub prompt: bool,
+    pub restricted_admin: bool,
+    pub remote_guard: bool,
+    pub full_screen: bool,
+    pub width: Option<u16>,
+    pub height: Option<u16>,
+    pub all_monitors: bool,
+    pub list_monitors: bool,
+    pub help: bool,
+    pub french: Option<bool>,
+    pub dark: Option<bool>,
+    /// Made-up data. With the tab to open on, for screenshots.
+    pub demo: Option<Option<Tab>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BadArgument {
+    Unknown(String),
+    /// An option of mstsc that we do not have.
+    Unsupported(String),
+}
+
+impl Arguments {
+    pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Self, BadArgument> {
+        let mut parsed = Self::default();
+        for argument in arguments {
+            let Some(option) = option(&argument) else {
+                if parsed.file.replace(argument.clone().into()).is_some() {
+                    return Err(BadArgument::Unknown(argument));
+                }
+                continue;
+            };
+            let (name, value) = match option.split_once(':') {
+                Some((name, value)) => (name, Some(value.trim()).filter(|value| !value.is_empty())),
+                None => (option, None),
+            };
+            let unknown = || BadArgument::Unknown(argument.clone());
+            let number = || value.and_then(|value| value.parse().ok()).ok_or_else(unknown);
+            match (name.to_ascii_lowercase().as_str(), value) {
+                ("v", Some(server)) => parsed.server = Some(server.to_owned()),
+                ("w", Some(_)) => parsed.width = Some(number()?),
+                ("h", Some(_)) => parsed.height = Some(number()?),
+                ("lang", Some("fr")) => parsed.french = Some(true),
+                ("lang", Some("en")) => parsed.french = Some(false),
+                ("theme", Some("dark")) => parsed.dark = Some(true),
+                ("theme", Some("light")) => parsed.dark = Some(false),
+                ("demo", tab) => parsed.demo = Some(tab.map(|name| tab_named(name).ok_or_else(unknown)).transpose()?),
+                ("admin" | "console", None) => parsed.admin = true,
+                ("public", None) => parsed.public = true,
+                ("prompt", None) => parsed.prompt = true,
+                ("restrictedadmin", None) => parsed.restricted_admin = true,
+                ("remoteguard", None) => parsed.remote_guard = true,
+                ("f", None) => parsed.full_screen = true,
+                ("span" | "multimon", None) => parsed.all_monitors = true,
+                ("edit", None) => parsed.edit = true,
+                ("l", None) => parsed.list_monitors = true,
+                ("?" | "help", None) => parsed.help = true,
+                ("g" | "shadow" | "control" | "noconsentprompt" | "migrate" | "o", _) => {
+                    return Err(BadArgument::Unsupported(argument));
+                }
+                _ => return Err(unknown()),
+            }
+        }
+        Ok(parsed)
+    }
+}
+
+/// `None` for a file name.
+fn option(argument: &str) -> Option<&str> {
+    ["--", "-", "/"].iter().find_map(|prefix| argument.strip_prefix(prefix))
+}
+
+fn tab_named(name: &str) -> Option<Tab> {
+    Some(match name {
+        "general" => Tab::General,
+        "display" => Tab::Display,
+        "local" => Tab::LocalResources,
+        "experience" => Tab::Experience,
+        "advanced" => Tab::Advanced,
+        "github" => Tab::GitHub,
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(line: &str) -> Result<Arguments, BadArgument> {
+        Arguments::parse(line.split_whitespace().map(str::to_owned))
+    }
+
+    #[test]
+    fn mstsc_lines_are_understood() {
+        let parsed = parse("/v:srv.example:3390 /W:1280 /h:720 /Admin -prompt --lang:en").unwrap();
+        assert_eq!(parsed.server.as_deref(), Some("srv.example:3390"));
+        assert_eq!((parsed.width, parsed.height), (Some(1280), Some(720)));
+        assert!(parsed.admin && parsed.prompt && !parsed.full_screen);
+        assert_eq!(parsed.french, Some(false));
+
+        let parsed = parse("/edit office.rdp").unwrap();
+        assert!(parsed.edit);
+        assert_eq!(parsed.file, Some("office.rdp".into()));
+        assert!(parse("office.rdp /span").unwrap().all_monitors);
+    }
+
+    #[test]
+    fn a_wrong_line_says_what_is_wrong() {
+        for line in [
+            "/v",
+            "/v:",
+            "/w:wide",
+            "/h:70000",
+            "/f:1",
+            "/lang:de",
+            "a.rdp b.rdp",
+            "/demo:other",
+        ] {
+            assert!(matches!(parse(line), Err(BadArgument::Unknown(_))), "{line}");
+        }
+        assert_eq!(parse("/shadow:2"), Err(BadArgument::Unsupported("/shadow:2".into())));
+    }
+
+    #[test]
+    fn the_demo_can_open_on_a_tab() {
+        assert_eq!(parse("--demo").unwrap().demo, Some(None));
+        assert_eq!(parse("--demo:github").unwrap().demo, Some(Some(Tab::GitHub)));
+    }
+}

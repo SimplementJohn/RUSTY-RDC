@@ -81,7 +81,7 @@ fn access_keys_reach_the_options(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-tab");
     launcher.read_with(cx, |launcher, _| assert_eq!(launcher.tab, Some(Tab::Display)));
     cx.simulate_keystrokes("ctrl-shift-tab ctrl-shift-tab");
-    launcher.read_with(cx, |launcher, _| assert_eq!(launcher.tab, Some(Tab::Advanced)));
+    launcher.read_with(cx, |launcher, _| assert_eq!(launcher.tab, Some(Tab::GitHub)));
 }
 
 #[gpui_kit::test]

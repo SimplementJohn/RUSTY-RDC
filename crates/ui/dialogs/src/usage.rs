@@ -20,9 +20,9 @@ impl Usage {
 
 const SYNTAX: &str = "rusty-rdc [<file.rdp>] [/v:<server[:port]>] [/admin] [/f] [/w:<width> /h:<height>] [/public] \
                       [/span] [/multimon] [/edit <file.rdp>] [/prompt] [/restrictedAdmin] [/remoteGuard] [/l] \
-                      [/lang:fr|en] [/demo]";
+                      [/lang:fr|en] [/theme:light|dark] [/demo]";
 
-fn options() -> [(&'static str, &'static str); 18] {
+fn options() -> [(&'static str, &'static str); 19] {
     [
         (
             "<file.rdp>",
@@ -84,8 +84,8 @@ fn options() -> [(&'static str, &'static str); 18] {
         (
             "/span",
             tr(
-                "Étend le bureau distant sur plusieurs moniteurs de même hauteur.",
-                "Spans the remote desktop across several monitors of the same height.",
+                "Identique à /multimon dans RUSTY-RDC.",
+                "The same as /multimon in RUSTY-RDC.",
             ),
         ),
         (
@@ -137,6 +137,13 @@ fn options() -> [(&'static str, &'static str); 18] {
             tr(
                 "Langue de l’interface, à la place de celle de Windows.",
                 "Language of the interface, instead of the one of Windows.",
+            ),
+        ),
+        (
+            "/theme:light|dark",
+            tr(
+                "Thème de l’interface, à la place de celui de Windows.",
+                "Theme of the interface, instead of the one of Windows.",
             ),
         ),
         (

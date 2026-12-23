@@ -17,11 +17,12 @@ use windows::{
             WindowsAndMessaging::{
                 CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetClientRect, GetPropW,
                 GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, ICON_BIG, ICON_SMALL, IsIconic, IsZoomed,
-                RemovePropW, SM_CXICON, SM_CXSMICON, SW_RESTORE, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_FRAMECHANGED,
-                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetPropW,
-                SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_DPICHANGED,
-                WM_NCCALCSIZE, WM_NCDESTROY, WM_SETICON, WNDPROC, WS_CAPTION, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME,
-                WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME,
+                RemovePropW, SM_CXICON, SM_CXSMICON, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL,
+                SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+                SendMessageW, SetForegroundWindow, SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos,
+                ShowWindow, WINDOWPLACEMENT, WM_DPICHANGED, WM_NCCALCSIZE, WM_NCDESTROY, WM_SETICON, WNDPROC,
+                WS_CAPTION, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE,
+                WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME,
             },
         },
     },
@@ -318,6 +319,17 @@ pub fn set_client_size(hwnd: isize, width: u32, height: u32) {
         );
         // SAFETY: the window answered the two calls above.
         _ = unsafe { SetWindowPos(hwnd, None, 0, 0, width as i32 + frame.0, height as i32 + frame.1, flags) };
+    }
+}
+
+/// Shows a window in front, or hides it from the screen and the taskbar.
+pub fn set_visible(hwnd: isize, visible: bool) {
+    // SAFETY: both fail harmlessly on an invalid window.
+    unsafe {
+        _ = ShowWindow(handle(hwnd), if visible { SW_SHOW } else { SW_HIDE });
+        if visible {
+            _ = SetForegroundWindow(handle(hwnd));
+        }
     }
 }
 

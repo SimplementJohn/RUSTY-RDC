@@ -22,6 +22,10 @@ use crate::{Document, ParseError, document::MAX_BYTES};
 
 const SETTINGS: &str = "Default.rdp";
 const CERTIFICATES: &str = "certificates.txt";
+const RECENT: &str = "recent.txt";
+const PREFERENCES: &str = "preferences.txt";
+/// As mstsc.
+const MAX_RECENT: usize = 10;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -45,6 +49,11 @@ impl Store {
         // Windows knows where Documents really is: it is often redirected to a server or to OneDrive.
         let import = known_folder(&FOLDERID_Documents).ok();
         Ok(Self::new(folder, import.map(|documents| documents.join(SETTINGS))))
+    }
+
+    /// Where everything is kept.
+    pub fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// `import`: the file the first [`Store::load`] starts from.
@@ -94,6 +103,51 @@ impl Store {
             .map(|(host, fingerprint)| format!("{host} {fingerprint}\r\n"))
             .collect();
         self.replace(CERTIFICATES, text.as_bytes())
+    }
+
+    /// Computers connected to and their user names, most recent first.
+    pub fn recent(&self) -> Vec<(String, String)> {
+        self.lines(RECENT)
+            .iter()
+            .filter_map(|line| line.split_once('\t'))
+            .map(|(host, username)| (host.to_owned(), username.to_owned()))
+            .collect()
+    }
+
+    pub fn add_recent(&self, host: &str, username: &str) -> io::Result<()> {
+        let clean = |text: &str| text.replace(char::is_control, "");
+        let entry = (clean(host.trim()), clean(username));
+        let mut recent = self.recent();
+        recent.retain(|(name, _)| !name.eq_ignore_ascii_case(&entry.0));
+        recent.insert(0, entry);
+        recent.truncate(MAX_RECENT);
+        let text: String = recent
+            .iter()
+            .map(|(host, username)| format!("{host}\t{username}\r\n"))
+            .collect();
+        self.replace(RECENT, text.as_bytes())
+    }
+
+    /// A choice about the program itself, such as its look.
+    pub fn preference(&self, name: &str) -> Option<String> {
+        self.lines(PREFERENCES)
+            .iter()
+            .filter_map(|line| line.split_once('='))
+            .find_map(|(key, value)| (key == name).then(|| value.to_owned()))
+    }
+
+    /// `name` and `value` come from the program, on one line.
+    pub fn set_preference(&self, name: &str, value: &str) -> io::Result<()> {
+        let mut lines = self.lines(PREFERENCES);
+        lines.retain(|line| line.split_once('=').is_some_and(|(key, _)| key != name));
+        lines.push(format!("{name}={value}"));
+        self.replace(PREFERENCES, (lines.join("\r\n") + "\r\n").as_bytes())
+    }
+
+    /// A file that cannot be read counts as empty: nothing in these is worth an error message.
+    fn lines(&self, name: &str) -> Vec<String> {
+        let bytes = read(&self.folder.join(name)).ok().flatten().unwrap_or_default();
+        String::from_utf8_lossy(&bytes).lines().map(str::to_owned).collect()
     }
 
     fn certificates(&self) -> io::Result<Vec<(String, String)>> {
@@ -265,6 +319,37 @@ mod tests {
             assert!(store.trust(host, fingerprint).is_err());
         }
         assert!(!store.folder.exists());
+    }
+
+    #[test]
+    fn recent_computers_are_unique_and_newest_first() {
+        let (_root, store) = store();
+        for index in 0..12 {
+            store.add_recent(&format!("srv-{index}.example"), "alice").unwrap();
+        }
+        store.add_recent("SRV-5.example", "bob\r\nx").unwrap();
+        let recent = store.recent();
+        assert_eq!(recent.len(), MAX_RECENT);
+        assert_eq!(recent[0], ("SRV-5.example".into(), "bobx".into()));
+        assert_eq!(recent[1].0, "srv-11.example");
+        assert_eq!(
+            recent
+                .iter()
+                .filter(|(host, _)| host.eq_ignore_ascii_case("srv-5.example"))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn preferences_are_kept_one_by_one() {
+        let (_root, store) = store();
+        assert_eq!(store.preference("style"), None);
+        store.set_preference("style", "modern").unwrap();
+        store.set_preference("opacity", "40").unwrap();
+        store.set_preference("style", "classic").unwrap();
+        assert_eq!(store.preference("style").as_deref(), Some("classic"));
+        assert_eq!(store.preference("opacity").as_deref(), Some("40"));
     }
 
     #[test]

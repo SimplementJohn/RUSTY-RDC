@@ -53,6 +53,8 @@ impl Appearance {
 thread_local! {
     /// GPUI draws on one thread.
     static DARK: Cell<bool> = const { Cell::new(false) };
+    /// Instead of the theme of Windows.
+    static FORCED: Cell<Option<bool>> = const { Cell::new(None) };
     static APPEARANCE: Cell<Appearance> = const { Cell::new(Appearance::DEFAULT) };
 }
 
@@ -73,13 +75,19 @@ pub fn set_dark(dark: bool) {
     DARK.set(dark);
 }
 
+/// `/theme:`, for screenshots. Only our side of the windows: Windows draws the title bars.
+pub fn force_dark(dark: Option<bool>) {
+    FORCED.set(dark);
+}
+
 /// Takes the theme of Windows now and at each change. Every window calls it once, when it opens.
 pub fn follow_windows(window: &mut Window, _: &mut App) {
     fn take(window: &Window) {
-        set_dark(matches!(
+        let windows = matches!(
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
-        ));
+        );
+        set_dark(FORCED.get().unwrap_or(windows));
     }
     take(window);
     window

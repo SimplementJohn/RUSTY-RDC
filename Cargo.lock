@@ -388,6 +388,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 name = "app"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "credentials",
  "dialogs",
  "embed-resource",
@@ -396,8 +397,12 @@ dependencies = [
  "launcher",
  "log",
  "rdpfile",
+ "serde_json",
  "session",
+ "tempfile",
+ "test-server",
  "ui-kit",
+ "updater",
  "win",
  "zeroize",
 ]

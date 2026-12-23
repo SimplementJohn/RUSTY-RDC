@@ -1,0 +1,176 @@
+//! Messages of the program itself.
+
+use engine::RequestError;
+use rdpfile::{Authentication, GatewayUsage, Settings};
+use ui_kit::i18n::{is_french, tr};
+use win::monitors::Monitor;
+
+use crate::arguments::BadArgument;
+
+pub fn title() -> &'static str {
+    tr("Connexion Bureau à distance", "Remote Desktop Connection")
+}
+
+pub fn bad_argument(problem: &BadArgument) -> String {
+    let (text, argument) = match problem {
+        BadArgument::Unknown(argument) => (
+            tr(
+                "Option non reconnue ou incomplète : {}",
+                "Unknown or incomplete option: {}",
+            ),
+            argument,
+        ),
+        BadArgument::Unsupported(argument) => (
+            tr(
+                "RUSTY-RDC ne prend pas en charge cette option : {}",
+                "RUSTY-RDC does not support this option: {}",
+            ),
+            argument,
+        ),
+    };
+    let help = tr(
+        "Lancez « rusty-rdc /? » pour voir toutes les options.",
+        "Run “rusty-rdc /?” to see every option.",
+    );
+    format!("{}\n\n{help}", text.replace("{}", argument))
+}
+
+pub fn request_error(error: &RequestError) -> String {
+    match error {
+        RequestError::NoAddress => tr(
+            "Le nom de l’ordinateur est vide. Entrez le nom d’un ordinateur distant.",
+            "The computer name field is blank. Enter the name of a remote computer.",
+        )
+        .into(),
+        RequestError::BadAddress => tr(
+            "Le nom de l’ordinateur n’est pas valide. Exemples : serveur, serveur.exemple.com:3390, 192.0.2.10.",
+            "The computer name is not valid. Examples: server, server.example.com:3390, 192.0.2.10.",
+        )
+        .into(),
+        RequestError::WebAccountUnavailable => tr(
+            "RUSTY-RDC ne sait pas encore se connecter avec un compte web. Décochez cette option dans l’onglet Avancé.",
+            "RUSTY-RDC cannot sign in with a web account yet. Clear this option in the Advanced tab.",
+        )
+        .into(),
+        RequestError::Unsupported(what) => tr(
+            "RUSTY-RDC ne prend pas en charge ce réglage : {}",
+            "RUSTY-RDC does not support this setting: {}",
+        )
+        .replace("{}", what),
+        RequestError::Other(error) => tr(
+            "La connexion n’a pas pu démarrer : {}",
+            "The connection could not start: {}",
+        )
+        .replace("{}", &error.to_string()),
+    }
+}
+
+pub fn error(french: &'static str, english: &'static str, error: &dyn std::fmt::Display) -> String {
+    format!("{}\n\n{error}", tr(french, english))
+}
+
+/// Before connecting with a file somebody else may have written.
+pub fn unknown_file(settings: &Settings) -> String {
+    let mut lines =
+        vec![
+        tr(
+            "L’auteur de ce fichier de connexion est inconnu. Connectez-vous seulement si vous savez d’où il vient.",
+            "The author of this connection file is unknown. Connect only if you know where it comes from.",
+        )
+        .to_owned(),
+        String::new(),
+        format!("{} {}", tr("Ordinateur distant :", "Remote computer:"), settings.address),
+    ];
+    if matches!(settings.gateway.usage, GatewayUsage::Use { .. }) {
+        lines.push(format!("{} {}", tr("Passerelle :", "Gateway:"), settings.gateway.host));
+    }
+    let shared = shared_resources(settings);
+    if !shared.is_empty() {
+        let label = tr("Accès demandé à cet ordinateur :", "Access requested to this computer:");
+        lines.push(format!("{label} {}", shared.join(", ")));
+    }
+    if settings.authentication == Authentication::ConnectWithoutWarning {
+        lines.push(String::new());
+        lines.push(
+            tr(
+                "Attention : ce fichier désactive l’avertissement quand l’identité de l’ordinateur distant ne peut \
+                 pas être vérifiée.",
+                "Warning: this file turns off the warning shown when the identity of the remote computer cannot be \
+                 verified.",
+            )
+            .into(),
+        );
+    }
+    lines.push(String::new());
+    lines.push(tr("Voulez-vous vous connecter ?", "Do you want to connect?").into());
+    lines.join("\n")
+}
+
+fn shared_resources(settings: &Settings) -> Vec<&'static str> {
+    let drives = &settings.drives;
+    [
+        (
+            drives.all || drives.dynamic || !drives.letters.is_empty(),
+            tr("lecteurs", "drives"),
+        ),
+        (settings.clipboard, tr("presse-papiers", "clipboard")),
+        (settings.printers, tr("imprimantes", "printers")),
+        (settings.smart_cards, tr("cartes à puce", "smart cards")),
+        (settings.ports, tr("ports série", "serial ports")),
+        (
+            settings.audio_capture == rdpfile::AudioCapture::ThisComputer,
+            tr("microphone", "microphone"),
+        ),
+        (settings.webauthn, tr("clés de sécurité", "security keys")),
+    ]
+    .into_iter()
+    .filter_map(|(on, name)| on.then_some(name))
+    .collect()
+}
+
+pub fn monitors(monitors: &[Monitor]) -> String {
+    let mut lines = vec![tr("Moniteurs de cet ordinateur :", "Monitors of this computer:").to_owned()];
+    lines.extend(monitors.iter().enumerate().map(|(index, monitor)| {
+        let primary = match (monitor.primary, is_french()) {
+            (false, _) => "",
+            (true, true) => ", principal",
+            (true, false) => ", primary",
+        };
+        let Monitor {
+            left,
+            top,
+            width,
+            height,
+            ..
+        } = monitor;
+        format!("{index} : {width} x {height} ({left}, {top}{primary})")
+    }));
+    lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use rdpfile::Drives;
+
+    use super::*;
+
+    #[test]
+    fn a_file_shows_what_it_asks_for() {
+        ui_kit::i18n::set_french(false);
+        let mut settings = Settings {
+            address: "srv.example".into(),
+            ..Settings::default()
+        };
+        settings.drives = Drives {
+            all: true,
+            ..Drives::default()
+        };
+        settings.authentication = Authentication::ConnectWithoutWarning;
+        let text = unknown_file(&settings);
+        for part in ["srv.example", "drives, clipboard", "turns off the warning"] {
+            assert!(text.contains(part), "{part} is missing from {text}");
+        }
+        settings.authentication = Authentication::Warn;
+        assert!(!unknown_file(&settings).contains("turns off"));
+    }
+}

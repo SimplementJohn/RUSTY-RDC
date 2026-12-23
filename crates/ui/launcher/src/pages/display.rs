@@ -23,6 +23,10 @@ const DEPTHS: [ColorDepth; 4] = [
     ColorDepth::Highest32,
 ];
 
+fn depth_position(depth: ColorDepth) -> usize {
+    DEPTHS.iter().position(|known| *known == depth).unwrap_or(0)
+}
+
 impl Launcher {
     pub(crate) fn display_page(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let enabled = !self.busy;
@@ -132,7 +136,7 @@ impl Launcher {
                         tr("Couleurs vraies (24 bits)", "True Color (24 bit)").into(),
                         tr("Qualité optimale (32 bits)", "Highest Quality (32 bit)").into(),
                     ],
-                    self.settings.color_depth as usize,
+                    depth_position(self.settings.color_depth),
                     enabled,
                     Self::edit(cx, |settings, index: usize| settings.color_depth = DEPTHS[index]),
                     window,
@@ -180,7 +184,7 @@ fn slider_position(display: DisplaySize, sizes: &[(u16, u16)]) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{DEPTHS, DisplaySize, size_at, slider_position};
+    use super::{DEPTHS, DisplaySize, depth_position, size_at, slider_position};
 
     const SIZES: [(u16, u16); 3] = [(640, 480), (800, 600), (1920, 1080)];
 
@@ -199,9 +203,9 @@ mod tests {
     }
 
     #[test]
-    fn depths_are_listed_in_the_order_of_the_type() {
+    fn the_list_shows_the_depth_of_the_settings() {
         for (index, depth) in DEPTHS.into_iter().enumerate() {
-            assert_eq!(depth as usize, index);
+            assert_eq!(depth_position(depth), index);
         }
     }
 }

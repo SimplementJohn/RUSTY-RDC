@@ -1,0 +1,213 @@
+//! Updates and the look of the windows: what the GitHub tab changes.
+
+use std::time::Duration;
+
+use gpui_kit::*;
+use launcher::UpdateState;
+use rdpfile::Store;
+use ui_kit::theme::{Appearance, Material, Style};
+use updater::{Paths, Release};
+
+use crate::client::Client;
+
+const AUTOMATIC: &str = "automatic-updates";
+const FIRST_CHECK: Duration = Duration::from_secs(5);
+const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+
+const STYLES: [(&str, Style); 2] = [("classic", Style::Classic), ("modern", Style::Modern)];
+const MATERIALS: [(&str, Material); 5] = [
+    ("mica", Material::Mica),
+    ("mica-alt", Material::MicaAlt),
+    ("acrylic", Material::Acrylic),
+    ("solid", Material::Solid),
+    ("hyperglass", Material::HyperGlass),
+];
+
+pub fn version() -> &'static str {
+    env!("RUSTY_RDC_VERSION")
+}
+
+pub fn version_and_architecture() -> String {
+    format!(
+        "{} ({})",
+        version(),
+        if cfg!(target_arch = "aarch64") { "ARM64" } else { "x64" }
+    )
+}
+
+pub fn saved_appearance(store: &Store) -> Appearance {
+    fn named<T: Copy>(known: &[(&str, T)], name: Option<String>) -> Option<T> {
+        let name = name?;
+        known.iter().find_map(|(key, value)| (*key == name).then_some(*value))
+    }
+    let opacity = store.preference("opacity").and_then(|opacity| opacity.parse().ok());
+    Appearance {
+        style: named(&STYLES, store.preference("style")).unwrap_or(Appearance::DEFAULT.style),
+        material: named(&MATERIALS, store.preference("material")).unwrap_or(Appearance::DEFAULT.material),
+        opacity: opacity.unwrap_or(Appearance::DEFAULT.opacity).min(100),
+    }
+}
+
+pub fn save_appearance(store: &Store, appearance: Appearance) -> std::io::Result<()> {
+    fn name<T: PartialEq>(known: &[(&'static str, T)], value: &T) -> &'static str {
+        known
+            .iter()
+            .find_map(|(key, known)| (known == value).then_some(*key))
+            .unwrap_or_default()
+    }
+    store.set_preference("style", name(&STYLES, &appearance.style))?;
+    store.set_preference("material", name(&MATERIALS, &appearance.material))?;
+    store.set_preference("opacity", &appearance.opacity.to_string())
+}
+
+pub fn are_automatic(store: &Store) -> bool {
+    store.preference(AUTOMATIC).as_deref() != Some("off")
+}
+
+enum Found {
+    Nothing,
+    /// This build has no key, so the user downloads it.
+    ToDownload(Release),
+    Installed(Release),
+    NotInstalled(Release),
+}
+
+impl Client {
+    /// Checks soon after the start, then every day while the program runs.
+    pub(crate) fn follow_updates(&self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(FIRST_CHECK).await;
+            loop {
+                let alive = this.update(cx, |this, cx| {
+                    if this.updates.automatic {
+                        this.check_for_updates(cx);
+                    }
+                });
+                if alive.is_err() {
+                    break;
+                }
+                cx.background_executor().timer(EVERY).await;
+            }
+        })
+        .detach();
+    }
+
+    pub(crate) fn set_automatic_updates(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.updates.automatic = on;
+        if let Some(store) = &self.store
+            && let Err(error) = store.set_preference(AUTOMATIC, if on { "on" } else { "off" })
+        {
+            log::warn!("the update choice is not saved: {error}");
+        }
+        self.show_updates(cx);
+        if on {
+            self.check_for_updates(cx);
+        }
+    }
+
+    /// Installs what it finds. The new version waits for the next start: nothing is ever interrupted.
+    pub(crate) fn check_for_updates(&mut self, cx: &mut Context<Self>) {
+        let busy = matches!(
+            self.updates.state,
+            UpdateState::Checking | UpdateState::Downloading(_) | UpdateState::Ready(_)
+        );
+        if busy || self.arguments.demo.is_some() {
+            return;
+        }
+        self.set_update_state(UpdateState::Checking, cx);
+        cx.spawn(async move |this, cx| {
+            let found = cx
+                .background_executor()
+                .spawn(async { updater::check(version()) })
+                .await;
+            let state = match found {
+                Ok(None) => Found::Nothing,
+                Ok(Some(release)) if updater::can_install() => {
+                    let version = release.version.to_string().into();
+                    _ = this.update(cx, |this, cx| {
+                        this.set_update_state(UpdateState::Downloading(version), cx)
+                    });
+                    cx.background_executor().spawn(async move { install(release) }).await
+                }
+                Ok(Some(release)) => Found::ToDownload(release),
+                Err(error) => {
+                    log::warn!("updates cannot be checked: {error}");
+                    _ = this.update(cx, |this, cx| this.set_update_state(UpdateState::CheckFailed, cx));
+                    return;
+                }
+            };
+            let state = match state {
+                Found::Nothing => UpdateState::Latest,
+                Found::ToDownload(release) => UpdateState::Available(release.version.to_string().into()),
+                Found::Installed(release) => UpdateState::Ready(release.version.to_string().into()),
+                Found::NotInstalled(release) => UpdateState::InstallFailed(release.version.to_string().into()),
+            };
+            _ = this.update(cx, |this, cx| this.set_update_state(state, cx));
+        })
+        .detach();
+    }
+
+    fn set_update_state(&mut self, state: UpdateState, cx: &mut Context<Self>) {
+        self.updates.state = state;
+        self.show_updates(cx);
+    }
+
+    /// Only from the button of the GitHub tab, so never during a session.
+    pub(crate) fn restart(&mut self, cx: &mut Context<Self>) {
+        match Paths::current().and_then(|paths| updater::restart(&paths)) {
+            Ok(()) => cx.quit(),
+            Err(error) => log::error!("the new version does not start: {error}"),
+        }
+    }
+}
+
+fn install(release: Release) -> Found {
+    let installed = updater::download(&release).and_then(|program| Ok(updater::install(&Paths::current()?, &program)?));
+    match installed {
+        Ok(()) => Found::Installed(release),
+        Err(error) => {
+            log::error!("version {} is not installed: {error}", release.version);
+            Found::NotInstalled(release)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Not everything: GPUI has a `test` macro of its own.
+    use super::{AUTOMATIC, Appearance, MATERIALS, STYLES, Store, are_automatic, save_appearance, saved_appearance};
+
+    #[test]
+    fn the_look_is_remembered() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().into(), None);
+        assert_eq!(saved_appearance(&store), Appearance::DEFAULT);
+        for (_, style) in STYLES {
+            for (_, material) in MATERIALS {
+                let appearance = Appearance {
+                    style,
+                    material,
+                    opacity: 35,
+                };
+                save_appearance(&store, appearance).unwrap();
+                assert_eq!(saved_appearance(&store), appearance);
+            }
+        }
+        store.set_preference("material", "wood").unwrap();
+        store.set_preference("opacity", "900").unwrap();
+        let read = saved_appearance(&store);
+        assert_eq!(
+            (read.material, read.opacity),
+            (Appearance::DEFAULT.material, Appearance::DEFAULT.opacity)
+        );
+    }
+
+    #[test]
+    fn updates_are_automatic_until_turned_off() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().into(), None);
+        assert!(are_automatic(&store));
+        store.set_preference(AUTOMATIC, "off").unwrap();
+        assert!(!are_automatic(&store));
+    }
+}
