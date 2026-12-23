@@ -10,7 +10,13 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::{
     Win32::{
         Foundation::{HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Graphics::Dwm::{
+            DWM_SYSTEMBACKDROP_TYPE, DWMSBT_AUTO, DWMSBT_MAINWINDOW, DWMSBT_TABBEDWINDOW, DWMSBT_TRANSIENTWINDOW,
+            DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmExtendFrameIntoClientArea,
+            DwmSetWindowAttribute,
+        },
         UI::{
+            Controls::MARGINS,
             HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
             Input::KeyboardAndMouse::EnableWindow,
             Shell::ShellExecuteW,
@@ -26,7 +32,7 @@ use windows::{
             },
         },
     },
-    core::{HSTRING, PCWSTR, w},
+    core::{BOOL, HSTRING, PCWSTR, w},
 };
 
 use crate::icons::{self, Icon};
@@ -319,6 +325,55 @@ pub fn set_client_size(hwnd: isize, width: u32, height: u32) {
         );
         // SAFETY: the window answered the two calls above.
         _ = unsafe { SetWindowPos(hwnd, None, 0, 0, width as i32 + frame.0, height as i32 + frame.1, flags) };
+    }
+}
+
+/// What Windows 11 draws behind the transparent parts of a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backdrop {
+    Mica,
+    MicaAlt,
+    Acrylic,
+}
+
+/// Also puts it behind the content, not only behind the title bar. `false`: this Windows has none, before 11 22H2, and
+/// the window must not be transparent.
+pub fn set_backdrop(hwnd: isize, backdrop: Option<Backdrop>, dark: bool) -> bool {
+    let kind = match backdrop {
+        None => DWMSBT_AUTO,
+        Some(Backdrop::Mica) => DWMSBT_MAINWINDOW,
+        Some(Backdrop::MicaAlt) => DWMSBT_TABBEDWINDOW,
+        Some(Backdrop::Acrylic) => DWMSBT_TRANSIENTWINDOW,
+    };
+    // -1: the whole window.
+    let margin = if backdrop.is_some() { -1 } else { 0 };
+    let margins = MARGINS {
+        cxLeftWidth: margin,
+        cxRightWidth: margin,
+        cyTopHeight: margin,
+        cyBottomHeight: margin,
+    };
+    let dark = BOOL::from(dark);
+    // SAFETY: each value has the size given with it; an invalid window makes the calls fail.
+    unsafe {
+        let set = DwmSetWindowAttribute(
+            handle(hwnd),
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            (&raw const kind).cast(),
+            size_of::<DWM_SYSTEMBACKDROP_TYPE>() as u32,
+        );
+        if set.is_err() {
+            return false;
+        }
+        if backdrop.is_some() {
+            _ = DwmSetWindowAttribute(
+                handle(hwnd),
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                (&raw const dark).cast(),
+                size_of::<BOOL>() as u32,
+            );
+        }
+        DwmExtendFrameIntoClientArea(handle(hwnd), &margins).is_ok()
     }
 }
 

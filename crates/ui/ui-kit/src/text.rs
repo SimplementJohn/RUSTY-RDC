@@ -57,7 +57,7 @@ impl Line {
     pub fn new(text: &str, window: &Window) -> Self {
         let run = TextRun {
             len: text.len(),
-            font: font(theme::FONT),
+            font: font(theme::font()),
             color: black(),
             background_color: None,
             underline: None,
@@ -66,12 +66,14 @@ impl Line {
         let layout =
             window
                 .text_system()
-                .layout_line(SharedString::from(text.to_owned()), px(theme::TEXT), &[run], None);
+                .layout_line(SharedString::from(text.to_owned()), theme::text_size(), &[run], None);
         let mut x = px(0.);
         let mut stops = Vec::with_capacity(text.len() + 1);
         for (index, character) in text.char_indices() {
             stops.push((index, x));
-            x += gdi_advance(character).map_or_else(
+            // The modern style keeps the widths of its font.
+            let advance = gdi_advance(character).filter(|_| !theme::is_modern());
+            x += advance.map_or_else(
                 || layout.x_for_index(index + character.len_utf8()) - layout.x_for_index(index),
                 px,
             );
@@ -99,15 +101,19 @@ impl Line {
 
     /// `origin` is the top left corner. `color` is asked for each character, by byte offset.
     pub fn paint(&self, origin: Point<Pixels>, color: impl Fn(usize) -> Hsla, window: &mut Window) {
-        let shift = px(SHIFT / window.scale_factor());
+        let shift = px(if theme::is_modern() { 0. } else { SHIFT } / window.scale_factor());
         for run in &self.layout.runs {
             for glyph in run.glyphs.iter() {
                 // GDI also widens the few glyphs it gives much more room than their ideal width, the slashes: centre them.
                 let next = glyph.index + 1;
                 let room = self.x_for_index(next) - self.x_for_index(glyph.index);
                 let slack = room - (self.layout.x_for_index(next) - self.layout.x_for_index(glyph.index));
-                let centring = if slack > px(1.) { slack / 2. } else { px(0.) };
-                let position = origin + point(self.x_for_index(glyph.index) + shift + centring, px(ASCENT));
+                let centring = if slack > theme::dp(1.) {
+                    slack / 2.
+                } else {
+                    theme::dp(0.)
+                };
+                let position = origin + point(self.x_for_index(glyph.index) + shift + centring, theme::dp(ASCENT));
                 let color = color(glyph.index);
                 // A glyph that cannot be drawn leaves a gap, as everywhere in GPUI.
                 let _ = if glyph.is_emoji {
@@ -121,7 +127,10 @@ impl Line {
 
     pub fn paint_underline(&self, origin: Point<Pixels>, range: Range<usize>, color: Hsla, window: &mut Window) {
         let (left, right) = (self.x_for_index(range.start), self.x_for_index(range.end));
-        let bounds = Bounds::new(origin + point(left, px(ASCENT + 1.)), size(right - left, px(1.)));
+        let bounds = Bounds::new(
+            origin + point(left, theme::dp(ASCENT + 1.)),
+            size(right - left, theme::dp(1.)),
+        );
         window.paint_quad(fill(bounds, color));
     }
 }
@@ -234,7 +243,7 @@ impl Element for Paragraph {
         let layout = window.request_measured_layout(Style::default(), move |known, available, window, _| {
             let width = known.width.unwrap_or(match available.width {
                 AvailableSpace::Definite(width) => width,
-                AvailableSpace::MinContent => px(0.),
+                AvailableSpace::MinContent => theme::dp(0.),
                 AvailableSpace::MaxContent => Pixels::MAX,
             });
             let measure = |part: &str| Line::new(part, window).width();
@@ -246,7 +255,7 @@ impl Element for Paragraph {
                 .unwrap_or_default();
             size(
                 known.width.unwrap_or(widest),
-                known.height.unwrap_or(px(theme::LINE_HEIGHT) * lines.len()),
+                known.height.unwrap_or(theme::line_height() * lines.len()),
             )
         });
         (layout, ())
@@ -262,7 +271,7 @@ impl Element for Paragraph {
         cx: &mut App,
     ) -> Self::PrepaintState {
         // A rounding error in the layout must not wrap a line that was measured to fit.
-        let ranges = wrap(&self.text, bounds.size.width + px(0.5), |part| {
+        let ranges = wrap(&self.text, bounds.size.width + theme::dp(0.5), |part| {
             Line::new(part, window).width()
         });
         let mut top = bounds.origin.y;
@@ -271,7 +280,7 @@ impl Element for Paragraph {
             let line = Line::new(&self.text[range.clone()], window);
             let slack = bounds.size.width - line.width();
             let left = match self.align {
-                TextAlign::Left => px(0.),
+                TextAlign::Left => theme::dp(0.),
                 TextAlign::Center => (slack / 2.).floor(),
                 TextAlign::Right => slack,
             };
@@ -280,7 +289,7 @@ impl Element for Paragraph {
                 line,
                 origin: point(bounds.origin.x + left, top),
             });
-            top += px(theme::LINE_HEIGHT);
+            top += theme::line_height();
         }
 
         let mut areas = Vec::new();
@@ -291,10 +300,10 @@ impl Element for Paragraph {
             let start = range.start - placed.range.start;
             let end = range.end.min(placed.range.end) - placed.range.start;
             let left = placed.line.x_for_index(start);
-            let area_size = size(placed.line.x_for_index(end) - left, px(theme::LINE_HEIGHT));
+            let area_size = size(placed.line.x_for_index(end) - left, theme::line_height());
             if let Some(area) = area.take() {
                 let mut element = area(area_size);
-                element.prepaint_as_root(placed.origin + point(left, px(0.)), area_size.into(), window, cx);
+                element.prepaint_as_root(placed.origin + point(left, theme::dp(0.)), area_size.into(), window, cx);
                 areas.push(element);
             }
         }

@@ -133,11 +133,14 @@ impl Launcher {
     /// Client size of the window in the current style.
     pub fn window_size(expanded: bool) -> Size<Pixels> {
         let (width, height) = if expanded { Self::EXPANDED } else { Self::COLLAPSED };
-        size(px(width), px(height))
+        size(theme::dp(width), theme::dp(height))
     }
 
     pub fn new(settings: Settings, environment: Environment, window: &mut Window, cx: &mut Context<Self>) -> Self {
         theme::follow_windows(window, cx);
+        theme::dress(window);
+        cx.observe_window_activation(window, |_, window, _| theme::refresh_accent(window))
+            .detach();
         let recent = environment.recent.clone();
         let address = cx.new(|cx| TextField::new(cx).history(recent));
         let username = cx.new(TextField::new);
@@ -210,17 +213,35 @@ impl Launcher {
         let resize = tab.is_some() != self.tab.is_some();
         self.tab = tab;
         cx.notify();
+        if resize {
+            self.resize(window, cx);
+        }
+    }
+
+    fn resize(&self, window: &Window, cx: &mut Context<Self>) {
         let hwnd = win::window::hwnd(window);
-        if !resize || hwnd == 0 {
+        if hwnd == 0 {
             return;
         }
-        let (width, height) = if tab.is_some() { Self::EXPANDED } else { Self::COLLAPSED };
-        let scale = window.scale_factor();
+        let size = Self::window_size(self.tab.is_some());
+        let physical = |length: Pixels| (length.as_f32() * window.scale_factor()).round() as u32;
+        let (width, height) = (physical(size.width), physical(size.height));
         // Windows calls GPUI back during the resize: this update must be over by then.
-        cx.spawn(async move |_, _| {
-            win::window::set_client_size(hwnd, (width * scale).round() as u32, (height * scale).round() as u32);
-        })
-        .detach();
+        cx.spawn(async move |_, _| win::window::set_client_size(hwnd, width, height))
+            .detach();
+    }
+
+    pub(crate) fn set_appearance(
+        &mut self,
+        appearance: theme::Appearance,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        theme::set_appearance(appearance);
+        theme::dress(window);
+        self.resize(window, cx);
+        cx.emit(LauncherEvent::AppearanceChanged(appearance));
+        cx.notify();
     }
 
     /// Brings the two fields in line with the settings. A field that already shows the right text is left alone: the
@@ -264,7 +285,7 @@ impl Launcher {
         // The main dialog is eight pixels lower in its template than on screen.
         div()
             .absolute()
-            .top(px(-8.))
+            .top(theme::dp(-8.))
             .left_0()
             .child(place(
                 (7, 56, 44, 8),
@@ -294,7 +315,7 @@ impl Launcher {
             "tabs",
             Tab::ALL.map(|tab| tab.title().into()).to_vec(),
             tab as usize,
-            div().absolute().left(px(3.)).top(px(1.)).child(page),
+            div().absolute().left(theme::dp(3.)).top(theme::dp(1.)).child(page),
             Rc::new(move |index: usize, window, cx| {
                 this.update(cx, |this, cx| {
                     this.show_options(Tab::ALL.get(index).copied(), window, cx)
@@ -305,18 +326,18 @@ impl Launcher {
         );
         div()
             .absolute()
-            .left(px(6.))
-            .top(px(73.))
-            .w(px(391.))
-            .h(px(333.))
+            .left(theme::dp(6.))
+            .top(theme::dp(73.))
+            .w(theme::dp(391.))
+            .h(theme::dp(333.))
             // The faint shadow of the page.
             .child(
                 div()
                     .absolute()
-                    .left(px(0.))
-                    .top(px(20.))
-                    .right(px(-2.))
-                    .bottom(px(-1.))
+                    .left(theme::dp(0.))
+                    .top(theme::dp(20.))
+                    .right(theme::dp(-2.))
+                    .bottom(theme::dp(-1.))
                     .bg(theme::tab()),
             )
             .child(tabs)
@@ -361,18 +382,25 @@ impl Launcher {
             window,
             cx,
         );
-        let at = |left: f32| div().absolute().top_0().left(px(left)).w(px(75.)).h(px(23.));
+        let at = |left: f32| {
+            div()
+                .absolute()
+                .top_0()
+                .left(theme::dp(left))
+                .w(theme::dp(75.))
+                .h(theme::dp(23.))
+        };
         div()
             .absolute()
             .left_0()
             .right_0()
-            .bottom(px(8.))
-            .h(px(23.))
+            .bottom(theme::dp(8.))
+            .h(theme::dp(23.))
             .child(
                 div()
                     .absolute()
-                    .top(px(3.))
-                    .left(px(if expanded { 8. } else { 13. }))
+                    .top(theme::dp(3.))
+                    .left(theme::dp(if expanded { 8. } else { 13. }))
                     .child(toggle),
             )
             .child(at(239.).child(connect))

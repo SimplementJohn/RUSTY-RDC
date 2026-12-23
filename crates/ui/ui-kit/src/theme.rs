@@ -6,14 +6,50 @@
 
 use std::cell::Cell;
 
-use gpui_kit::{App, Rgba, Window, WindowAppearance, rgb};
+use gpui_kit::{App, Pixels, Rgba, Window, WindowAppearance, WindowBackgroundAppearance, px, rgb, rgba};
+use win::window::Backdrop;
 
-/// What "MS Shell Dlg", the font of the mstsc dialogs, stands for.
-pub const FONT: &str = "Microsoft Sans Serif";
-/// Body text, in pixels: 8 points.
-pub const TEXT: f32 = 11.0;
+/// Body text: in the classic style, what "MS Shell Dlg", the font of the mstsc dialogs, stands for.
+pub fn font() -> &'static str {
+    if is_modern() {
+        MODERN_FONT
+    } else {
+        "Microsoft Sans Serif"
+    }
+}
+
+/// Larger texts.
+pub fn heading_font() -> &'static str {
+    if is_modern() { MODERN_FONT } else { "Segoe UI" }
+}
+
+/// On every Windows. Its "Variable" successor is missing on Windows 10, where GPUI would fall back to something else.
+const MODERN_FONT: &str = "Segoe UI";
+
+/// Body text: 8 points in the classic style, 13 pixels in the modern one.
+pub fn text_size() -> Pixels {
+    if is_modern() { px(13.) } else { px(11.) }
+}
+
 /// Distance between two lines of body text.
-pub const LINE_HEIGHT: f32 = 13.0;
+pub fn line_height() -> Pixels {
+    dp(13.)
+}
+
+/// The modern style has the layout of mstsc, larger.
+pub fn scale() -> f32 {
+    if is_modern() { 1.25 } else { 1. }
+}
+
+/// A length of the classic layout, in the current style. Everything drawn here uses it instead of `px`.
+pub fn dp(length: f32) -> Pixels {
+    px(length * scale())
+}
+
+/// Corners: `classic` as measured on mstsc.
+pub fn radius(classic: f32) -> Pixels {
+    if is_modern() { px(5.) } else { px(classic) }
+}
 
 /// The look the user chose in the GitHub tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +75,6 @@ pub enum Material {
     MicaAlt,
     Acrylic,
     Solid,
-    HyperGlass,
 }
 
 impl Appearance {
@@ -55,6 +90,10 @@ thread_local! {
     static DARK: Cell<bool> = const { Cell::new(false) };
     /// Instead of the theme of Windows.
     static FORCED: Cell<Option<bool>> = const { Cell::new(None) };
+    /// On light and on dark. The defaults are those of Windows.
+    static ACCENT: Cell<(u32, u32)> = const { Cell::new((0x005fb8, 0x60cdff)) };
+    /// Whether Windows draws something behind our windows.
+    static HAS_BACKDROP: Cell<bool> = const { Cell::new(false) };
     static APPEARANCE: Cell<Appearance> = const { Cell::new(Appearance::DEFAULT) };
 }
 
@@ -62,9 +101,61 @@ pub fn appearance() -> Appearance {
     APPEARANCE.get()
 }
 
-/// Windows already open need `cx.refresh_windows()` afterwards.
+/// Open windows then need [`dress`].
 pub fn set_appearance(appearance: Appearance) {
     APPEARANCE.set(appearance);
+}
+
+pub fn is_modern() -> bool {
+    appearance().style == Style::Modern
+}
+
+/// The root view of `gpui-kit` paints a background of its own, over the material of the window. Call it once, after
+/// `gpui_kit::init`.
+pub fn init(cx: &mut App) {
+    gpui_kit::component::Theme::update(cx, |theme| {
+        theme.background = gpui_kit::transparent_black();
+    });
+}
+
+/// Gives the window the chosen material. The ground of the view lets it through.
+pub fn dress(window: &mut Window) {
+    let backdrop = match (is_modern(), appearance().material) {
+        (false, _) | (_, Material::Solid) => None,
+        (_, Material::Mica) => Some(Backdrop::Mica),
+        (_, Material::MicaAlt) => Some(Backdrop::MicaAlt),
+        (_, Material::Acrylic) => Some(Backdrop::Acrylic),
+    };
+    let has_backdrop = win::window::set_backdrop(win::window::hwnd(window), backdrop, is_dark()) && backdrop.is_some();
+    HAS_BACKDROP.set(has_backdrop);
+    // For GPUI, it only means a transparent picture: `set_backdrop` comes last and decides.
+    if has_backdrop {
+        window.set_background_appearance(WindowBackgroundAppearance::MicaBackdrop);
+        win::window::set_backdrop(win::window::hwnd(window), backdrop, is_dark());
+    } else {
+        window.set_background_appearance(WindowBackgroundAppearance::Opaque);
+    }
+    window.refresh();
+}
+
+/// The bottom layer of a modern window: nearly hides the material at 100 %, and always enough of it to read the text.
+fn ground() -> Rgba {
+    let Appearance { material, opacity, .. } = appearance();
+    let alpha = match material {
+        _ if !HAS_BACKDROP.get() => 1.,
+        Material::Solid => 1.,
+        // The desktop shows through this one: text needs more behind it.
+        Material::Acrylic => 0.45 + 0.5 * f32::from(opacity) / 100.,
+        Material::Mica | Material::MicaAlt => 0.95 * f32::from(opacity) / 100.,
+    };
+    let color = rgb(if is_dark() { 0x202020 } else { 0xf3f3f3 });
+    Rgba { a: alpha, ..color }
+}
+
+/// The accent colour the user chose in Windows, in the shade Windows itself uses on this theme.
+fn windows_accent() -> Rgba {
+    let (light, dark) = ACCENT.get();
+    rgb(if is_dark() { dark } else { light })
 }
 
 pub fn is_dark() -> bool {
@@ -88,6 +179,9 @@ pub fn follow_windows(window: &mut Window, _: &mut App) {
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         );
         set_dark(FORCED.get().unwrap_or(windows));
+        if let Some(accent) = win::locale::accent_shades() {
+            ACCENT.set(accent);
+        }
     }
     take(window);
     window
@@ -98,94 +192,115 @@ pub fn follow_windows(window: &mut Window, _: &mut App) {
         .detach();
 }
 
-/// `name: light, dark;`
+/// GPUI does not tell when only the accent colour of Windows changes: views call this when their window comes to the
+/// front.
+pub fn refresh_accent(window: &mut Window) {
+    if let Some(accent) = win::locale::accent_shades()
+        && ACCENT.replace(accent) != accent
+    {
+        window.refresh();
+    }
+}
+
+/// `name: light, dark; modern light, modern dark;`
 macro_rules! roles {
-    ($($(#[$doc:meta])* $name:ident: $light:literal, $dark:literal;)*) => {
+    ($($(#[$doc:meta])* $name:ident: $light:literal, $dark:literal; $modern_light:expr, $modern_dark:expr;)*) => {
         $($(#[$doc])* pub fn $name() -> Rgba {
-            rgb(if is_dark() { $dark } else { $light })
+            match (is_modern(), is_dark()) {
+                (false, false) => rgb($light),
+                (false, true) => rgb($dark),
+                (true, false) => $modern_light,
+                (true, true) => $modern_dark,
+            }
         })*
     };
 }
 
 roles! {
     /// Behind everything.
-    face: 0xf0f0f0, 0x161617;
+    face: 0xf0f0f0, 0x161617; ground(), ground();
     /// Tab pages and dialogs.
-    page: 0xf9f9f9, 0x1c1c1e;
+    page: 0xf9f9f9, 0x1c1c1e; rgba(0xffffff00), rgba(0xffffff00);
     /// Tabs that are not selected, and the faint shadow of the page.
-    tab: 0xf3f3f3, 0x161617;
-    tab_border: 0xe5e5e5, 0x333336;
+    tab: 0xf3f3f3, 0x161617; rgba(0xffffff00), rgba(0xffffff00);
+    tab_border: 0xe5e5e5, 0x333336; rgba(0xffffff00), rgba(0xffffff00);
     /// Text fields, and the upper part of message boxes.
-    field: 0xffffff, 0x0f0f10;
-    field_border: 0x8a8a8a, 0x5a5a5f;
-    disabled_field_border: 0xececec, 0x2c2c2f;
+    field: 0xffffff, 0x0f0f10; rgba(0xffffffc0), rgba(0xffffff0f);
+    field_border: 0x8a8a8a, 0x5a5a5f; rgba(0x00000030), rgba(0xffffff24);
+    disabled_field_border: 0xececec, 0x2c2c2f; rgba(0x00000014), rgba(0xffffff12);
     /// Buttons and closed lists.
-    control: 0xfdfdfd, 0x2c2c2f;
-    control_border: 0xd0d0d0, 0x4a4a4e;
+    control: 0xfdfdfd, 0x2c2c2f; rgba(0xffffffc0), rgba(0xffffff14);
+    control_border: 0xd0d0d0, 0x4a4a4e; rgba(0x0000001c), rgba(0xffffff1a);
     /// The darker edge under a button.
-    control_edge: 0xbababa, 0x3f3f42;
+    control_edge: 0xbababa, 0x3f3f42; rgba(0x00000018), rgba(0xffffff00);
     /// The same, under the default button.
-    default_edge: 0x006bbe, 0xa84f27;
-    disabled_control: 0xf5f5f5, 0x232325;
-    disabled_border: 0xe5e5e5, 0x2c2c2f;
-    button_hover: 0xe0eef9, 0x38383c;
-    button_pressed: 0xcce4f7, 0x232325;
-    button_pressed_border: 0x005499, 0xa84f27;
+    default_edge: 0x006bbe, 0xa84f27; rgba(0xffffff00), rgba(0xffffff00);
+    disabled_control: 0xf5f5f5, 0x232325; rgba(0xffffff50), rgba(0xffffff0a);
+    disabled_border: 0xe5e5e5, 0x2c2c2f; rgba(0x00000010), rgba(0xffffff10);
+    button_hover: 0xe0eef9, 0x38383c; rgba(0xffffffff), rgba(0xffffff22);
+    button_pressed: 0xcce4f7, 0x232325; rgba(0x00000010), rgba(0xffffff0c);
+    button_pressed_border: 0x005499, 0xa84f27; rgba(0x0000001c), rgba(0xffffff1a);
     /// Closed lists.
-    list_border: 0xd2d2d2, 0x4a4a4e;
-    list_hover: 0xf6f6f6, 0x38383c;
-    list_edge: 0xbcbcbc, 0x3f3f42;
+    list_border: 0xd2d2d2, 0x4a4a4e; rgba(0x0000001c), rgba(0xffffff1a);
+    list_hover: 0xf6f6f6, 0x38383c; rgba(0xffffffff), rgba(0xffffff22);
+    list_edge: 0xbcbcbc, 0x3f3f42; rgba(0x00000018), rgba(0xffffff00);
     /// Open lists.
-    popup: 0xffffff, 0x2c2c2f;
-    popup_border: 0x8a8a8a, 0x4a4a4e;
-    row_hover: 0xe0eef9, 0x38383c;
+    popup: 0xffffff, 0x2c2c2f; rgba(0xf9f9f9ff), rgba(0x2c2c2cff);
+    popup_border: 0x8a8a8a, 0x4a4a4e; rgba(0x00000024), rgba(0xffffff24);
+    row_hover: 0xe0eef9, 0x38383c; rgba(0x0000000c), rgba(0xffffff14);
     /// The arrow of lists.
-    arrow: 0x707070, 0xa1a1a6;
-    disabled_arrow: 0xb0b0b0, 0x5a5a5f;
-    text: 0x000000, 0xf4f4f5;
-    disabled_text: 0x6d6d6d, 0x8e8e93;
+    arrow: 0x707070, 0xa1a1a6; rgba(0x5d5d5dff), rgba(0xc8c8c8ff);
+    disabled_arrow: 0xb0b0b0, 0x5a5a5f; rgba(0xa0a0a0ff), rgba(0x707070ff);
+    text: 0x000000, 0xf4f4f5; rgba(0x000000e6), rgba(0xfffffff2);
+    disabled_text: 0x6d6d6d, 0x8e8e93; rgba(0x000000a0), rgba(0xffffffa0);
     /// Group boxes.
-    border: 0xdcdcdc, 0x3f3f42;
+    border: 0xdcdcdc, 0x3f3f42; rgba(0x00000014), rgba(0xffffff16);
     /// Default button and focused fields.
-    focus_border: 0x0078d4, 0xce6a3b;
+    focus_border: 0x0078d4, 0xce6a3b; windows_accent(), windows_accent();
     /// Ticked boxes, slider thumbs, progress.
-    accent: 0x005fb8, 0xce6a3b;
-    on_accent: 0xffffff, 0x0f0f10;
+    accent: 0x005fb8, 0xce6a3b; windows_accent(), windows_accent();
+    on_accent: 0xffffff, 0x0f0f10; rgba(0xffffffff), rgba(0x000000e6);
     /// Boxes and radio buttons that are not ticked.
-    mark: 0xf3f3f3, 0x0f0f10;
-    mark_border: 0x626262, 0x8e8e93;
-    disabled_mark: 0xf9f9f9, 0x1c1c1e;
+    mark: 0xf3f3f3, 0x0f0f10; rgba(0x00000008), rgba(0xffffff0a);
+    mark_border: 0x626262, 0x8e8e93; rgba(0x00000080), rgba(0xffffff8c);
+    disabled_mark: 0xf9f9f9, 0x1c1c1e; rgba(0x00000005), rgba(0xffffff05);
     /// Also fills a ticked one.
-    disabled_mark_border: 0xc5c5c5, 0x4a4a4e;
+    disabled_mark_border: 0xc5c5c5, 0x4a4a4e; rgba(0x00000038), rgba(0xffffff38);
     /// Sliders.
-    track: 0xe7eaea, 0x2c2c2f;
-    track_border: 0xd6d6d6, 0x3f3f42;
-    tick: 0xc4c4c4, 0x5a5a5f;
-    disabled_thumb: 0xcccccc, 0x4a4a4e;
+    track: 0xe7eaea, 0x2c2c2f; rgba(0x00000050), rgba(0xffffff50);
+    track_border: 0xd6d6d6, 0x3f3f42; rgba(0xffffff00), rgba(0xffffff00);
+    tick: 0xc4c4c4, 0x5a5a5f; rgba(0x00000038), rgba(0xffffff38);
+    disabled_thumb: 0xcccccc, 0x4a4a4e; rgba(0xb0b0b0ff), rgba(0x606060ff);
     /// Selected text and list rows.
-    selection: 0x0078d7, 0x7a4329;
-    on_selection: 0xffffff, 0xf4f4f5;
-    link: 0x0066cc, 0xe08a5c;
-    banner_title: 0x003399, 0xf4f4f5;
+    selection: 0x0078d7, 0x7a4329; windows_accent(), windows_accent();
+    on_selection: 0xffffff, 0xf4f4f5; rgba(0xffffffff), rgba(0x000000e6);
+    link: 0x0066cc, 0xe08a5c; windows_accent(), windows_accent();
+    banner_title: 0x003399, 0xf4f4f5; rgba(0x000000e6), rgba(0xfffffff2);
     /// The round button of "Show Options".
-    round_arrow: 0x2f4a9c, 0xe08a5c;
-    round_border: 0xa3b0db, 0x4a4a4e;
-    round_face: 0xe4e9e6, 0x2c2c2f;
-    round_top: 0xfdfefe, 0x3f3f42;
-    round_above_middle: 0xdce2df, 0x333336;
-    round_below_middle: 0xd3dad6, 0x2c2c2f;
-    round_bottom: 0xe9efeb, 0x333336;
+    round_arrow: 0x2f4a9c, 0xe08a5c; windows_accent(), windows_accent();
+    round_border: 0xa3b0db, 0x4a4a4e; rgba(0x0000001c), rgba(0xffffff1a);
+    round_face: 0xe4e9e6, 0x2c2c2f; rgba(0xffffffc0), rgba(0xffffff14);
+    round_top: 0xfdfefe, 0x3f3f42; rgba(0xffffff00), rgba(0xffffff00);
+    round_above_middle: 0xdce2df, 0x333336; rgba(0xffffff00), rgba(0xffffff00);
+    round_below_middle: 0xd3dad6, 0x2c2c2f; rgba(0xffffff00), rgba(0xffffff00);
+    round_bottom: 0xe9efeb, 0x333336; rgba(0xffffff00), rgba(0xffffff00);
     /// The connection bar of a session.
-    bar: 0x0063b1, 0x2c2c2f;
-    bar_hover: 0x2a7fc9, 0x3f3f42;
-    on_bar: 0xffffff, 0xf4f4f5;
-    close_hover: 0xc42b1c, 0xc42b1c;
+    bar: 0x0063b1, 0x2c2c2f; rgba(0x202020ff), rgba(0x202020ff);
+    bar_hover: 0x2a7fc9, 0x3f3f42; rgba(0xffffff24), rgba(0xffffff24);
+    on_bar: 0xffffff, 0xf4f4f5; rgba(0xffffffff), rgba(0xffffffff);
+    close_hover: 0xc42b1c, 0xc42b1c; rgba(0xc42b1cff), rgba(0xc42b1cff);
     /// Tooltips.
-    hint: 0xf9f9f9, 0x2c2c2f;
-    hint_border: 0xe5e5e5, 0x3f3f42;
-    hint_text: 0x1b1b1b, 0xf4f4f5;
+    hint: 0xf9f9f9, 0x2c2c2f; rgba(0xf9f9f9ff), rgba(0x2c2c2cff);
+    hint_border: 0xe5e5e5, 0x3f3f42; rgba(0x00000024), rgba(0xffffff24);
+    hint_text: 0x1b1b1b, 0xf4f4f5; rgba(0x000000e6), rgba(0xfffffff2);
     /// Around a remote desktop smaller than its window.
-    surround: 0x202020, 0x202020;
+    surround: 0x202020, 0x202020; rgba(0x202020ff), rgba(0x202020ff);
+    /// Behind a dialog.
+    dialog: 0xf9f9f9, 0x1c1c1e; ground(), ground();
+    /// The upper part of a dialog, with its message.
+    message: 0xffffff, 0x0f0f10; rgba(0xffffff80), rgba(0xffffff0a);
+    /// Under the content of a group box. The classic one is only a line.
+    card: 0xf9f9f9, 0x1c1c1e; rgba(0xffffff99), rgba(0xffffff0d);
 }
 
 /// The gradient of the banner: rows and their colours.
@@ -230,27 +345,51 @@ mod tests {
         a.max(b) / a.min(b)
     }
 
+    /// What the eye gets from a colour with some transparency.
+    fn over(front: Rgba, back: Rgba) -> Rgba {
+        let mix = |front_part: f32, back_part: f32| front_part * front.a + back_part * (1. - front.a);
+        Rgba {
+            r: mix(front.r, back.r),
+            g: mix(front.g, back.g),
+            b: mix(front.b, back.b),
+            a: 1.,
+        }
+    }
+
     /// 4.5 is the WCAG minimum for body text.
     #[test]
-    fn text_is_readable_in_both_themes() {
-        for dark in [false, true] {
+    fn text_is_readable_in_every_theme() {
+        for (style, dark) in [
+            (Style::Classic, false),
+            (Style::Classic, true),
+            (Style::Modern, false),
+            (Style::Modern, true),
+        ] {
             set_dark(dark);
+            set_appearance(Appearance {
+                style,
+                material: Material::Solid,
+                ..Appearance::DEFAULT
+            });
+            let under = |surface: Rgba| over(surface, over(card(), face()));
             for (name, front, back) in [
                 ("text on face", text(), face()),
-                ("text on page", text(), page()),
-                ("text on field", text(), field()),
-                ("text on control", text(), control()),
+                ("text on page", text(), over(page(), face())),
+                ("text on card", text(), over(card(), face())),
+                ("text on field", text(), under(field())),
+                ("text on control", text(), under(control())),
+                ("text on message", text(), over(message(), dialog())),
                 ("text on popup", text(), popup()),
                 ("selection", on_selection(), selection()),
-                ("link", link(), page()),
+                ("accent", on_accent(), accent()),
+                ("link", link(), over(card(), face())),
                 ("bar", on_bar(), bar()),
-                ("disabled", disabled_text(), page()),
+                ("disabled", disabled_text(), over(card(), face())),
             ] {
-                let ratio = contrast(front, back);
-                // Windows' own selection is a hair below.
-                assert!(ratio >= 4.3, "{name}, dark: {dark}, {ratio}");
+                let ratio = contrast(over(front, back), back);
+                // The selection of Windows itself is a hair below.
+                assert!(ratio >= 4.3, "{name}, {style:?}, dark: {dark}, {ratio}");
             }
         }
-        set_dark(false);
     }
 }

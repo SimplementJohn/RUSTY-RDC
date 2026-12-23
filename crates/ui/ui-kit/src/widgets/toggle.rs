@@ -27,10 +27,10 @@ pub fn checkbox(
         canvas(
             |_, _, _| (),
             |bounds, (), window, _| {
-                let mut tick = PathBuilder::stroke(px(1.));
-                tick.move_to(bounds.origin + point(px(3.5), px(6.5)));
-                tick.line_to(bounds.origin + point(px(5.5), px(8.5)));
-                tick.line_to(bounds.origin + point(px(9.5), px(4.5)));
+                let mut tick = PathBuilder::stroke(theme::dp(1.));
+                tick.move_to(bounds.origin + point(theme::dp(3.5), theme::dp(6.5)));
+                tick.line_to(bounds.origin + point(theme::dp(5.5), theme::dp(8.5)));
+                tick.line_to(bounds.origin + point(theme::dp(9.5), theme::dp(4.5)));
                 if let Ok(tick) = tick.build() {
                     window.paint_path(tick, theme::on_accent());
                 }
@@ -39,7 +39,7 @@ pub fn checkbox(
         .size_full()
         .into_any_element()
     });
-    let mark = mark(checked, enabled).rounded(px(3.)).children(tick);
+    let mark = mark(checked, enabled).rounded(theme::dp(3.)).children(tick);
     toggle(
         id.into(),
         mark,
@@ -60,7 +60,13 @@ pub fn radio(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    let dot = selected.then(|| div().absolute().inset(px(4.)).rounded_full().bg(theme::on_accent()));
+    let dot = selected.then(|| {
+        div()
+            .absolute()
+            .inset(theme::dp(4.))
+            .rounded_full()
+            .bg(theme::on_accent())
+    });
     let mark = mark(selected, enabled).rounded_full().children(dot);
     toggle(
         id.into(),
@@ -83,7 +89,7 @@ fn mark(on: bool, enabled: bool) -> Div {
     div()
         .relative()
         .flex_none()
-        .size(px(MARK))
+        .size(theme::dp(MARK))
         .bg(background)
         .when_some(border, |mark, border| mark.border_1().border_color(border))
 }
@@ -120,9 +126,9 @@ fn toggle(
                 div()
                     .relative()
                     .min_w_0()
-                    .ml(px(3.))
+                    .ml(theme::dp(3.))
                     .child(caption(label, enabled, window, cx))
-                    .children(ring.then(|| div().absolute().inset(px(-1.)).child(focus_rectangle()))),
+                    .children(ring.then(|| div().absolute().inset(theme::dp(-1.)).child(focus_rectangle()))),
             ),
         )
         .when(enabled, |this| this.on_click(move |_, window, cx| action(window, cx)))

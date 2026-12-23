@@ -92,10 +92,10 @@ pub fn dropdown(
         .track_focus(&focus)
         .relative()
         .w_full()
-        .h(px(21.))
+        .h(theme::dp(21.))
         .flex()
         .items_center()
-        .rounded(px(3.))
+        .rounded(theme::dp(3.))
         .border_1()
         .border_color(if enabled {
             theme::list_border()
@@ -114,35 +114,35 @@ pub fn dropdown(
                 |_, _, _, _| (),
             )
             .absolute()
-            .inset(px(-1.)),
+            .inset(theme::dp(-1.)),
         )
         .child(
             div()
                 .absolute()
-                .left(px(3.))
-                .right(px(20.))
-                .h(px(LINE))
+                .left(theme::dp(3.))
+                .right(theme::dp(20.))
+                .h(theme::line_height())
                 .overflow_hidden()
-                .child(div().w(px(2000.)).child(Paragraph::new(value, color))),
+                .child(div().w(theme::dp(2000.)).child(Paragraph::new(value, color))),
         )
         .child(chevron(enabled))
         // The darker edge under the list.
         .child(
             div()
                 .absolute()
-                .left(px(2.))
-                .right(px(2.))
-                .bottom(px(-1.))
-                .h(px(1.))
+                .left(theme::dp(2.))
+                .right(theme::dp(2.))
+                .bottom(theme::dp(-1.))
+                .h(theme::dp(1.))
                 .when(enabled, |edge| edge.bg(theme::list_edge())),
         )
         .children((ring && open.is_none()).then(|| {
             div()
                 .absolute()
-                .top(px(2.))
-                .bottom(px(2.))
-                .left(px(2.))
-                .right(px(19.))
+                .top(theme::dp(2.))
+                .bottom(theme::dp(2.))
+                .left(theme::dp(2.))
+                .right(theme::dp(19.))
                 .child(focus_rectangle())
         }))
         .when(enabled, |this| {
@@ -201,5 +201,3 @@ pub fn dropdown(
         .children(list)
         .into_any_element()
 }
-
-const LINE: f32 = theme::LINE_HEIGHT;

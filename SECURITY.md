@@ -27,6 +27,10 @@ Only the latest release gets security fixes. The project is early and unverified
 - Passwords are stored only in the Windows Credential Manager. Any program that runs under your Windows account can read them there: this is how generic credentials work in Windows.
 - A remote computer you share your drives or clipboard with can read them, as with `mstsc`.
 
+## Updates
+
+RUSTY-RDC installs a new version only when its Ed25519 signature is valid for that version, that architecture and those exact bytes. The key is in a GitHub environment that only version tags can use. Builds made from source have no public key, so they report new versions and install none.
+
 ## Verify a download
 
 Every release file is built by `.github/workflows/build.yml` from the tagged commit. The release job signs a build provenance attestation for each file and lists all files in `SHA256SUMS`. The `.exe` files have no Authenticode signature yet, so Windows SmartScreen may warn.

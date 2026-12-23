@@ -3,7 +3,9 @@
 use windows::{
     Win32::{
         Foundation::ERROR_SUCCESS,
-        System::Registry::{HKEY_CURRENT_USER, REG_ROUTINE_FLAGS, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW},
+        System::Registry::{
+            HKEY_CURRENT_USER, REG_ROUTINE_FLAGS, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
+        },
     },
     core::HSTRING,
 };
@@ -62,6 +64,11 @@ fn string(key: &str, value: &str) -> Option<String> {
 pub(crate) fn dword(key: &str, value: &str) -> Option<u32> {
     let bytes = read(key, value, RRF_RT_REG_DWORD)?;
     Some(u32::from_le_bytes(bytes.try_into().ok()?))
+}
+
+/// Bytes of the current user.
+pub(crate) fn binary(key: &str, value: &str) -> Option<Vec<u8>> {
+    read(key, value, RRF_RT_REG_BINARY)
 }
 
 /// `None` when the key or value is missing, or has another type.

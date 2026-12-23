@@ -53,8 +53,8 @@ impl Resources {
             .relative()
             .flex_none()
             .w_full()
-            .h(px(ROW))
-            .pl(px(INDENT * level))
+            .h(theme::dp(ROW))
+            .pl(theme::dp(INDENT * level))
             .child(mark)
     }
 
@@ -74,9 +74,9 @@ impl Resources {
         let partly = (tick == Tick::Some).then(|| {
             div()
                 .absolute()
-                .left(px(INDENT + 3.))
-                .top(px((ROW - 7.) / 2.))
-                .size(px(7.))
+                .left(theme::dp(INDENT + 3.))
+                .top(theme::dp((ROW - 7.) / 2.))
+                .size(theme::dp(7.))
                 .bg(theme::accent())
         });
         let toggle = handler(cx, |this: &mut Self, (), _, _| this.expanded = !this.expanded);
@@ -84,13 +84,25 @@ impl Resources {
             .id("expand")
             .absolute()
             .left_0()
-            .top(px((ROW - 11.) / 2.))
-            .size(px(11.))
+            .top(theme::dp((ROW - 11.) / 2.))
+            .size(theme::dp(11.))
             .border_1()
             .border_color(theme::disabled_text())
             .bg(theme::field())
-            .child(line().left(px(2.)).top(px(4.)).w(px(5.)).h(px(1.)))
-            .children((!self.expanded).then(|| line().left(px(4.)).top(px(2.)).w(px(1.)).h(px(5.))))
+            .child(
+                line()
+                    .left(theme::dp(2.))
+                    .top(theme::dp(4.))
+                    .w(theme::dp(5.))
+                    .h(theme::dp(1.)),
+            )
+            .children((!self.expanded).then(|| {
+                line()
+                    .left(theme::dp(4.))
+                    .top(theme::dp(2.))
+                    .w(theme::dp(1.))
+                    .h(theme::dp(5.))
+            }))
             .on_click(move |_, window, cx| toggle((), window, cx));
         row.children(partly)
             .child(sign)
@@ -196,8 +208,8 @@ impl Render for Resources {
         let list = div()
             .id("list")
             .w_full()
-            .h(px(200.))
-            .p(px(6.))
+            .h(theme::dp(200.))
+            .p(theme::dp(6.))
             .flex()
             .flex_col()
             .overflow_y_scroll()
@@ -227,7 +239,7 @@ impl Render for Resources {
             "Choose the devices and resources on this computer that you want to use in your remote session.",
         );
         parts::column(0.)
-            .child(div().w_full().p(px(parts::MARGIN)).pb_0().child(parts::group(
+            .child(div().w_full().p(theme::dp(parts::MARGIN)).pb_0().child(parts::group(
                 tr("Ressources et périphériques locaux", "Local devices and resources"),
                 parts::column(8.).child(parts::paragraph(explanation)).child(list),
             )))

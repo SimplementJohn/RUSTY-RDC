@@ -48,9 +48,9 @@ pub fn disclosure(
             // Base and tip of the triangle.
             let (base, tip) = if expanded { (10., 6.) } else { (6.5, 10.5) };
             let mut arrow = PathBuilder::fill();
-            arrow.move_to(bounds.origin + point(px(5.), px(base)));
-            arrow.line_to(bounds.origin + point(px(12.), px(base)));
-            arrow.line_to(bounds.origin + point(px(8.5), px(tip)));
+            arrow.move_to(bounds.origin + point(theme::dp(5.), theme::dp(base)));
+            arrow.line_to(bounds.origin + point(theme::dp(12.), theme::dp(base)));
+            arrow.line_to(bounds.origin + point(theme::dp(8.5), theme::dp(tip)));
             arrow.close();
             if let Ok(arrow) = arrow.build() {
                 window.paint_path(arrow, theme::round_arrow());
@@ -67,7 +67,7 @@ pub fn disclosure(
             div()
                 .relative()
                 .flex_none()
-                .size(px(17.))
+                .size(theme::dp(17.))
                 .rounded_full()
                 .overflow_hidden()
                 .border_1()
@@ -76,20 +76,20 @@ pub fn disclosure(
                 .child(
                     div()
                         .absolute()
-                        .inset(px(1.))
+                        .inset(theme::dp(1.))
                         .rounded_full()
                         .overflow_hidden()
                         .child(half(theme::round_top(), theme::round_above_middle()))
                         .child(half(theme::round_below_middle(), theme::round_bottom())),
                 )
-                .child(arrow.absolute().inset(px(-1.))),
+                .child(arrow.absolute().inset(theme::dp(-1.))),
         )
         .child(
             div()
                 .relative()
-                .ml(px(6.))
+                .ml(theme::dp(6.))
                 .child(Paragraph::new(text, color).underlined(underlined))
-                .children(ring.then(|| div().absolute().inset(px(-1.)).child(focus_rectangle()))),
+                .children(ring.then(|| div().absolute().inset(theme::dp(-1.)).child(focus_rectangle()))),
         )
         .when(enabled, |this| {
             this.on_click(move |_, window, cx| on_click((), window, cx))

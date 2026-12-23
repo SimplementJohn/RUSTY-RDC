@@ -47,6 +47,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Tiles and dirty regions | `crates/engine/src/frame.rs` |
 | Keys of `.rdp` files, their defaults | `crates/rdpfile`: file format in `document.rs`, typed settings in `settings.rs` |
 | Saved sign-ins | `crates/credentials` |
+| Finding, checking and installing updates | `crates/updater` |
 | Keyboard hook, monitors, icons, registry, file dialogs | `crates/win` |
 | The server the tests connect to | `crates/test-server` |
 | Workflows, release, PR gate | `.github` |
@@ -60,12 +61,13 @@ A new option of an `.rdp` file usually touches `rdpfile` (key and type), `launch
 | Program | `app` | everything below, not `test-server` in the shipped program |
 | Windows | `launcher`, `dialogs`, `session` | `ui-kit` and the base |
 | Widgets | `ui-kit` | `win` |
-| Base | `engine`, `rdpfile`, `credentials`, `win` | `engine` uses `rdpfile` and `credentials`; the others use none of ours |
+| Base | `engine`, `rdpfile`, `credentials`, `updater`, `win` | `engine` uses `rdpfile` and `credentials`; the others use none of ours |
 | Tests | `test-server` | a dev-dependency only |
 
 - The window crates do not use each other. `app` connects them with events and callbacks.
 - `engine` has no interface code, and no IronRDP type in its public API.
 - GPUI is used only in `app` and `crates/ui`.
+- `crates/app/tests/layers.rs` checks this table, and that views take their colours from `ui-kit/src/theme.rs`. Lengths go through `theme::dp`: the Rusty style is larger.
 
 ## Before you open the PR
 

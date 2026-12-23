@@ -2,6 +2,7 @@ use gpui_kit::*;
 use rdpfile::{Gateway, GatewayLogon, GatewayUsage};
 use ui_kit::{
     i18n::tr,
+    theme,
     widgets::{TextField, button, checkbox, dropdown, label, radio},
 };
 
@@ -118,7 +119,7 @@ impl GatewayForm {
                 .child(
                     div()
                         .flex_none()
-                        .w(px(CAPTION))
+                        .w(theme::dp(CAPTION))
                         .child(label(caption, enabled, window, cx)),
                 )
                 .child(div().flex_1().min_w_0().child(field))
@@ -130,7 +131,7 @@ impl GatewayForm {
         // The caption comes first: its access key goes to the widget after it.
         let method = row(
             tr("&Méthode d’ouverture de session :", "&Logon method:"),
-            div().h(px(21.)).into_any_element(),
+            div().h(theme::dp(21.)).into_any_element(),
         );
         let list = dropdown(
             "logon",
@@ -158,16 +159,16 @@ impl GatewayForm {
             cx,
         );
         parts::column(7.)
-            .pl(px(18.))
+            .pl(theme::dp(18.))
             .child(host)
             .child(
                 method.relative().child(
                     div()
                         .absolute()
-                        .left(px(CAPTION))
+                        .left(theme::dp(CAPTION))
                         .right_0()
                         .top_0()
-                        .h(px(21.))
+                        .h(theme::dp(21.))
                         .child(list),
                 ),
             )
@@ -248,7 +249,7 @@ impl Render for GatewayForm {
         parts::column(0.)
             .child(
                 parts::column(10.)
-                    .p(px(parts::MARGIN))
+                    .p(theme::dp(parts::MARGIN))
                     .pb_0()
                     .child(parts::group(
                         tr("Paramètres de connexion", "Connection settings"),

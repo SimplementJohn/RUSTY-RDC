@@ -361,6 +361,15 @@ impl Client {
             LauncherEvent::GatewaySettings => self.gateway_settings(cx),
             LauncherEvent::AddressChanged(address) if !demo => self.address_changed(address, cx),
             LauncherEvent::AddressChanged(_) => {}
+            LauncherEvent::AppearanceChanged(appearance) => {
+                if let Some(Err(error)) = self
+                    .store
+                    .as_ref()
+                    .map(|store| updates::save_appearance(store, *appearance))
+                {
+                    log::warn!("the look is not saved: {error}");
+                }
+            }
             // Everything below reads or changes something of this computer.
             _ if demo => self.tell(
                 tr(
@@ -378,15 +387,6 @@ impl Client {
             LauncherEvent::AutomaticUpdates(on) => self.set_automatic_updates(*on, cx),
             LauncherEvent::CheckForUpdates => self.check_for_updates(cx),
             LauncherEvent::Restart => self.restart(cx),
-            LauncherEvent::AppearanceChanged(appearance) => {
-                if let Some(Err(error)) = self
-                    .store
-                    .as_ref()
-                    .map(|store| updates::save_appearance(store, *appearance))
-                {
-                    log::warn!("the look is not saved: {error}");
-                }
-            }
         }
     }
 

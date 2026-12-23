@@ -32,7 +32,7 @@ pub fn popup(popup: Popup, window: &Window) -> AnyElement {
     let window_height = window.viewport_size().height;
     let below = window_height - owner.bottom();
     let room = below.max(owner.top());
-    let wanted = px(ROW) * options.len() + px(2.);
+    let wanted = theme::dp(ROW) * options.len() + theme::dp(2.);
     let (anchor, corner) = if wanted <= below || below >= owner.top() {
         (Anchor::TopLeft, owner.bottom_left())
     } else {
@@ -45,14 +45,14 @@ pub fn popup(popup: Popup, window: &Window) -> AnyElement {
         div()
             .id(index)
             .flex_none()
-            .h(px(ROW))
-            .pt(px(1.))
-            .px(px(3.))
+            .h(theme::dp(ROW))
+            .pt(theme::dp(1.))
+            .px(theme::dp(3.))
             .overflow_hidden()
             .bg(if active { theme::selection() } else { theme::popup() })
             .hover(|row| if active { row } else { row.bg(theme::row_hover()) })
             // Wide enough never to wrap: the row cuts it.
-            .child(div().w(px(2000.)).child(Paragraph::new(option.clone(), color)))
+            .child(div().w(theme::dp(2000.)).child(Paragraph::new(option.clone(), color)))
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 // The focus stays on the owner.
                 window.prevent_default();
@@ -89,10 +89,10 @@ pub fn chevron(enabled: bool) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
-            let mut arrow = PathBuilder::stroke(px(1.1));
-            arrow.move_to(bounds.origin + point(px(0.5), px(0.5)));
-            arrow.line_to(bounds.origin + point(px(4.5), px(4.5)));
-            arrow.line_to(bounds.origin + point(px(8.5), px(0.5)));
+            let mut arrow = PathBuilder::stroke(theme::dp(1.1));
+            arrow.move_to(bounds.origin + point(theme::dp(0.5), theme::dp(0.5)));
+            arrow.line_to(bounds.origin + point(theme::dp(4.5), theme::dp(4.5)));
+            arrow.line_to(bounds.origin + point(theme::dp(8.5), theme::dp(0.5)));
             if let Ok(arrow) = arrow.build() {
                 window.paint_path(
                     arrow,
@@ -106,7 +106,7 @@ pub fn chevron(enabled: bool) -> impl IntoElement {
         },
     )
     .absolute()
-    .right(px(3.))
-    .w(px(9.))
-    .h(px(5.))
+    .right(theme::dp(3.))
+    .w(theme::dp(9.))
+    .h(theme::dp(5.))
 }

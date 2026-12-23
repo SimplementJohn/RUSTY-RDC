@@ -39,7 +39,7 @@ pub fn slider(
         .track_focus(&focus)
         .relative()
         .w_full()
-        .h(px(31.))
+        .h(theme::dp(31.))
         .child(
             canvas(
                 |_, _, _| (),
@@ -108,10 +108,15 @@ fn report(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let position = position_at(f32::from(x - bounds.left()), f32::from(bounds.size.width), max);
+    let position = position_at(classic(x - bounds.left()), classic(bounds.size.width), max);
     if position != value {
         on_change(position, window, cx);
     }
+}
+
+/// A length on screen, in the classic layout this file computes with.
+fn classic(length: Pixels) -> f32 {
+    f32::from(length) / theme::scale()
 }
 
 /// The position nearest to `x`, both from the left of the control.
@@ -123,15 +128,18 @@ fn position_at(x: f32, width: f32, max: usize) -> usize {
 
 fn paint(bounds: Bounds<Pixels>, max: usize, value: usize, enabled: bool, window: &mut Window) {
     let at = |x: f32, y: f32, width: f32, height: f32| {
-        Bounds::new(bounds.origin + point(px(x), px(y)), size(px(width), px(height)))
+        Bounds::new(
+            bounds.origin + point(theme::dp(x), theme::dp(y)),
+            size(theme::dp(width), theme::dp(height)),
+        )
     };
-    let width = f32::from(bounds.size.width);
+    let width = classic(bounds.size.width);
     let step = (width - 1. - 2. * INSET) / max.max(1) as f32;
     let middle = |position: usize| (INSET + step * position as f32).round();
 
     window.paint_quad(quad(
         at(8., 8., width - 16., 4.),
-        px(0.),
+        if theme::is_modern() { theme::dp(2.) } else { px(0.) },
         theme::track(),
         px(1.),
         theme::track_border(),
@@ -148,6 +156,16 @@ fn paint(bounds: Bounds<Pixels>, max: usize, value: usize, enabled: bool, window
     } else {
         theme::disabled_thumb()
     };
+    if theme::is_modern() {
+        let knob = |inset: f32, color: Rgba| {
+            let side = 14. - 2. * inset;
+            let place = at(middle(value) - 6.5 + inset, 3. + inset, side, side);
+            fill(place, color).corner_radii(theme::dp(side / 2.))
+        };
+        window.paint_quad(knob(0., theme::popup()));
+        window.paint_quad(knob(3., color));
+        return;
+    }
     let left = middle(value) - 5.;
     window.paint_quad(fill(at(left, 2., 11., 14.), color));
     let mut tip = PathBuilder::fill();

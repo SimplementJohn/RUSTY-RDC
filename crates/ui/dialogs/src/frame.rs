@@ -118,7 +118,7 @@ impl Render for Frame {
             .track_focus(&self.focus)
             .size_full()
             .overflow_hidden()
-            .bg(theme::page())
+            .bg(theme::dialog())
             .on_key_down(move |event, window, cx| {
                 if event.keystroke.key == "escape" {
                     cx.stop_propagation();
@@ -154,6 +154,7 @@ pub fn open<T: 'static, V: Render>(
     build: impl FnOnce(Closer<T>, &mut Window, &mut Context<V>) -> V + 'static,
     cx: &mut App,
 ) {
+    let width = width * theme::scale();
     let options = WindowOptions {
         // The height is corrected before the window shows.
         window_bounds: Some(WindowBounds::centered(None, size(px(width), px(200.)), cx)),
@@ -177,6 +178,7 @@ pub fn open<T: 'static, V: Render>(
                         true
                     });
                     theme::follow_windows(window, cx);
+                    theme::dress(window);
                     let focus = cx.focus_handle();
                     focus.focus(window, cx);
                     let cancel = answer.cancel();

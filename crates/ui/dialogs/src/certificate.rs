@@ -2,6 +2,7 @@ use engine::{CertificateInfo, CertificateReply};
 use gpui_kit::*;
 use ui_kit::{
     i18n::tr,
+    theme,
     widgets::{button, checkbox},
 };
 use win::icons::Icon;
@@ -50,8 +51,8 @@ impl Certificate {
             div()
                 .w_full()
                 .flex()
-                .gap(px(8.))
-                .child(div().flex_none().w(px(140.)).child(parts::paragraph(caption)))
+                .gap(theme::dp(8.))
+                .child(div().flex_none().w(theme::dp(140.)).child(parts::paragraph(caption)))
                 // The server chooses these texts: a long one must not push the question away.
                 .child(div().flex_1().min_w_0().child(parts::technical(
                     ["host", "subject", "issuer", "fingerprint"][index],
@@ -142,12 +143,16 @@ impl Render for Certificate {
             )
             .child(
                 parts::column(8.)
-                    .px(px(parts::MARGIN))
+                    .px(theme::dp(parts::MARGIN))
                     .child(parts::group(
                         tr("Certificat", "Certificate"),
-                        parts::column(8.)
-                            .child(self.facts())
-                            .child(div().w_full().flex().justify_end().child(parts::slot(copy).w(px(120.)))),
+                        parts::column(8.).child(self.facts()).child(
+                            div()
+                                .w_full()
+                                .flex()
+                                .justify_end()
+                                .child(parts::slot(copy).w(theme::dp(120.))),
+                        ),
                     ))
                     .child(parts::group(
                         tr("Erreurs de certificat", "Certificate errors"),

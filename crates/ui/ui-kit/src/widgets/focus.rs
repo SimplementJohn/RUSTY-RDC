@@ -25,8 +25,17 @@ pub fn use_focus(id: &ElementId, enabled: bool, window: &mut Window, cx: &mut Ap
     })
 }
 
-/// The dotted rectangle, over the whole parent. The parent must be `relative()`.
-pub fn focus_rectangle() -> impl IntoElement {
+/// The dotted rectangle, or the ring of the modern style, over the whole parent. The parent must be `relative()`.
+pub fn focus_rectangle() -> AnyElement {
+    if theme::is_modern() {
+        return div()
+            .absolute()
+            .inset_0()
+            .rounded(theme::radius(0.))
+            .border_1()
+            .border_color(theme::text())
+            .into_any_element();
+    }
     canvas(
         |_, _, _| (),
         |bounds, (), window, _| {
@@ -56,4 +65,5 @@ pub fn focus_rectangle() -> impl IntoElement {
     )
     .absolute()
     .inset_0()
+    .into_any_element()
 }

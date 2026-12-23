@@ -1,15 +1,16 @@
 //! Win32 dialog units, so that the pages use the coordinates of the mstsc dialogs as they are.
 
 use gpui_kit::*;
+use ui_kit::theme;
 
 /// One horizontal unit is 6/4 of a pixel with this font.
 pub fn x(units: i32) -> Pixels {
-    px(((units * 6 + 2).div_euclid(4)) as f32)
+    theme::dp(((units * 6 + 2).div_euclid(4)) as f32)
 }
 
 /// One vertical unit is 13/8 of a pixel.
 pub fn y(units: i32) -> Pixels {
-    px(((units * 13 + 4).div_euclid(8)) as f32)
+    theme::dp(((units * 13 + 4).div_euclid(8)) as f32)
 }
 
 /// Puts `child` at `(left, top, width, height)` in its parent, in dialog units.

@@ -15,12 +15,11 @@ const FIRST_CHECK: Duration = Duration::from_secs(5);
 const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
 const STYLES: [(&str, Style); 2] = [("classic", Style::Classic), ("modern", Style::Modern)];
-const MATERIALS: [(&str, Material); 5] = [
+const MATERIALS: [(&str, Material); 4] = [
     ("mica", Material::Mica),
     ("mica-alt", Material::MicaAlt),
     ("acrylic", Material::Acrylic),
     ("solid", Material::Solid),
-    ("hyperglass", Material::HyperGlass),
 ];
 
 pub fn version() -> &'static str {

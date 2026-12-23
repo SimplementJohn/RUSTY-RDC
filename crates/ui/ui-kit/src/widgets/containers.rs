@@ -15,17 +15,20 @@ use crate::{
 /// The title breaks the top border, as in a Win32 group box. The content starts at the top left corner of the box,
 /// title included: it must leave room for it.
 pub fn group_box(title: &str, content: impl IntoElement) -> AnyElement {
+    if theme::is_modern() {
+        return card(title, content);
+    }
     div()
         .relative()
         .size_full()
         .child(
             div()
                 .absolute()
-                .top(px(6.))
+                .top(theme::dp(6.))
                 .left_0()
                 .right_0()
                 // Windows draws the box one pixel short of its control.
-                .bottom(px(1.))
+                .bottom(theme::dp(1.))
                 .border_1()
                 .border_color(theme::border()),
         )
@@ -33,10 +36,38 @@ pub fn group_box(title: &str, content: impl IntoElement) -> AnyElement {
             div()
                 .absolute()
                 .top_0()
-                .left(px(7.))
-                .px(px(2.))
+                .left(theme::dp(7.))
+                .px(theme::dp(2.))
                 .bg(theme::page())
                 .child(Paragraph::new(title.to_owned(), theme::text())),
+        )
+        .child(content)
+        .into_any_element()
+}
+
+/// The group box of the modern style, with the same place for its content.
+fn card(title: &str, content: impl IntoElement) -> AnyElement {
+    div()
+        .relative()
+        .size_full()
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .bottom(theme::dp(1.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(theme::border())
+                .bg(theme::card()),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(theme::dp(1.))
+                .left(theme::dp(10.))
+                .child(Paragraph::new(title.to_owned(), theme::disabled_text())),
         )
         .child(content)
         .into_any_element()
@@ -65,64 +96,78 @@ pub fn tabs(
     };
     keys::register(&focus, Role::Tabs(switch), None, window, cx);
 
+    if theme::is_modern() {
+        return modern_tabs(id, &titles, selected, page, on_change, (focus, ring), window);
+    }
+
     // Windows places the tabs side by side, from the third pixel, and leaves six pixels around the titles.
     let last = titles.len().saturating_sub(1);
-    let mut left = px(2.);
+    let mut left = theme::dp(2.);
     let mut tabs = Vec::with_capacity(titles.len());
     let mut selected_tab = None;
     for (index, title) in titles.iter().enumerate() {
-        let width = Line::new(title, window).width() + px(12.);
+        let width = Line::new(title, window).width() + theme::dp(12.);
         let title = Paragraph::new(title.clone(), theme::text());
         let tab = div().absolute().border_t_1().border_r_1().border_color(edge);
         if index == selected {
             // Two pixels larger on each side, and open on the page.
             let tab = tab
                 .top_0()
-                .left(left - px(2.))
-                .w(width + px(4.))
-                .h(px(21.))
+                .left(left - theme::dp(2.))
+                .w(width + theme::dp(4.))
+                .h(theme::dp(21.))
                 .border_l_1()
                 .bg(theme::page());
-            let title = div().absolute().top(px(2.)).left(px(7.)).child(title);
-            let ring = ring.then(|| div().absolute().inset(px(2.)).child(focus_rectangle()));
+            let title = div().absolute().top(theme::dp(2.)).left(theme::dp(7.)).child(title);
+            let ring = ring.then(|| div().absolute().inset(theme::dp(2.)).child(focus_rectangle()));
             selected_tab = Some(tab.child(title).children(ring));
         } else {
             let on_change = on_change.clone();
-            let width = if index == last { width - px(2.) } else { width };
+            let width = if index == last { width - theme::dp(2.) } else { width };
             let first_edge = if index == 0 { 1. } else { 0. };
             tabs.push(
                 tab.id((id.clone(), index.to_string()))
-                    .top(px(2.))
+                    .top(theme::dp(2.))
                     .left(left)
                     .w(width)
-                    .h(px(18.))
-                    .border_l(px(first_edge))
+                    .h(theme::dp(18.))
+                    .border_l(theme::dp(first_edge))
                     .bg(theme::tab())
-                    .child(div().absolute().top(px(2.)).left(px(6. - first_edge)).child(title))
+                    .child(
+                        div()
+                            .absolute()
+                            .top(theme::dp(2.))
+                            .left(theme::dp(6. - first_edge))
+                            .child(title),
+                    )
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| on_change(index, window, cx)),
             );
         }
         left += width;
     }
 
-    let frame = || div().absolute().top(px(20.)).left_0().right_0().bottom_0().border_1();
+    let frame = || {
+        div()
+            .absolute()
+            .top(theme::dp(20.))
+            .left_0()
+            .right_0()
+            .bottom_0()
+            .border_1()
+    };
     let strip = div()
         .track_focus(&focus)
         .absolute()
         .top_0()
         .left_0()
         .right_0()
-        .h(px(21.))
+        .h(theme::dp(21.))
         .on_key_down(move |event, window, cx| {
-            let next = match event.keystroke.key.as_str() {
-                "left" | "up" => selected.checked_sub(1),
-                "right" | "down" => Some(selected + 1).filter(|next| *next < count),
-                "home" => Some(0),
-                "end" => Some(count - 1),
-                _ => return,
+            let Some(next) = next_tab(&event.keystroke.key, selected, count) else {
+                return;
             };
             cx.stop_propagation();
-            if let Some(next) = next.filter(|next| *next != selected) {
+            if next < count && next != selected {
                 on_change(next, window, cx);
             }
         })
@@ -136,4 +181,87 @@ pub fn tabs(
         .child(strip)
         .child(frame().border_color(transparent_black()).child(page))
         .into_any_element()
+}
+
+fn modern_tabs(
+    id: ElementId,
+    titles: &[SharedString],
+    selected: usize,
+    page: impl IntoElement,
+    on_change: Handler<usize>,
+    (focus, ring): (FocusHandle, bool),
+    window: &Window,
+) -> AnyElement {
+    let count = titles.len().max(1);
+    let change = on_change.clone();
+    let tabs = titles.iter().enumerate().map(|(index, title)| {
+        let on_change = on_change.clone();
+        let on = index == selected;
+        let color = if on { theme::text() } else { theme::disabled_text() };
+        let width = Line::new(title, window).width();
+        let bar = div()
+            .absolute()
+            .bottom_0()
+            .left(px(8.) + (width - px(18.)) / 2.)
+            .w(px(18.))
+            .h(px(3.))
+            .rounded_full()
+            .bg(theme::accent());
+        div()
+            .id((id.clone(), index.to_string()))
+            .relative()
+            .flex_none()
+            .w(width + px(16.))
+            .h(theme::dp(20.))
+            .pt(px(3.))
+            .px(px(8.))
+            .rounded(theme::radius(0.))
+            .hover(|style| style.bg(theme::row_hover()))
+            .child(Paragraph::new(title.clone(), color))
+            .children(on.then_some(bar))
+            .children((on && ring).then(focus_rectangle))
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| on_change(index, window, cx))
+    });
+    let strip = div()
+        .track_focus(&focus)
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .flex()
+        .on_key_down(move |event, window, cx| {
+            let Some(next) = next_tab(&event.keystroke.key, selected, count) else {
+                return;
+            };
+            cx.stop_propagation();
+            if next < count && next != selected {
+                change(next, window, cx);
+            }
+        })
+        .children(tabs);
+    div()
+        .relative()
+        .size_full()
+        .child(strip)
+        .child(
+            div()
+                .absolute()
+                .top(theme::dp(20.))
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .child(page),
+        )
+        .into_any_element()
+}
+
+/// The tab a key leads to, past the last one at the end. `None`: not a key of the tabs.
+fn next_tab(key: &str, selected: usize, count: usize) -> Option<usize> {
+    match key {
+        "left" | "up" => Some(selected.saturating_sub(1)),
+        "right" | "down" => Some(selected + 1),
+        "home" => Some(0),
+        "end" => Some(count - 1),
+        _ => None,
+    }
 }

@@ -5,19 +5,24 @@ use ui_kit::{i18n::tr, icon::logo, theme};
 pub const HEIGHT: f32 = 72.;
 
 pub fn banner(window: &Window) -> impl IntoElement {
-    let gradient = theme::banner_rows();
+    // The modern style shows the material of the window here.
+    let (gradient, groove) = if theme::is_modern() {
+        (Vec::new(), Vec::new())
+    } else {
+        (theme::banner_rows().to_vec(), theme::banner_groove().to_vec())
+    };
     let gradient = gradient.windows(2).map(|pair| {
         let ((top, from), (bottom, to)) = (pair[0], pair[1]);
         let color = linear_gradient(180., linear_color_stop(rgb(from), 0.), linear_color_stop(rgb(to), 1.));
-        div().w_full().h(px(bottom - top)).bg(color)
+        div().w_full().h(theme::dp(bottom - top)).bg(color)
     });
     let title = |left: f32, top: f32, size: f32, text: &'static str| {
         div()
             .absolute()
-            .left(px(left))
-            .top(px(top))
-            .line_height(px(29.))
-            .text_size(px(size))
+            .left(theme::dp(left))
+            .top(theme::dp(top))
+            .line_height(theme::dp(29.))
+            .text_size(theme::dp(size))
             .text_color(theme::banner_title())
             .whitespace_nowrap()
             .child(text)
@@ -25,11 +30,25 @@ pub fn banner(window: &Window) -> impl IntoElement {
     div()
         .relative()
         .w_full()
-        .h(px(HEIGHT))
-        .font_family("Tahoma")
+        .h(theme::dp(HEIGHT))
+        .font_family(if theme::is_modern() {
+            theme::heading_font()
+        } else {
+            "Tahoma"
+        })
         .children(gradient)
-        .children(theme::banner_groove().map(|color| div().w_full().h(px(1.)).bg(rgb(color))))
-        .child(div().absolute().left(px(16.)).top(px(8.)).child(logo(48., window)))
+        .children(
+            groove
+                .into_iter()
+                .map(|color| div().w_full().h(theme::dp(1.)).bg(rgb(color))),
+        )
+        .child(
+            div()
+                .absolute()
+                .left(theme::dp(16.))
+                .top(theme::dp(8.))
+                .child(logo(48., window)),
+        )
         .child(title(76., 6., 20., tr("Connexion Bureau", "Remote Desktop")))
         .child(title(75.5, 27., 23.7, tr("A distance", "Connection")).font_weight(FontWeight::BOLD))
 }

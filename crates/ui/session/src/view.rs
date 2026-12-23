@@ -222,18 +222,18 @@ impl SessionView {
                 tr("sur", "of")
             );
             div()
-                .w(px(380.))
+                .w(theme::dp(380.))
                 .p(px(16.))
                 .flex()
                 .flex_col()
                 .gap(px(12.))
                 .border_1()
                 .border_color(theme::border())
-                .bg(theme::face())
+                .bg(theme::popup())
                 .text_color(theme::text())
-                .font_family(theme::FONT)
-                .text_size(px(theme::TEXT))
-                .line_height(px(theme::LINE_HEIGHT))
+                .font_family(theme::font())
+                .text_size(theme::text_size())
+                .line_height(theme::line_height())
                 .child(tr(
                     "La connexion a été perdue. Tentative de reconnexion à votre session...",
                     "The connection has been lost. Attempting to reconnect to your session...",
@@ -243,7 +243,7 @@ impl SessionView {
                     div()
                         .flex()
                         .justify_end()
-                        .child(div().w(px(75.)).h(px(23.)).child(cancel)),
+                        .child(div().w(theme::dp(75.)).h(theme::dp(23.)).child(cancel)),
                 )
         });
         Some(

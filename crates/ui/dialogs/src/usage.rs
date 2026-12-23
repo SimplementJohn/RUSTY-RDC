@@ -1,5 +1,5 @@
 use gpui_kit::*;
-use ui_kit::{i18n::tr, widgets::button};
+use ui_kit::{i18n::tr, theme, widgets::button};
 
 use crate::{
     frame::{Closer, handler},
@@ -20,9 +20,9 @@ impl Usage {
 
 const SYNTAX: &str = "rusty-rdc [<file.rdp>] [/v:<server[:port]>] [/admin] [/f] [/w:<width> /h:<height>] [/public] \
                       [/span] [/multimon] [/edit <file.rdp>] [/prompt] [/restrictedAdmin] [/remoteGuard] [/l] \
-                      [/lang:fr|en] [/theme:light|dark] [/demo]";
+                      [/lang:fr|en] [/theme:light|dark] [/style:original|rusty] [/demo]";
 
-fn options() -> [(&'static str, &'static str); 19] {
+fn options() -> [(&'static str, &'static str); 20] {
     [
         (
             "<file.rdp>",
@@ -147,6 +147,13 @@ fn options() -> [(&'static str, &'static str); 19] {
             ),
         ),
         (
+            "/style:original|rusty",
+            tr(
+                "Style de l’interface pour ce lancement.",
+                "Style of the interface for this run.",
+            ),
+        ),
+        (
             "/demo",
             tr(
                 "Montre l’interface avec des données fictives.",
@@ -167,8 +174,8 @@ impl Render for Usage {
             div()
                 .w_full()
                 .flex()
-                .gap(px(8.))
-                .child(div().flex_none().w(px(120.)).child(parts::paragraph(option)))
+                .gap(theme::dp(8.))
+                .child(div().flex_none().w(theme::dp(120.)).child(parts::paragraph(option)))
                 .child(div().flex_1().min_w_0().child(parts::paragraph(meaning)))
         });
         parts::column(0.)

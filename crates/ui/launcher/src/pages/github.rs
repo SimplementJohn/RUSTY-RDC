@@ -4,8 +4,8 @@ use gpui_kit::*;
 use ui_kit::{
     i18n::tr,
     icon::logo,
-    theme,
-    widgets::{button, checkbox, text, text_with_links},
+    theme::{self, Appearance, Material, Style},
+    widgets::{Handler, button, checkbox, dropdown, slider, text, text_with_links},
 };
 
 use super::{group, page};
@@ -14,18 +14,18 @@ use crate::{
     layout::{place, x, y},
 };
 
+const MATERIALS: [Material; 4] = [Material::Mica, Material::MicaAlt, Material::Acrylic, Material::Solid];
+
 impl Launcher {
     pub(crate) fn github_page(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let version = format!("{} {}", tr("Version", "Version"), self.updates.version);
-        let picture = |top: i32, size: f32| div().absolute().left(x(13)).top(y(top)).child(logo(size, window));
-        let picture = picture(17, 32.);
+        let name = format!("RUSTY-RDC {}", self.updates.version);
+        let picture = div().absolute().left(x(10)).top(y(16)).child(logo(32., window));
         page()
-            .child(group((2, 4, 250, 64), tr("À propos", "About")))
+            .child(group((2, 4, 250, 58), tr("À propos", "About")))
             .child(picture)
-            .child(place((43, 16, 200, 8), text("RUSTY-RDC", theme::text())))
-            .child(place((43, 26, 200, 8), text(version, theme::text())))
+            .child(place((40, 16, 205, 8), text(name, theme::text())))
             .child(place(
-                (43, 38, 200, 24),
+                (40, 26, 205, 16),
                 text(
                     tr(
                         "Client Bureau à distance libre, écrit en Rust. Projet indépendant, sans lien avec Microsoft.",
@@ -35,10 +35,9 @@ impl Launcher {
                     theme::text(),
                 ),
             ))
-            .child(group((2, 71, 250, 50), tr("Projet", "Project")))
-            .child(place((13, 83, 230, 8), self.project_links(window, cx)))
+            .child(place((10, 48, 150, 8), self.project_links(window, cx)))
             .child(place(
-                (13, 98, 95, 14),
+                (165, 44, 80, 14),
                 button(
                     "donate",
                     "&Buy Me a Coffee",
@@ -49,9 +48,9 @@ impl Launcher {
                     cx,
                 ),
             ))
-            .child(group((2, 124, 250, 65), tr("Mises à jour", "Updates")))
+            .child(group((2, 65, 250, 52), tr("Mises à jour", "Updates")))
             .child(place(
-                (13, 136, 230, 9),
+                (10, 77, 235, 9),
                 checkbox(
                     "automatic-updates",
                     tr(
@@ -70,8 +69,76 @@ impl Launcher {
                     cx,
                 ),
             ))
-            .child(place((13, 150, 230, 16), text(self.update_status(), theme::text())))
-            .child(place((13, 169, 110, 14), self.update_button(window, cx)))
+            .child(place((10, 90, 137, 24), text(self.update_status(), theme::text())))
+            .child(place((150, 95, 95, 14), self.update_button(window, cx)))
+            .children(self.appearance_group(window, cx))
+    }
+
+    fn appearance_group(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
+        let current = theme::appearance();
+        let modern = current.style == Style::Modern;
+        let style = dropdown(
+            "style",
+            vec![tr("Original (Windows)", "Original (Windows)").into(), "Rusty".into()],
+            usize::from(modern),
+            true,
+            Self::change_look(cx, |look, index| {
+                look.style = if index == 0 { Style::Classic } else { Style::Modern };
+            }),
+            window,
+            cx,
+        );
+        let material = dropdown(
+            "material",
+            vec![
+                "Mica".into(),
+                "Mica Alt".into(),
+                tr("Acrylique", "Acrylic").into(),
+                tr("Solide", "Solid").into(),
+            ],
+            MATERIALS
+                .iter()
+                .position(|known| *known == current.material)
+                .unwrap_or(0),
+            modern,
+            Self::change_look(cx, |look, index| look.material = MATERIALS[index]),
+            window,
+            cx,
+        );
+        // Nothing shows through a solid window.
+        let has_opacity = modern && current.material != Material::Solid;
+        let opacity = slider(
+            "opacity",
+            10,
+            usize::from(current.opacity / 10),
+            has_opacity,
+            Self::change_look(cx, |look, tenths| look.opacity = tenths as u8 * 10),
+            window,
+            cx,
+        );
+        let color = |on: bool| if on { theme::text() } else { theme::disabled_text() };
+        let percent = format!("{} %", current.opacity);
+        vec![
+            group((2, 120, 250, 70), tr("Apparence", "Appearance")),
+            place((10, 134, 45, 8), text(tr("Style :", "Style:"), theme::text())),
+            place((58, 131, 100, 14), style),
+            place((10, 152, 45, 8), text(tr("Matière :", "Material:"), color(modern))),
+            place((58, 149, 100, 14), material),
+            place((10, 171, 45, 8), text(tr("Opacité :", "Opacity:"), color(has_opacity))),
+            place((54, 167, 150, 19), opacity),
+            place((210, 171, 35, 8), text(percent, color(has_opacity))),
+        ]
+    }
+
+    fn change_look(cx: &Context<Self>, change: fn(&mut Appearance, usize)) -> Handler<usize> {
+        let this = cx.entity();
+        Rc::new(move |index, window, cx| {
+            this.update(cx, |this, cx| {
+                let mut look = theme::appearance();
+                change(&mut look, index);
+                this.set_appearance(look, window, cx);
+            });
+        })
     }
 
     fn project_links(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -79,8 +146,8 @@ impl Launcher {
         text_with_links(
             "project-links",
             tr(
-                "[Code source sur GitHub]   -   [Signaler un problème]",
-                "[Source code on GitHub]   -   [Report a problem]",
+                "[Code source]   -   [Signaler un problème]",
+                "[Source code]   -   [Report a problem]",
             ),
             Rc::new(move |link, _, cx| {
                 this.update(cx, |_, cx| {

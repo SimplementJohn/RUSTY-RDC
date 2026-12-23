@@ -4,15 +4,16 @@ What we are building, in order. No dates.
 
 ## 0.1: a client you can use every day
 
-- [ ] Launcher with its five tabs, `.rdp` files, history
+- [x] Launcher with its tabs, `.rdp` files, history
 - [ ] Sessions: sign-in, certificates, resize, full screen, several monitors, keyboard
 - [ ] Clipboard, sound, microphone, drives, printers, ports, smart cards, WebAuthn
 - [ ] Remote Desktop gateway, automatic reconnection
 - [ ] Command line of `mstsc`
-- [ ] **Verified against real Windows hosts.** Version 0.1.0 is not released before that
+- [ ] **Verified against real Windows hosts.** Version 0.1.0 is an early version released before that, and says so
 
 ## Later
 
+- A glass material for the Rusty style
 - Web account sign-in (Entra ID). It needs a registered application
 - `/shadow` and `/control`
 - A signed `.exe`

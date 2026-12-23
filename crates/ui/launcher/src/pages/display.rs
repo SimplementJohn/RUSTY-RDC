@@ -91,7 +91,7 @@ impl Launcher {
                     .absolute()
                     .left(x(label_bounds.0))
                     // Centred in its ten units, unlike the other texts.
-                    .top(y(label_bounds.1) + px(1.))
+                    .top(y(label_bounds.1) + theme::dp(1.))
                     .w(x(label_bounds.2))
                     .flex()
                     .justify_center()

@@ -4,6 +4,7 @@ use engine::{Failure, FailureKind};
 use gpui_kit::*;
 use ui_kit::{
     i18n::tr,
+    theme,
     widgets::{button, disclosure},
 };
 use win::icons::Icon;
@@ -42,7 +43,7 @@ impl Render for Message {
             let yes = button("yes", tr("&Oui", "&Yes"), true, true, accept, window, cx);
             let no = button("no", tr("&Non", "&No"), false, true, self.closer.cancel(), window, cx);
             // The text is centred on the icon while it is shorter.
-            let text = div().min_h(px(32.)).flex().items_center().child(text);
+            let text = div().min_h(theme::dp(32.)).flex().items_center().child(text);
             (parts::beside_icon(Icon::Warning, 32., text, window), vec![yes, no])
         } else {
             (text, vec![button("ok", "OK", true, true, accept, window, cx)])
@@ -91,10 +92,10 @@ impl Render for FailureMessage {
             });
             let copy = button("copy", tr("&Copier", "&Copy"), false, true, copy, window, cx);
             parts::column(8.)
-                .px(px(parts::MARGIN))
-                .pb(px(parts::MARGIN))
+                .px(theme::dp(parts::MARGIN))
+                .pb(theme::dp(parts::MARGIN))
                 .child(parts::technical("detail", self.detail.clone()))
-                .child(parts::slot(copy).w(px(80.)))
+                .child(parts::slot(copy).w(theme::dp(80.)))
         });
         let ok = button("ok", "OK", true, true, accept, window, cx);
         parts::column(0.)

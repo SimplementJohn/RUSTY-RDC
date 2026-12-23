@@ -60,7 +60,7 @@ impl Render for ProgressView {
         let bar = div()
             .relative()
             .w_full()
-            .h(px(6.))
+            .h(theme::dp(6.))
             .overflow_hidden()
             .bg(theme::border())
             .child(moving);

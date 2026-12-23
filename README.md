@@ -13,16 +13,18 @@
 > [!WARNING]
 > **Status: early.** So far it is tested against its own small RDP server on the same computer, and is **unverified against real Windows hosts**. Keep `mstsc` at hand, and do not rely on RUSTY-RDC for important work yet.
 
-## Features
+![The original style, and the Rusty style with its GitHub tab](docs/images/launcher.png)
 
-This is the scope of version 0.1. While it is in development, parts of it can be missing or incomplete.
+## Features
 
 **Launcher**
 
 - The small window and the full one with its tabs: General, Display, Local Resources, Experience, Advanced
 - Opens and saves `.rdp` files, and keeps the settings it does not know
 - Suggests the computers and user names `mstsc` remembers. It only reads them
-- French or English, following Windows
+- French or English, light or dark, following Windows
+- Two styles: the original one, and "Rusty" with Mica, Mica Alt or acrylic behind the window. The GitHub tab changes them
+- Installs its own updates from GitHub, signed, and never during a session. The GitHub tab turns this off
 
 **Session**
 
@@ -38,7 +40,9 @@ This is the scope of version 0.1. While it is in development, parts of it can be
 
 ## Install
 
-There is no release yet: [build it from source](#build-from-source). Releases will appear under [Releases](https://github.com/SimplementJohn/RUSTY-RDC/releases) as one `.exe` for x64 and one for ARM64, with nothing to install. [SECURITY.md](SECURITY.md#verify-a-download) explains how to verify a download.
+Download the `.exe` from the [latest release](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest), `x64` for most computers, and start it. There is nothing to install. Keep it in a folder of your own, such as `Documents`, so that it can update itself.
+
+The program has no Authenticode signature yet: Windows may show "Windows protected your PC" at the first start. [SECURITY.md](SECURITY.md#verify-a-download) explains how to verify a download.
 
 ## Command line
 
@@ -56,6 +60,10 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/public` | Public mode: nothing is cached on disk |
 | `/prompt` | Always ask for the credentials |
 | `/restrictedAdmin`, `/remoteGuard` | Connect without sending the password to the remote computer |
+| `/lang:fr`, `/lang:en` | Language of the interface |
+| `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
+| `/style:original`, `/style:rusty` | Style for this run |
+| `--demo[:<tab>]` | Made-up data, no connection |
 | `/edit <file.rdp>` | Open the file in the launcher |
 | `/l` | List the monitors |
 | `/?` | Help |
@@ -105,6 +113,7 @@ flowchart TD
     ui --> rdpfile
     ui --> win
     app --> credentials
+    app --> updater["updater"]
     engine --> rdpfile
     engine --> ironrdp
     ironrdp <-->|"TLS, CredSSP, RDP"| host
@@ -115,13 +124,14 @@ The engine writes the remote picture into a framebuffer cut in tiles. The sessio
 | Crate | What it does |
 |---|---|
 | `crates/app` | The program `rusty-rdc.exe`: arguments, windows, `--demo` |
-| `crates/ui/launcher` | The main window and its five tabs |
+| `crates/ui/launcher` | The main window and its six tabs |
 | `crates/ui/dialogs` | Credentials, certificate, audio, resources, gateway and error windows |
 | `crates/ui/session` | The remote desktop window, connection bar, full screen |
 | `crates/ui/ui-kit` | Theme, widgets and translations |
 | `crates/engine` | One session over IronRDP: configuration, events, certificates, reconnection |
 | `crates/rdpfile` | Reads and writes `.rdp` files, typed settings |
 | `crates/credentials` | Saved sign-ins in the Windows Credential Manager |
+| `crates/updater` | Finds, checks and installs new versions from GitHub |
 | `crates/win` | The Win32 calls: keyboard hook, monitors, icons, registry, file dialogs |
 | `crates/test-server` | A local RDP server, for tests only |
 
@@ -132,12 +142,17 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 - **Passwords saved by `mstsc` cannot be reused.** Windows does not give them to other applications. Enter them once in RUSTY-RDC.
 - **Web account sign-in (Entra ID) does not work.** It needs an application registered in Entra. The option is shown and saved, and connecting with it says so.
 - `/shadow` and `/control` are not supported. They answer with a message.
+- The materials of the Rusty style need Windows 11 22H2 or newer. Before that, its windows have a plain colour.
 - Windows only. No Linux, no macOS.
 - The `mstsc` icons are read from your own Windows. If they are not there, RUSTY-RDC draws its own.
 
 ## Your data
 
 RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Windows Credential Manager under `RustyRDC/<computer>`. It imports `Documents\Default.rdp` at the first start, and never changes the settings, history or sign-ins of `mstsc`.
+
+### Network
+
+RUSTY-RDC connects to the computers you ask for, and to `api.github.com` and `github.com` to look for updates while the box in the GitHub tab is ticked, or when you press "Check now". It sends no telemetry.
 
 ## Français
 
@@ -149,11 +164,14 @@ RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Win
 > [!WARNING]
 > **État : tout début.** Le logiciel n'est testé pour l'instant qu'avec son propre petit serveur RDP local. Il n'a **pas encore été vérifié avec de vrais ordinateurs Windows**. Gardez `mstsc` sous la main.
 
+- **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Rangez-le dans un dossier à vous (Documents par exemple) pour qu'il puisse se mettre à jour seul. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
+- **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. L'onglet GitHub permet de les désactiver.
+- **Apparence** : style original ou style « Rusty » (Mica, Mica Alt, acrylique, uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
 - **Compiler** : installez [rustup](https://rustup.rs/) et les Build Tools de Visual Studio (« Développement Desktop en C++ »), puis lancez `cargo run -p app`. Avec `-- --demo`, l'application affiche des données fictives.
 - **Mots de passe** : Windows ne donne pas aux autres applications ceux que `mstsc` a enregistrés. Saisissez-les une fois dans RUSTY-RDC, qui les garde uniquement dans le Gestionnaire d'identifiants Windows.
 - **Certificats** : toujours vérifiés. L'onglet Avancé décide quoi faire en cas d'échec : avertir, refuser ou connecter.
 - **Vos réglages `mstsc` ne sont jamais modifiés.** Ceux de RUSTY-RDC sont dans `%APPDATA%\RustyRDC`.
-- **Limites** : pas de connexion par compte web (Entra ID), pas de `/shadow` ni de `/control`, Windows seulement, pas de mise à jour automatique.
+- **Limites** : pas de connexion par compte web (Entra ID), pas de `/shadow` ni de `/control`, Windows seulement.
 
 Les tickets et pull requests en français sont les bienvenus. Le code et les commentaires sont en anglais.
 

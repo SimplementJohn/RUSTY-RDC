@@ -54,20 +54,20 @@ pub fn button(
         .track_focus(&focus)
         .relative()
         .size_full()
-        .min_w(px(75.))
-        .min_h(px(23.))
+        .min_w(theme::dp(75.))
+        .min_h(theme::dp(23.))
         // The Windows theme leaves one pixel around the drawn button.
-        .p(px(1.))
+        .p(theme::dp(1.))
         .child(
             div()
                 .id("face")
                 .relative()
                 .size_full()
-                .min_h(px(21.))
+                .min_h(theme::dp(21.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(4.))
+                .rounded(theme::dp(4.))
                 .border_1()
                 .border_color(border)
                 .bg(background)
@@ -86,13 +86,13 @@ pub fn button(
                 .child(
                     div()
                         .absolute()
-                        .left(px(3.))
-                        .right(px(3.))
-                        .bottom(px(-1.))
-                        .h(px(1.))
+                        .left(theme::dp(3.))
+                        .right(theme::dp(3.))
+                        .bottom(theme::dp(-1.))
+                        .h(theme::dp(1.))
                         .bg(shade),
                 )
-                .children(ring.then(|| div().absolute().inset(px(1.)).child(focus_rectangle()))),
+                .children(ring.then(|| div().absolute().inset(theme::dp(1.)).child(focus_rectangle()))),
         )
         .when(enabled, |this| {
             this.on_click(move |_, window, cx| on_click((), window, cx))

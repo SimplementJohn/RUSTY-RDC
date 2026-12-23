@@ -55,7 +55,7 @@ impl TextField {
             open: None,
             list_scroll: ScrollHandle::new(),
             bounds: Bounds::default(),
-            scroll: px(0.),
+            scroll: theme::dp(0.),
             text_origin: Point::default(),
             selecting: false,
             was_focused: false,
@@ -90,7 +90,7 @@ impl TextField {
     /// Emits nothing.
     pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.buffer.reset(text.into().to_string());
-        self.scroll = px(0.);
+        self.scroll = theme::dp(0.);
         cx.notify();
     }
 
@@ -350,13 +350,13 @@ impl TextField {
         let line = Line::new(&self.shown(), window);
         let caret = line.x_for_index(self.shown_offset(self.buffer.caret()));
         // One pixel is kept for the caret after the last character.
-        let room = bounds.size.width - px(1.);
+        let room = bounds.size.width - theme::dp(1.);
         self.scroll = self
             .scroll
             .min(caret)
             .max(caret - room)
-            .min((line.width() - room).max(px(0.)));
-        self.text_origin = bounds.origin - point(self.scroll, px(0.));
+            .min((line.width() - room).max(theme::dp(0.)));
+        self.text_origin = bounds.origin - point(self.scroll, theme::dp(0.));
         let origin = self.text_origin;
 
         if self.buffer.text().is_empty() {
@@ -372,7 +372,7 @@ impl TextField {
             let left = line.x_for_index(selection.start);
             let marked = size(line.x_for_index(selection.end) - left, bounds.size.height);
             window.paint_quad(fill(
-                Bounds::new(origin + point(left, px(0.)), marked),
+                Bounds::new(origin + point(left, theme::dp(0.)), marked),
                 theme::selection(),
             ));
         }
@@ -396,7 +396,10 @@ impl TextField {
         }
         if focused && self.caret_visible {
             window.paint_quad(fill(
-                Bounds::new(origin + point(caret, px(0.)), size(px(1.), bounds.size.height)),
+                Bounds::new(
+                    origin + point(caret, theme::dp(0.)),
+                    size(theme::dp(1.), bounds.size.height),
+                ),
                 theme::text(),
             ));
         }
@@ -461,13 +464,13 @@ impl Render for TextField {
         };
         let field = cx.entity();
         let measured = field.clone();
-        let inset = if combo { px(3.) } else { px(2.) };
+        let inset = if combo { theme::dp(3.) } else { theme::dp(2.) };
         div()
             .track_focus(&self.focus.clone().tab_stop(self.enabled))
             .relative()
             .w_full()
-            .h(px(if combo { 22. } else { 21. }))
-            .rounded(px(if combo { 3. } else { 2. }))
+            .h(theme::dp(if combo { 22. } else { 21. }))
+            .rounded(theme::dp(if combo { 3. } else { 2. }))
             .border_1()
             .border_color(border)
             .bg(background)
@@ -477,14 +480,14 @@ impl Render for TextField {
                     |_, _, _, _| (),
                 )
                 .absolute()
-                .inset(px(-1.)),
+                .inset(theme::dp(-1.)),
             )
             .child(
                 div()
                     .id("text")
                     .absolute()
                     .inset_0()
-                    .when(combo, |text| text.right(px(18.)))
+                    .when(combo, |text| text.right(theme::dp(18.)))
                     .overflow_hidden()
                     .when(self.enabled, |text| {
                         text.cursor_text()
@@ -499,10 +502,10 @@ impl Render for TextField {
                             },
                         )
                         .absolute()
-                        .top(px(if combo { 4. } else { 2. }))
+                        .top(theme::dp(if combo { 4. } else { 2. }))
                         .left(inset)
                         .right(inset)
-                        .h(px(theme::LINE_HEIGHT)),
+                        .h(theme::line_height()),
                     ),
             )
             .when(combo, |this| {
@@ -512,10 +515,10 @@ impl Render for TextField {
                         .top_0()
                         .right_0()
                         .bottom_0()
-                        .w(px(18.))
+                        .w(theme::dp(18.))
                         .flex()
                         .items_center()
-                        .pt(px(1.))
+                        .pt(theme::dp(1.))
                         .child(chevron(self.enabled))
                         .when(self.enabled, |arrow| {
                             arrow.on_mouse_down(

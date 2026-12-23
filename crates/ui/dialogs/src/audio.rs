@@ -2,6 +2,7 @@ use gpui_kit::*;
 use rdpfile::{AudioCapture, AudioPlayback};
 use ui_kit::{
     i18n::tr,
+    theme,
     widgets::{button, radio},
 };
 
@@ -87,7 +88,7 @@ impl Render for Audio {
         parts::column(0.)
             .child(
                 parts::column(10.)
-                    .p(px(parts::MARGIN))
+                    .p(theme::dp(parts::MARGIN))
                     .pb_0()
                     .child(parts::group(
                         tr("Lecture audio à distance", "Remote audio playback"),
