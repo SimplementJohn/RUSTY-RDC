@@ -1,0 +1,21 @@
+# Decisions
+
+Short notes for choices that are easy to argue about again. `ROADMAP.md` says what we build. `GUARDRAILS.md` says where we must match `mstsc`. A decision record says why we took one reasonable path over another.
+
+Write one when a future contributor would otherwise have to guess. Skip it for a bug fix, a refactoring, or anything `GUARDRAILS.md` already settles.
+
+## How to add one
+
+1. Copy `0000-template.md` to `NNNN-short-title.md`, with the next free number.
+2. Fill in `status` and `date`. The status starts as `proposed` and becomes `accepted` when the pull request is merged.
+3. If a later decision replaces it, set the old one to `superseded` and fill in `superseded-by`. Do not rewrite it.
+
+## Records
+
+| | Decision |
+|---|---|
+| [0001](0001-gpui-instead-of-win32-controls.md) | The interface uses GPUI instead of Win32 controls |
+| [0002](0002-ironrdp-instead-of-mstscax.md) | The protocol is IronRDP, not mstscax |
+| [0003](0003-tls-uses-rustls.md) | TLS uses rustls, because the certificate question needs it |
+| [0004](0004-icons-come-from-the-local-mstsc.md) | Icons are read from the local mstsc |
+| [0005](0005-own-settings-and-credentials.md) | Own settings folder and own credentials |

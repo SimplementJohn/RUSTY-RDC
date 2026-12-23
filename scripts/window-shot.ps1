@@ -1,7 +1,8 @@
 # Starts an exe, waits for its main window, saves it as PNG with PrintWindow flag 2 (CopyFromScreen is black for GPUI), stops it.
-# Usage: powershell -ExecutionPolicy Bypass -File window-shot.ps1 -Exe C:\x\teams.exe -Out C:\x\shot.png [-Arguments "--demo"] [-WaitSeconds 6] [-Width 720 -Height 640] [-Keys "^k","plat"] [-PostKeys DOWN,ENTER]
+# From rusty-teams, Copyright (c) 2026 Daniel Däschle, MIT: see NOTICE.
+# Usage: powershell -ExecutionPolicy Bypass -File window-shot.ps1 -Exe C:\x\rusty-rdc.exe -Out C:\x\shot.png [-Arguments "--demo"] [-WaitSeconds 6] [-Width 720 -Height 640] [-Keys "^k","plat"] [-PostKeys DOWN,ENTER]
 # -Keys are SendKeys strings sent to the focused window before the shot.
-# -AllWindows composes every visible top-level window of the process (toasts, pill) onto a primary-screen canvas.
+# -AllWindows composes every visible top-level window of the process (dialogs, connection bar) onto a primary-screen canvas.
 # -PostKeys (UP, DOWN, ENTER, TAB, ESC, BACK or characters) go straight to the window as messages, no foreground needed.
 param(
     [Parameter(Mandatory = $true)][string]$Exe,

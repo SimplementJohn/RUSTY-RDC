@@ -1,0 +1,4 @@
+# LF everywhere, also on Windows checkouts, so that rustfmt and the CI scripts see the same bytes.
+* text=auto eol=lf
+# mstsc writes UTF-16 with CRLF. The fixtures test exactly those bytes.
+*.rdp -text

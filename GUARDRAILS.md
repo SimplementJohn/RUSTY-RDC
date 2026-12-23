@@ -1,0 +1,59 @@
+# Guardrails: where RUSTY-RDC matches mstsc and where it may differ
+
+Rules for every change, by people and by agents. If a rule here and a habit elsewhere disagree, this file wins.
+
+"mstsc" is Remote Desktop Connection as shipped with Windows 11.
+
+## Must match mstsc
+
+| Area | Rule |
+|---|---|
+| Look | Same windows, sizes, elements, order and spacing. Measure on a real `mstsc` window, at 100 % and 150 % scaling. |
+| Texts | The words of `mstsc` in French and in English. Own messages keep the same tone. |
+| Behaviour | Defaults, Tab order, access keys, shortcuts, what each option enables or disables. |
+| `.rdp` files | Same keys, types and meaning. A file saved here opens in `mstsc`. Keys we do not know survive a save. |
+| Command line | Same options and meaning. An option we do not support says so. |
+| Session | Full screen, connection bar and key combinations work as in `mstsc`. |
+
+## May differ
+
+| Area | Allowed |
+|---|---|
+| Dark theme | Follows Windows, live. Same layout as the light one. Colours come from `crates/ui/ui-kit/src/theme.rs`, never from a view. |
+| GitHub tab | Version, project links and updates. See `docs/decisions/0006`. |
+| Logo | Ours, in the title bar, the taskbar and the banner. |
+| Icons | A plain drawing of our own where the local Windows has no `mstsc` icon. |
+| Bugs of mstsc | A bug that only affects the local window may be fixed. |
+| Speed | Faster, less memory. |
+| Languages | French and English only. |
+| Settings | Stored in our own folder, see below. |
+| Security | Stricter than `mstsc`, never weaker. |
+
+## Certificates
+
+1. Every TLS connection, to a server or a gateway, validates the certificate chain and the name. IronRDP does not do this by default: the engine turns it on.
+2. When validation fails, the choice of the Advanced tab applies: warn, refuse or connect. The default is to warn.
+3. A warning shows the name, the issuer, the fingerprint and the reason. Closing the window means no.
+4. "Do not ask again" remembers that exact certificate for that computer. Another certificate asks again.
+5. Without an answer from the user or the settings, the connection fails. There is no silent fallback to an unchecked connection.
+
+## Credentials
+
+1. A password is stored in the Windows Credential Manager only, and only when the user ticked the box.
+2. Never put a password in an `.rdp` file, a setting, a log, an error or panic message, a `Debug` output or a command-line argument.
+3. In memory, a password lives in a `Zeroizing<String>` and no longer than needed.
+4. Our entries are named `RustyRDC/<computer>`. The `TERMSRV/<computer>` entries of `mstsc` are never changed or deleted. We read only their user name.
+
+## Never
+
+- Write to the settings, registry keys, sign-ins or `Default.rdp` of `mstsc`.
+- Add an icon, picture or other file from Windows to the repository.
+- Add a control that does nothing. A feature we do not have yet says so when it is used.
+- Send telemetry, or connect to anything but what the user asked for.
+- Put real data in code, tests, logs or screenshots: no host name, address, user name or real `.rdp` file. Use `--demo`, `*.example` names and the addresses `192.0.2.x`.
+
+## Testing
+
+- Automated tests connect to `127.0.0.1` only, to `crates/test-server`.
+- Testing against a real computer needs the permission of its owner.
+- A test that writes to the Credential Manager or the registry uses made-up names and removes what it created, also when it fails.

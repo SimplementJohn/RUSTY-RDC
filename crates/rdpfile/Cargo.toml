@@ -9,7 +9,9 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+tempfile.workspace = true
 thiserror.workspace = true
+windows.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,37 @@
+# Nightly pre-release of main (.github/scripts/nightly.py): tags v<next minor>.0-nightly.<UTC yyyymmddhhmm>
+# and dispatches build.yml for that tag, which publishes it as a pre-release. Skips a day without commits,
+# keeps the newest seven nightlies, and publishes nothing on schedule before the first stable release.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    name: Tag and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # actions: starts build.yml. contents: pushes the tag, deletes old nightlies.
+      actions: write
+      contents: write
+    steps:
+      # Keeps its credentials, unlike the other workflows: the script pushes the tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Tag and build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/nightly.py

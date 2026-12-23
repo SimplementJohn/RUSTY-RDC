@@ -12,7 +12,11 @@ doctest = false
 gpui-kit.workspace = true
 image.workspace = true
 smallvec.workspace = true
+unicode-segmentation.workspace = true
 win.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

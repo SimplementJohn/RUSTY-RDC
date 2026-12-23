@@ -3,7 +3,22 @@
 //! Ours are generic credentials named `RustyRDC/<host>`. mstsc saves `TERMSRV/<host>` domain credentials, whose
 //! password Windows gives to no application: we read their user name only, and never change them.
 
-use zeroize::Zeroizing;
+use std::{
+    ptr::{self, NonNull},
+    slice,
+};
+
+use windows::{
+    Win32::{
+        Foundation::{E_INVALIDARG, ERROR_NOT_FOUND},
+        Security::Credentials::{
+            CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE, CRED_TYPE_DOMAIN_PASSWORD, CRED_TYPE_GENERIC, CREDENTIALW,
+            CredDeleteW, CredFree, CredReadW, CredWriteW,
+        },
+    },
+    core::{HSTRING, PWSTR},
+};
+use zeroize::{Zeroize as _, Zeroizing};
 
 pub struct Saved {
     pub username: String,
@@ -29,20 +44,145 @@ pub enum Kind {
 }
 
 /// `host` may carry a port, which is ignored. Case does not matter.
-pub fn load(_kind: Kind, _host: &str) -> Result<Option<Saved>, Error> {
-    todo!()
+pub fn load(kind: Kind, host: &str) -> Result<Option<Saved>, Error> {
+    let Some(target) = target(kind, host) else {
+        return Ok(None);
+    };
+    let credential = Credential::read(&target, CRED_TYPE_GENERIC)?;
+    Ok(credential.map(|credential| Saved {
+        username: credential.username(),
+        password: credential.password(),
+    }))
 }
 
-pub fn save(_kind: Kind, _host: &str, _username: &str, _password: &str) -> Result<(), Error> {
-    todo!()
+pub fn save(kind: Kind, host: &str, username: &str, password: &str) -> Result<(), Error> {
+    // Windows would silently cut the user name at a NUL.
+    let target = target(kind, host).filter(|_| !username.contains('\0'));
+    let target = target.ok_or_else(|| windows::core::Error::from(E_INVALIDARG))?;
+    let username = HSTRING::from(username);
+    // Never more units than UTF-8 bytes, so the buffer never moves and leaves a copy behind.
+    let mut blob = Zeroizing::new(Vec::with_capacity(password.len()));
+    blob.extend(password.encode_utf16());
+    let credential = CREDENTIALW {
+        Type: CRED_TYPE_GENERIC,
+        TargetName: PWSTR(target.as_ptr().cast_mut()),
+        // Saturated, a size Windows refuses: its limit is 2560 bytes.
+        CredentialBlobSize: u32::try_from(blob.len() * size_of::<u16>()).unwrap_or(u32::MAX),
+        CredentialBlob: blob.as_mut_ptr().cast(),
+        Persist: CRED_PERSIST_LOCAL_MACHINE,
+        UserName: PWSTR(username.as_ptr().cast_mut()),
+        ..Default::default()
+    };
+    // SAFETY: every pointer is to a live buffer of this function, the strings end with a NUL, and Windows only reads.
+    Ok(unsafe { CredWriteW(&credential, 0) }?)
 }
 
 /// Succeeds when nothing was saved.
-pub fn delete(_kind: Kind, _host: &str) -> Result<(), Error> {
-    todo!()
+pub fn delete(kind: Kind, host: &str) -> Result<(), Error> {
+    let Some(target) = target(kind, host) else {
+        return Ok(());
+    };
+    // SAFETY: `target` is a string that ends with a NUL.
+    match unsafe { CredDeleteW(&target, CRED_TYPE_GENERIC, None) } {
+        Err(error) if !is_not_found(&error) => Err(error.into()),
+        _ => Ok(()),
+    }
 }
 
 /// User name of the sign-in mstsc saved for this host, if any.
-pub fn mstsc_username(_host: &str) -> Option<String> {
-    todo!()
+pub fn mstsc_username(host: &str) -> Option<String> {
+    let target = HSTRING::from(format!("TERMSRV/{}", normalise(host)?));
+    // Windows leaves the password out of a credential of this type.
+    let credential = Credential::read(&target, CRED_TYPE_DOMAIN_PASSWORD).ok()??;
+    Some(credential.username()).filter(|username| !username.is_empty())
 }
+
+fn target(kind: Kind, host: &str) -> Option<HSTRING> {
+    let host = normalise(host)?;
+    Some(HSTRING::from(match kind {
+        Kind::Server => format!("RustyRDC/{host}"),
+        Kind::Gateway => format!("RustyRDC/gateway/{host}"),
+    }))
+}
+
+/// One spelling per host: lower case, no port, no IPv6 brackets. `None` when it cannot be a host.
+fn normalise(host: &str) -> Option<String> {
+    let host = host.trim();
+    let name = if let Some(rest) = host.strip_prefix('[') {
+        rest.split_once(']')?.0
+    } else {
+        match host.split_once(':') {
+            // More than one colon: an IPv6 address without a port.
+            Some((name, port)) if !port.contains(':') => name,
+            _ => host,
+        }
+    };
+    // A slash would name a sign-in of the other kind, and Windows would cut the name at a NUL.
+    let invalid = |c: char| matches!(c, '/' | '\\') || c.is_whitespace() || c.is_control();
+    (!name.is_empty() && !name.contains(invalid)).then(|| name.to_lowercase())
+}
+
+fn is_not_found(error: &windows::core::Error) -> bool {
+    error.code() == ERROR_NOT_FOUND.to_hresult()
+}
+
+/// A credential Windows allocated. The password in it is erased before the memory goes back.
+struct Credential(NonNull<CREDENTIALW>);
+
+impl Credential {
+    fn read(target: &HSTRING, kind: CRED_TYPE) -> Result<Option<Self>, Error> {
+        let mut credential = ptr::null_mut();
+        // SAFETY: `target` ends with a NUL, and `credential` is a valid place for the pointer.
+        match unsafe { CredReadW(target, kind, None, &mut credential) } {
+            Ok(()) => Ok(NonNull::new(credential).map(Self)),
+            Err(error) if is_not_found(&error) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn username(&self) -> String {
+        // SAFETY: the structure is valid until `CredFree`, in `drop`.
+        let username = unsafe { self.0.as_ref() }.UserName;
+        if username.is_null() {
+            return String::new();
+        }
+        // SAFETY: not null, so a string of the same allocation that ends with a NUL.
+        String::from_utf16_lossy(unsafe { username.as_wide() })
+    }
+
+    fn password(&self) -> Zeroizing<String> {
+        let blob = self.blob();
+        // Large enough for any text, so the string never moves and leaves a copy behind.
+        let mut password = Zeroizing::new(String::with_capacity(blob.len() / 2 * 3));
+        let units = blob.as_chunks::<2>().0.iter().map(|&pair| u16::from_le_bytes(pair));
+        password.extend(char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)));
+        password
+    }
+
+    fn blob(&self) -> &[u8] {
+        // SAFETY: the structure is valid until `CredFree`, in `drop`.
+        let credential = unsafe { self.0.as_ref() };
+        if credential.CredentialBlob.is_null() {
+            return &[];
+        }
+        // SAFETY: Windows gives the size of the blob, which lives as long as the structure.
+        unsafe { slice::from_raw_parts(credential.CredentialBlob, credential.CredentialBlobSize as usize) }
+    }
+}
+
+impl Drop for Credential {
+    fn drop(&mut self) {
+        // SAFETY: the structure is valid until `CredFree` below.
+        let credential = unsafe { self.0.as_ref() };
+        if !credential.CredentialBlob.is_null() {
+            let size = credential.CredentialBlobSize as usize;
+            // SAFETY: the blob is `size` bytes of the allocation we own, and nothing borrows it any more.
+            unsafe { slice::from_raw_parts_mut(credential.CredentialBlob, size) }.zeroize();
+        }
+        // SAFETY: the pointer comes from `CredReadW` and is freed once.
+        unsafe { CredFree(self.0.as_ptr().cast()) };
+    }
+}
+
+#[cfg(test)]
+mod tests;

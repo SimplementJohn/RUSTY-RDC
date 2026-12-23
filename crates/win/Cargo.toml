@@ -9,8 +9,8 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+log.workspace = true
 raw-window-handle.workspace = true
-thiserror.workspace = true
 windows.workspace = true
 
 [lints]

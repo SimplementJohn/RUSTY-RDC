@@ -1,6 +1,10 @@
 //! Typed settings: exactly what the launcher and its dialogs show.
+//!
+//! The number of a variant is its value in the file.
 
-use crate::Document;
+mod keys;
+#[cfg(test)]
+mod tests;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DisplaySize {
@@ -11,64 +15,62 @@ pub enum DisplaySize {
 /// `session bpp`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColorDepth {
-    High15,
-    High16,
-    True24,
-    Highest32,
+    High15 = 15,
+    High16 = 16,
+    True24 = 24,
+    Highest32 = 32,
 }
 
 /// `audiomode`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AudioPlayback {
-    ThisComputer,
-    RemoteComputer,
-    Never,
+    ThisComputer = 0,
+    RemoteComputer = 1,
+    Never = 2,
 }
 
 /// `audiocapturemode`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AudioCapture {
-    Never,
-    ThisComputer,
+    Never = 0,
+    ThisComputer = 1,
 }
 
 /// `audioqualitymode`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AudioQuality {
-    Dynamic,
-    Medium,
-    High,
+    Dynamic = 0,
+    Medium = 1,
+    High = 2,
 }
 
 /// `keyboardhook`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyboardHook {
-    ThisComputer,
-    RemoteComputer,
-    FullScreenOnly,
+    ThisComputer = 0,
+    RemoteComputer = 1,
+    FullScreenOnly = 2,
 }
 
 /// `connection type`, with `networkautodetect` for [`ConnectionSpeed::AutoDetect`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConnectionSpeed {
-    Modem,
-    LowBroadband,
-    Satellite,
-    HighBroadband,
-    Wan,
-    Lan,
-    AutoDetect,
+    Modem = 1,
+    LowBroadband = 2,
+    Satellite = 3,
+    HighBroadband = 4,
+    Wan = 5,
+    Lan = 6,
+    AutoDetect = 7,
 }
 
 /// `authentication level`: what to do when the server cannot be verified.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Authentication {
-    /// 0
-    ConnectWithoutWarning,
-    /// 1
-    DoNotConnect,
-    /// 2, the default. 3 (nothing required) is read as this one, the safe side.
-    Warn,
+    ConnectWithoutWarning = 0,
+    DoNotConnect = 1,
+    /// The default. 3 (nothing required) is read as this one, the safe side.
+    Warn = 2,
 }
 
 /// The six visual options of the Experience tab, positive sense (`disable wallpaper:i:1` is `wallpaper: false`).
@@ -107,9 +109,9 @@ pub enum GatewayUsage {
 /// `gatewaycredentialssource`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GatewayLogon {
-    AskPassword,
-    SmartCard,
-    SelectLater,
+    AskPassword = 0,
+    SmartCard = 1,
+    SelectLater = 4,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -193,7 +195,7 @@ impl Default for Settings {
 }
 
 impl ConnectionSpeed {
-    /// The options mstsc ticks when this speed is chosen.
+    /// The options mstsc ticks when this speed is chosen, from Microsoft's "Connection type" page.
     pub fn preset(self) -> Experience {
         let all = Experience {
             wallpaper: true,
@@ -221,17 +223,5 @@ impl ConnectionSpeed {
             },
             Self::Wan | Self::Lan | Self::AutoDetect => all,
         }
-    }
-}
-
-impl Settings {
-    /// Missing or invalid keys take the default.
-    pub fn from_document(_document: &Document) -> Self {
-        todo!()
-    }
-
-    /// Writes every setting into `document`, leaving the keys this type does not know.
-    pub fn apply_to(&self, _document: &mut Document) {
-        todo!()
     }
 }

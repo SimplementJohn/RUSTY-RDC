@@ -1,0 +1,77 @@
+# AGENTS.md
+
+RUSTY-RDC: a native clone of Windows Remote Desktop Connection (`mstsc`) in Rust, with GPUI and IronRDP. Windows only.
+
+## Read first
+
+- `GUARDRAILS.md`: what must match `mstsc`, and the rules for certificates and credentials. It wins over everything else.
+- `CONTRIBUTING.md`: scope and pull request rules.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Run with made-up data | `cargo run -p app -- --demo` |
+| Format | `cargo fmt` |
+| Lint, as in CI | `cargo clippy --workspace --all-targets -- -D warnings` |
+| Test one crate | `cargo test -p <crate> <filter>` |
+| Test everything | `cargo t` |
+| Dependencies | `cargo deny --locked check licenses sources advisories` |
+| CI scripts | `cd .github/scripts && python -m unittest` |
+| Picture of a window | `powershell -ExecutionPolicy Bypass -File scripts/window-shot.ps1 -Exe <rusty-rdc.exe> -Out <shot.png> -Arguments "--demo" -WaitSeconds 2` |
+
+`window-shot.ps1` works in the background. Prefer its `-PostKeys` to `-Keys`, which takes the focus from the user.
+
+If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folder.
+
+## Rules
+
+- Comments and code in English. Comments say why, not what.
+- Every text the user sees goes through `ui_kit::i18n::tr(french, english)`. Take the words from `mstsc`.
+- `unsafe` lives in `crates/win` where possible, always with a `SAFETY` comment.
+- No password in a log, an error, a `Debug` output or a file. Certificates are never accepted without the user's choice.
+- Tests connect to `127.0.0.1` only, and use `*.example` names and `192.0.2.x` addresses.
+- Never read, print or commit real `.rdp` files, saved credentials or the `mstsc` history of the computer you work on.
+- No placeholder: a feature that is not there says so.
+
+## Where a change lives
+
+| Change | Place |
+|---|---|
+| Command line, start, which window opens when, `--demo` | `crates/app` |
+| Main window, its tabs, what an option enables | `crates/ui/launcher` |
+| Credentials, certificate, audio, resources, gateway and error windows | `crates/ui/dialogs` |
+| Remote picture, mouse, connection bar, full screen, monitors | `crates/ui/session` |
+| Colours, fonts, buttons, lists, sliders, languages | `crates/ui/ui-kit` |
+| Connecting, reconnecting, certificates, what goes to IronRDP | `crates/engine` |
+| Tiles and dirty regions | `crates/engine/src/frame.rs` |
+| Keys of `.rdp` files, their defaults | `crates/rdpfile`: file format in `document.rs`, typed settings in `settings.rs` |
+| Saved sign-ins | `crates/credentials` |
+| Keyboard hook, monitors, icons, registry, file dialogs | `crates/win` |
+| The server the tests connect to | `crates/test-server` |
+| Workflows, release, PR gate | `.github` |
+
+A new option of an `.rdp` file usually touches `rdpfile` (key and type), `launcher` or `dialogs` (control) and `engine` (effect).
+
+## Crate layers
+
+| Layer | Crates | May use |
+|---|---|---|
+| Program | `app` | everything below, not `test-server` in the shipped program |
+| Windows | `launcher`, `dialogs`, `session` | `ui-kit` and the base |
+| Widgets | `ui-kit` | `win` |
+| Base | `engine`, `rdpfile`, `credentials`, `win` | `engine` uses `rdpfile` and `credentials`; the others use none of ours |
+| Tests | `test-server` | a dev-dependency only |
+
+- The window crates do not use each other. `app` connects them with events and callbacks.
+- `engine` has no interface code, and no IronRDP type in its public API.
+- GPUI is used only in `app` and `crates/ui`.
+
+## Before you open the PR
+
+1. Run the format, lint and test commands above.
+2. Read the diff again as a reviewer would, best with a fresh agent session. Fix what is real.
+3. Title: `type(scope): message`, from the user's view.
+4. Fill in the Summary and Tests sections of the template. Tests says what ran and what did not. Never write that something works if you did not run it.
+5. A change under `crates/ui/` in a `src/` folder needs a screenshot taken with `--demo`. No visible change: tick `- [x] No visible change` and say why.
+6. Check the PR gate's comment, or run `python .github/scripts/pr_gate.py --dry-run <PR number>`. The labels `gate: no visual` and `gate: skip` are for maintainers only.

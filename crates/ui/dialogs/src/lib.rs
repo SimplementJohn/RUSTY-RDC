@@ -1,9 +1,26 @@
 //! Modal windows. Each opens above `owner` (an HWND, 0 for none), disables it, and calls back exactly once:
 //! `None` when cancelled or closed.
 
+mod audio;
+mod certificate;
+mod drives;
+mod frame;
+mod gateway;
+mod message;
+mod native;
+mod parts;
+mod progress;
+mod resources;
+mod sign_in;
+mod usage;
+
 use engine::{CertificateInfo, CertificateReply, Failure, SignIn};
 use gpui_kit::*;
 use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway};
+use tokio::sync::oneshot;
+use ui_kit::i18n::tr;
+
+use frame::{Closer, open};
 
 pub type Done<T> = Box<dyn FnOnce(Option<T>, &mut App)>;
 
@@ -29,57 +46,138 @@ pub struct SignInAnswer {
 }
 
 /// `retry`: the previous sign-in was refused.
-pub fn sign_in(_owner: isize, _host: &str, _username: &str, _retry: bool, _done: Done<SignInAnswer>, _cx: &mut App) {
-    todo!()
+pub fn sign_in(owner: isize, host: &str, username: &str, retry: bool, done: Done<SignInAnswer>, cx: &mut App) {
+    let (host, username) = (host.to_owned(), username.to_owned());
+    open(
+        Closer::new(owner, done),
+        tr("Sécurité Windows", "Windows Security"),
+        sign_in::WIDTH,
+        move |closer, window, cx| sign_in::SignInForm::new(host, username, retry, closer, window, cx),
+        cx,
+    );
 }
 
 /// The answer's `bool`: do not ask again for this computer.
-pub fn certificate(_owner: isize, _info: CertificateInfo, _done: Done<(CertificateReply, bool)>, _cx: &mut App) {
-    todo!()
+pub fn certificate(owner: isize, info: CertificateInfo, done: Done<(CertificateReply, bool)>, cx: &mut App) {
+    open(
+        Closer::new(owner, done),
+        parts::app_title(),
+        certificate::WIDTH,
+        move |closer, _, _| certificate::Certificate::new(info, closer),
+        cx,
+    );
 }
 
-pub fn audio(_owner: isize, _current: AudioChoice, _done: Done<AudioChoice>, _cx: &mut App) {
-    todo!()
+pub fn audio(owner: isize, current: AudioChoice, done: Done<AudioChoice>, cx: &mut App) {
+    open(
+        Closer::new(owner, done),
+        parts::app_title(),
+        audio::WIDTH,
+        move |closer, _, _| audio::Audio::new(current, closer),
+        cx,
+    );
 }
 
 /// `drives`: letter and label of each local drive.
 pub fn resources(
-    _owner: isize,
-    _current: ResourceChoice,
-    _drives: Vec<(char, String)>,
-    _done: Done<ResourceChoice>,
-    _cx: &mut App,
+    owner: isize,
+    current: ResourceChoice,
+    drives: Vec<(char, String)>,
+    done: Done<ResourceChoice>,
+    cx: &mut App,
 ) {
-    todo!()
+    open(
+        Closer::new(owner, done),
+        parts::app_title(),
+        resources::WIDTH,
+        move |closer, _, _| resources::Resources::new(current, drives, closer),
+        cx,
+    );
 }
 
-pub fn gateway(_owner: isize, _current: Gateway, _done: Done<Gateway>, _cx: &mut App) {
-    todo!()
+pub fn gateway(owner: isize, current: Gateway, done: Done<Gateway>, cx: &mut App) {
+    open(
+        Closer::new(owner, done),
+        tr(
+            "Paramètres du serveur de passerelle Bureau à distance",
+            "RD Gateway Server Settings",
+        ),
+        gateway::WIDTH,
+        move |closer, _, cx| gateway::GatewayForm::new(current, closer, cx),
+        cx,
+    );
 }
 
-pub fn failure(_owner: isize, _host: &str, _failure: &Failure, _done: Done<()>, _cx: &mut App) {
-    todo!()
+pub fn failure(owner: isize, host: &str, failure: &Failure, done: Done<()>, cx: &mut App) {
+    let (host, failure) = (host.to_owned(), failure.clone());
+    open(
+        Closer::new(owner, done),
+        parts::app_title(),
+        message::FAILURE_WIDTH,
+        move |closer, _, _| message::FailureMessage::new(&host, &failure, closer),
+        cx,
+    );
 }
 
-pub fn message(_owner: isize, _title: &str, _text: &str, _done: Done<()>, _cx: &mut App) {
-    todo!()
+pub fn message(owner: isize, title: &str, text: &str, done: Done<()>, cx: &mut App) {
+    let text = text.to_owned();
+    open(
+        Closer::new(owner, done),
+        title,
+        message::WIDTH,
+        move |closer, _, _| message::Message::new(text, false, closer),
+        cx,
+    );
 }
 
 /// Yes or no; `Some(())` is yes.
-pub fn confirm(_owner: isize, _title: &str, _text: &str, _done: Done<()>, _cx: &mut App) {
-    todo!()
+pub fn confirm(owner: isize, title: &str, text: &str, done: Done<()>, cx: &mut App) {
+    let text = text.to_owned();
+    open(
+        Closer::new(owner, done),
+        title,
+        message::WIDTH,
+        move |closer, _, _| message::Message::new(text, true, closer),
+        cx,
+    );
 }
 
 /// "Connecting to ...". Dropping the handle closes it; `cancelled` runs when the user cancels.
 pub struct Progress {
-    _private: (),
+    _alive: oneshot::Sender<()>,
 }
 
-pub fn progress(_owner: isize, _host: &str, _cancelled: Box<dyn FnOnce(&mut App)>, _cx: &mut App) -> Progress {
-    todo!()
+pub fn progress(owner: isize, host: &str, cancelled: Box<dyn FnOnce(&mut App)>, cx: &mut App) -> Progress {
+    let host = host.to_owned();
+    let (alive, dropped) = oneshot::channel();
+    let done: Done<()> = Box::new(|finished, cx| {
+        if finished.is_none() {
+            cancelled(cx);
+        }
+    });
+    open(
+        Closer::new(owner, done),
+        parts::app_title(),
+        progress::WIDTH,
+        move |closer, window, cx| progress::ProgressView::new(host, dropped, closer, window, cx),
+        cx,
+    );
+    Progress { _alive: alive }
 }
 
 /// `/?` and Help.
-pub fn usage(_owner: isize, _cx: &mut App) {
-    todo!()
+pub fn usage(owner: isize, cx: &mut App) {
+    open(
+        Closer::new(owner, Box::new(|_, _| {})),
+        tr(
+            "Syntaxe de la Connexion Bureau à distance",
+            "Remote Desktop Connection Usage",
+        ),
+        usage::WIDTH,
+        move |closer, _, _| usage::Usage::new(closer),
+        cx,
+    );
 }
+
+#[cfg(test)]
+mod tests;

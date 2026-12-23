@@ -1,0 +1,390 @@
+//! Whole sessions against a server on 127.0.0.1.
+
+use std::time::{Duration, Instant};
+
+use engine::{CertificateReply, Desktop, Event, Events, Failure, FailureKind, MouseButton, Request, Session, SignIn};
+use rdpfile::{AudioPlayback, Authentication, Document, Settings};
+use test_server::{PASSWORD, Seen, TestServer, USERNAME};
+
+const PATIENCE: Duration = Duration::from_secs(20);
+
+/// No sound, no device and no clipboard: a test leaves the computer alone.
+fn request(server: &TestServer) -> Request {
+    Request {
+        settings: Settings {
+            address: server.address().to_string(),
+            audio_playback: AudioPlayback::Never,
+            printers: false,
+            clipboard: false,
+            smart_cards: false,
+            webauthn: false,
+            ..Settings::default()
+        },
+        document: Document::default(),
+        sign_in: Some(SignIn {
+            username: USERNAME.into(),
+            password: PASSWORD.to_owned().into(),
+        }),
+        gateway_sign_in: None,
+        desktop: Desktop::Single {
+            width: 800,
+            height: 600,
+            scale: 100,
+        },
+        admin: false,
+        public: true,
+        restricted_admin: false,
+        remote_guard: false,
+    }
+}
+
+struct Client {
+    session: Session,
+    events: Events,
+    runtime: tokio::runtime::Runtime,
+    certificates: usize,
+}
+
+impl Client {
+    fn start(request: Request) -> Self {
+        let (session, events) = Session::start(request).unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+        Self {
+            session,
+            events,
+            runtime,
+            certificates: 0,
+        }
+    }
+
+    fn connected(server: &TestServer) -> Self {
+        let mut client = Self::start(request(server));
+        client.wait(|event| matches!(event, Event::Connected));
+        client
+    }
+
+    fn next(&mut self) -> Option<Event> {
+        self.runtime
+            .block_on(async { tokio::time::timeout(PATIENCE, self.events.recv()).await })
+            .expect("the session says nothing")
+    }
+
+    /// Accepts the certificates met on the way.
+    fn wait(&mut self, wanted: impl Fn(&Event) -> bool) -> Event {
+        loop {
+            match self.next().expect("the session is over") {
+                event if wanted(&event) => return event,
+                Event::Certificate { reply, .. } => {
+                    self.certificates += 1;
+                    reply.send(CertificateReply::Accept).unwrap();
+                }
+                Event::Frame => self.session.take_frame_signal(),
+                Event::Ended(failure) => panic!("the session ended: {failure:?}"),
+                _ => {}
+            }
+        }
+    }
+
+    /// The whole desktop, once drawn: it may be black before the server's first picture arrives.
+    fn picture(&mut self, width: u32, height: u32) -> Vec<[u8; 4]> {
+        let start = Instant::now();
+        loop {
+            self.session.take_frame_signal();
+            self.wait(|event| matches!(event, Event::Frame));
+            let frame = self.session.framebuffer();
+            let mut frame = frame.lock().unwrap();
+            assert_eq!(frame.size(), (width, height));
+            let mut pixels = Vec::new();
+            frame.mark_all();
+            frame.take_dirty(|_, _, tile| pixels.extend_from_slice(tile.as_chunks::<4>().0));
+            if !pixels.contains(&[0, 0, 0, 255]) {
+                return pixels;
+            }
+            assert!(start.elapsed() < PATIENCE, "the desktop stays black");
+        }
+    }
+
+    fn end(&mut self) -> Option<Failure> {
+        let Event::Ended(failure) = self.wait(|event| matches!(event, Event::Ended(_))) else {
+            unreachable!();
+        };
+        failure
+    }
+}
+
+fn wait_for(server: &TestServer, wanted: impl Fn(&Seen) -> bool) -> Vec<Seen> {
+    let start = Instant::now();
+    let mut seen = Vec::new();
+    while !seen.iter().any(&wanted) {
+        assert!(start.elapsed() < PATIENCE, "the server only saw {seen:?}");
+        std::thread::sleep(Duration::from_millis(10));
+        seen.extend(server.seen());
+    }
+    seen
+}
+
+#[test]
+fn connects_and_shows_the_desktop() {
+    let server = TestServer::start(1024, 768, 30).unwrap();
+    let mut client = Client::connected(&server);
+    let picture = client.picture(1024, 768);
+    // The server draws blue from left to right, green from top to bottom, and the same red everywhere.
+    assert!(
+        picture
+            .iter()
+            .all(|[.., red, alpha]| red.abs_diff(0x80) < 8 && *alpha == 255)
+    );
+    let colors: std::collections::HashSet<_> = picture.iter().collect();
+    assert!(colors.len() > 1000, "only {} colors", colors.len());
+    assert_eq!(client.certificates, 1);
+}
+
+#[test]
+fn frames_are_announced_again_once_taken() {
+    let server = TestServer::start(640, 480, 60).unwrap();
+    let mut client = Client::connected(&server);
+    for _ in 0..10 {
+        client.wait(|event| matches!(event, Event::Frame));
+        client.session.take_frame_signal();
+    }
+}
+
+#[test]
+fn a_wrong_password_is_a_sign_in_failure() {
+    let server = TestServer::start(640, 480, 0).unwrap();
+    let mut request = request(&server);
+    request.sign_in.as_mut().unwrap().password = "not-the-password".to_owned().into();
+    let failure = Client::start(request).end().unwrap();
+    assert_eq!(failure.kind, FailureKind::SignIn, "{failure:?}");
+    assert!(!failure.detail.contains("not-the-password"));
+}
+
+#[test]
+fn a_rejected_certificate_ends_the_session() {
+    for answer in [Some(CertificateReply::Reject), None] {
+        let server = TestServer::start(640, 480, 0).unwrap();
+        let mut client = Client::start(request(&server));
+        let Event::Certificate { info, reply } = client.next().unwrap() else {
+            panic!("the certificate was not shown");
+        };
+        assert_eq!(info.host, server.address().to_string());
+        assert!(!info.gateway);
+        match answer {
+            Some(answer) => reply.send(answer).unwrap(),
+            None => drop(reply),
+        }
+        assert_eq!(client.end().unwrap().kind, FailureKind::Certificate);
+        assert!(server.seen().is_empty());
+    }
+}
+
+#[test]
+fn an_unverified_server_is_refused_without_asking() {
+    let server = TestServer::start(640, 480, 0).unwrap();
+    let mut request = request(&server);
+    request.settings.authentication = Authentication::DoNotConnect;
+    let mut client = Client::start(request);
+    assert_eq!(client.end().unwrap().kind, FailureKind::Certificate);
+    assert_eq!(client.certificates, 0);
+    assert!(server.seen().is_empty());
+}
+
+#[test]
+fn a_server_that_leaves_during_the_question_is_connected_again() {
+    let server = TestServer::start(640, 480, 0).unwrap();
+    let mut client = Client::start(request(&server));
+    let Event::Certificate { reply, .. } = client.next().unwrap() else {
+        panic!("the certificate was not shown");
+    };
+    server.drop_connection();
+    std::thread::sleep(Duration::from_millis(200));
+    reply.send(CertificateReply::Accept).unwrap();
+    client.wait(|event| matches!(event, Event::Connected));
+    assert_eq!(client.certificates, 0, "asked twice");
+}
+
+#[test]
+fn keys_and_mouse_reach_the_server() {
+    let server = TestServer::start(640, 480, 0).unwrap();
+    let client = Client::connected(&server);
+    let session = &client.session;
+    session.key(0x1e, false, false, true);
+    session.key(0x1e, false, false, false);
+    session.key(0x4b, true, false, true);
+    session.mouse_move(123, 45);
+    session.mouse_button(MouseButton::Left, true, 124, 46);
+    session.release_all();
+
+    let key = |scancode, extended, pressed| Seen::Key {
+        scancode,
+        extended,
+        pressed,
+    };
+    let last = key(0x4b, true, false);
+    let seen = wait_for(&server, |seen| *seen == last);
+    let keys: Vec<_> = seen
+        .iter()
+        .filter(|seen| matches!(seen, Seen::Key { .. }))
+        .cloned()
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            key(0x1e, false, true),
+            key(0x1e, false, false),
+            key(0x4b, true, true),
+            last
+        ]
+    );
+    assert!(seen.contains(&Seen::MouseMove { x: 123, y: 45 }));
+}
+
+#[test]
+fn only_the_last_size_of_a_resized_window_is_asked() {
+    let server = TestServer::start(800, 600, 10).unwrap();
+    let mut client = Client::connected(&server);
+    for width in 900..=1001 {
+        client.session.resize(width, 700, 100);
+    }
+    client.wait(|event| {
+        matches!(
+            event,
+            Event::Resized {
+                width: 1000,
+                height: 700
+            }
+        )
+    });
+    client.picture(1000, 700);
+    let asked: Vec<_> = server
+        .seen()
+        .into_iter()
+        .filter(|seen| matches!(seen, Seen::Resize { .. }))
+        .collect();
+    assert_eq!(
+        asked,
+        [Seen::Resize {
+            width: 1000,
+            height: 700
+        }]
+    );
+}
+
+#[test]
+fn a_lost_connection_comes_back_without_asking_again() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut client = Client::connected(&server);
+    client.wait(|event| matches!(event, Event::Frame));
+    client.session.key(0x1e, false, false, true);
+    wait_for(&server, |seen| matches!(seen, Seen::Key { .. }));
+
+    server.drop_connection();
+    client.wait(|event| {
+        matches!(
+            event,
+            Event::Reconnecting {
+                attempt: 1,
+                maximum: 20
+            }
+        )
+    });
+    client.wait(|event| matches!(event, Event::Reconnected));
+    client.picture(640, 480);
+    assert_eq!(client.certificates, 1);
+    // The key held when the connection was lost is released.
+    wait_for(&server, |seen| {
+        matches!(
+            seen,
+            Seen::Key {
+                scancode: 0x1e,
+                pressed: false,
+                ..
+            }
+        )
+    });
+}
+
+#[test]
+fn a_lost_connection_ends_the_session_without_reconnection() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut request = request(&server);
+    request.settings.reconnect = false;
+    let mut client = Client::start(request);
+    client.wait(|event| matches!(event, Event::Connected));
+    client.wait(|event| matches!(event, Event::Frame));
+    server.drop_connection();
+    let failure = client.end().unwrap();
+    assert_eq!(failure.kind, FailureKind::Unreachable, "{failure:?}");
+}
+
+#[test]
+fn an_administrator_ends_the_session() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut client = Client::connected(&server);
+    client.wait(|event| matches!(event, Event::Frame));
+    server.end_session();
+    let failure = client.end().unwrap();
+    assert_eq!(failure.kind, FailureKind::ServerEnded, "{failure:?}");
+}
+
+#[test]
+fn nobody_listening_is_unreachable() {
+    let server = TestServer::start(640, 480, 0).unwrap();
+    let request = request(&server);
+    drop(server);
+    let failure = Client::start(request).end().unwrap();
+    assert_eq!(failure.kind, FailureKind::Unreachable, "{failure:?}");
+}
+
+#[test]
+fn disconnecting_is_not_a_failure() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut client = Client::connected(&server);
+    client.session.disconnect();
+    assert!(client.end().is_none());
+    assert!(client.next().is_none(), "nothing comes after the end");
+}
+
+#[test]
+fn dropping_the_session_ends_its_threads() {
+    // Once connected, and while a certificate waits for its answer.
+    for connected in [true, false] {
+        let server = TestServer::start(640, 480, 60).unwrap();
+        let mut client = Client::start(request(&server));
+        let question = if connected {
+            client.wait(|event| matches!(event, Event::Connected))
+        } else {
+            client.next().unwrap()
+        };
+        let Client {
+            session,
+            mut events,
+            runtime,
+            ..
+        } = client;
+        drop(session);
+        // The channel closes when the last of the session's threads and tasks is gone.
+        runtime
+            .block_on(async { tokio::time::timeout(PATIENCE, async { while events.recv().await.is_some() {} }).await })
+            .expect("a thread is still there");
+        drop(question);
+    }
+}
+
+#[test]
+fn every_redirection_can_be_on() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut request = request(&server);
+    request.settings.clipboard = true;
+    request.settings.printers = true;
+    request.settings.smart_cards = true;
+    request.settings.ports = true;
+    request.settings.webauthn = true;
+    request.settings.drives.dynamic = true;
+    let mut client = Client::start(request);
+    client.wait(|event| matches!(event, Event::Connected));
+    client.wait(|event| matches!(event, Event::Frame));
+}

@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work, or differs from Remote Desktop Connection
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Leave out passwords, real host names, addresses and user names, also in screenshots, logs and `.rdp` files.
+        A security problem goes to [Report a vulnerability](https://github.com/SimplementJohn/RUSTY-RDC/security/advisories/new) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Steps to reproduce and what you saw, with the exact error text if there is one.
+      placeholder: 1. Open … 2. Click … 3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should have happened. If Remote Desktop Connection (mstsc) does it differently, say how.
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: RUSTY-RDC version
+      description: The release or nightly tag, or the commit you built.
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version on this computer
+      description: Run `winver`. Add "ARM64" if it is an ARM computer.
+      placeholder: "Windows 11 25H2"
+    validations:
+      required: true
+  - type: input
+    id: remote
+    attributes:
+      label: Remote computer
+      description: Its Windows version, and whether a Remote Desktop gateway is in between. No name or address.
+      placeholder: "Windows Server 2025, no gateway"
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: Number and scaling of the monitors, relevant options, a screenshot without private data.
+    validations:
+      required: false

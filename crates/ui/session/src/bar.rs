@@ -1,0 +1,361 @@
+//! The connection bar of full screen: when it shows, and how it looks.
+
+use std::time::{Duration, Instant};
+
+use gpui_kit::{prelude::FluentBuilder, *};
+use ui_kit::i18n::tr;
+
+/// Logical pixels.
+pub const WIDTH: f32 = 520.;
+pub const HEIGHT: f32 = 28.;
+
+const SLIDE: Duration = Duration::from_millis(200);
+/// Between the mouse leaving and the bar.
+const STAY: Duration = Duration::from_millis(700);
+
+/// Slides away unless pinned, and comes back when the mouse touches the top edge.
+pub struct Bar {
+    pinned: bool,
+    shown: bool,
+    /// When `shown` changed.
+    since: Option<Instant>,
+    /// When to slide away, while the mouse is elsewhere.
+    leaves: Option<Instant>,
+}
+
+impl Default for Bar {
+    fn default() -> Self {
+        Self {
+            pinned: true,
+            shown: true,
+            since: None,
+            leaves: None,
+        }
+    }
+}
+
+impl Bar {
+    pub fn is_pinned(&self) -> bool {
+        self.pinned
+    }
+
+    /// Unpinned with a click, so the mouse is on it: it stays until the mouse leaves.
+    pub fn toggle_pin(&mut self) {
+        self.pinned = !self.pinned;
+        self.leaves = None;
+    }
+
+    /// The mouse moved to this place, in logical pixels. Returns whether to call [`Self::update`] after a while, given
+    /// by [`Self::leaves_in`].
+    pub fn mouse_move(&mut self, x: f32, y: f32, window_width: f32, now: Instant) -> bool {
+        let over = self.shown && y < HEIGHT && (x - window_width / 2.).abs() <= WIDTH / 2.;
+        if over || y < 1. {
+            self.leaves = None;
+            let returns = !self.shown;
+            if returns {
+                self.show(true, now);
+            }
+            return returns;
+        }
+        let leaving = self.shown && !self.pinned && self.leaves.is_none();
+        if leaving {
+            self.leaves = Some(now + STAY);
+        }
+        leaving
+    }
+
+    pub fn leaves_in(&self, now: Instant) -> Option<Duration> {
+        Some(self.leaves?.saturating_duration_since(now))
+    }
+
+    pub fn update(&mut self, now: Instant) {
+        if self.leaves.is_some_and(|leaves| leaves <= now) {
+            self.leaves = None;
+            self.show(false, now);
+        }
+        if self.since.is_some_and(|since| now >= since + SLIDE) {
+            self.since = None;
+        }
+    }
+
+    fn show(&mut self, shown: bool, now: Instant) {
+        // From where it is, when it turns back half way.
+        let left = self.since.map_or(Duration::ZERO, |since| {
+            SLIDE.saturating_sub(now.saturating_duration_since(since))
+        });
+        self.shown = shown;
+        self.since = Some(now.checked_sub(left).unwrap_or(now));
+    }
+
+    pub fn is_sliding(&self) -> bool {
+        self.since.is_some()
+    }
+
+    /// 0: away, 1: in place.
+    pub fn position(&self, now: Instant) -> f32 {
+        let progress = self.since.map_or(1., |since| {
+            (now.saturating_duration_since(since).as_secs_f32() / SLIDE.as_secs_f32()).min(1.)
+        });
+        if self.shown { progress } else { 1. - progress }
+    }
+}
+
+/// Lit bars of the signal icon, out of 4, by round trip in milliseconds.
+fn quality(round_trip: u32) -> usize {
+    match round_trip {
+        0..50 => 4,
+        50..100 => 3,
+        100..200 => 2,
+        _ => 1,
+    }
+}
+
+fn quality_text(round_trip: u32) -> String {
+    let quality = match quality(round_trip) {
+        4 => tr("excellente", "excellent"),
+        3 => tr("bonne", "good"),
+        2 => tr("moyenne", "fair"),
+        _ => tr("faible", "poor"),
+    };
+    let sentence = tr(
+        "La qualité de la connexion à l’ordinateur distant est",
+        "The quality of the connection to the remote computer is",
+    );
+    let delay = tr("Temps aller-retour :", "Round-trip time:");
+    format!("{sentence} {quality}. {delay} {round_trip} ms")
+}
+
+type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+pub struct Actions {
+    pub pin: Click,
+    pub minimize: Click,
+    pub restore: Click,
+    pub close: Click,
+}
+
+/// `round_trip`: `None` before the first measure.
+pub fn draw(
+    title: SharedString,
+    round_trip: Option<u32>,
+    pinned: bool,
+    position: f32,
+    actions: Actions,
+) -> impl IntoElement {
+    let button = |id: &'static str, glyph: &'static str, hint: &'static str, danger: bool, on_click: Click| {
+        div()
+            .id(id)
+            .flex_none()
+            .h_full()
+            .w(px(36.))
+            .flex()
+            .items_center()
+            .justify_center()
+            // Windows 10 and 11 both have it.
+            .font_family("Segoe MDL2 Assets")
+            .text_size(px(10.))
+            .hover(move |style| style.bg(if danger { rgb(0xc42b1c) } else { rgb(0x2a7fc9) }))
+            .active(|style| style.opacity(0.8))
+            .tooltip(move |_, cx| hint_view(hint, cx))
+            .on_click(on_click)
+            .child(glyph)
+    };
+    let pin = if pinned {
+        button(
+            "pin",
+            "\u{e77a}",
+            tr("Détacher la barre", "Unpin the bar"),
+            false,
+            actions.pin,
+        )
+    } else {
+        button(
+            "pin",
+            "\u{e718}",
+            tr("Épingler la barre", "Pin the bar"),
+            false,
+            actions.pin,
+        )
+    };
+    div()
+        .absolute()
+        .top(px((position - 1.) * HEIGHT))
+        .left_0()
+        .right_0()
+        .flex()
+        .justify_center()
+        .child(
+            div()
+                .id("connection-bar")
+                // The picture behind gets nothing of the mouse.
+                .occlude()
+                .w(px(WIDTH))
+                .max_w_full()
+                .h(px(HEIGHT))
+                .flex()
+                .items_center()
+                .rounded_b(px(4.))
+                .overflow_hidden()
+                .bg(rgb(0x0063b1))
+                .text_color(rgb(0xffffff))
+                .font_family("Segoe UI")
+                .text_size(px(12.))
+                .child(pin)
+                .children(round_trip.map(signal))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .px(px(8.))
+                        .text_center()
+                        .truncate()
+                        .child(title),
+                )
+                .child(button(
+                    "minimize",
+                    "\u{e921}",
+                    tr("Réduire", "Minimize"),
+                    false,
+                    actions.minimize,
+                ))
+                .child(button(
+                    "restore",
+                    "\u{e923}",
+                    tr("Niveau inférieur", "Restore Down"),
+                    false,
+                    actions.restore,
+                ))
+                .child(button("close", "\u{e8bb}", tr("Fermer", "Close"), true, actions.close)),
+        )
+}
+
+fn signal(round_trip: u32) -> impl IntoElement {
+    let lit = quality(round_trip);
+    div()
+        .id("signal")
+        .flex_none()
+        .h_full()
+        .w(px(28.))
+        .pb(px(8.))
+        .flex()
+        .items_end()
+        .justify_center()
+        .gap(px(1.))
+        .children((0..4).map(|index| {
+            div()
+                .w(px(3.))
+                .h(px(3. + 3. * index as f32))
+                .bg(rgb(0xffffff))
+                .when(index >= lit, |bar| bar.opacity(0.35))
+        }))
+        .tooltip(move |_, cx| hint_view(quality_text(round_trip), cx))
+}
+
+struct Hint(SharedString);
+
+fn hint_view(text: impl Into<SharedString>, cx: &mut App) -> AnyView {
+    let text = text.into();
+    cx.new(|_| Hint(text)).into()
+}
+
+impl Render for Hint {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .mt(px(8.))
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(4.))
+            .border_1()
+            .border_color(rgb(0xe5e5e5))
+            .bg(rgb(0xf9f9f9))
+            .text_color(rgb(0x1b1b1b))
+            .font_family("Segoe UI")
+            .text_size(px(12.))
+            .child(self.0.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Not everything: GPUI has a `test` macro of its own.
+    use super::{Bar, Duration, Instant, SLIDE, STAY, quality};
+
+    const WINDOW: f32 = 1920.;
+    const MIDDLE: f32 = WINDOW / 2.;
+
+    fn after(start: Instant, milliseconds: u64) -> Instant {
+        start + Duration::from_millis(milliseconds)
+    }
+
+    /// Unpinned, and slid away.
+    fn away(start: Instant) -> Bar {
+        let mut bar = Bar::default();
+        bar.toggle_pin();
+        assert!(bar.mouse_move(MIDDLE, 500., WINDOW, start));
+        bar.update(after(start, 700));
+        bar.update(after(start, 900));
+        bar
+    }
+
+    #[test]
+    fn a_pinned_bar_stays() {
+        let start = Instant::now();
+        let mut bar = Bar::default();
+        assert!(!bar.mouse_move(MIDDLE, 500., WINDOW, start));
+        bar.update(after(start, 5000));
+        assert_eq!(bar.position(after(start, 5000)), 1.);
+    }
+
+    #[test]
+    fn an_unpinned_bar_leaves_after_the_mouse_and_returns_at_the_edge() {
+        let start = Instant::now();
+        let mut bar = Bar::default();
+        bar.toggle_pin();
+        assert!(!bar.mouse_move(MIDDLE, 10., WINDOW, start), "the mouse is still on it");
+        assert!(bar.mouse_move(MIDDLE, 500., WINDOW, start));
+        assert_eq!(bar.leaves_in(start), Some(STAY));
+        // The time does not start again with each move.
+        assert!(!bar.mouse_move(MIDDLE, 501., WINDOW, after(start, 300)));
+        bar.update(after(start, 700));
+        assert_eq!(bar.position(after(start, 800)), 0.5);
+        assert!(bar.is_sliding());
+        bar.update(after(start, 900));
+        assert!(!bar.is_sliding());
+        assert_eq!(bar.position(after(start, 900)), 0.);
+
+        // Where it was is the remote desktop's now.
+        assert!(!bar.mouse_move(MIDDLE, 10., WINDOW, after(start, 1000)));
+        assert!(bar.mouse_move(5., 0., WINDOW, after(start, 1000)));
+        bar.update(after(start, 1200));
+        assert_eq!(bar.position(after(start, 1200)), 1.);
+    }
+
+    #[test]
+    fn coming_back_in_time_keeps_it() {
+        let start = Instant::now();
+        let mut bar = Bar::default();
+        bar.toggle_pin();
+        bar.mouse_move(MIDDLE, 500., WINDOW, start);
+        bar.mouse_move(MIDDLE, 5., WINDOW, after(start, 400));
+        bar.update(after(start, 800));
+        assert_eq!(bar.position(after(start, 800)), 1.);
+    }
+
+    #[test]
+    fn it_turns_back_from_where_it_is() {
+        let start = Instant::now();
+        let mut bar = away(start);
+        let back = after(start, 1000);
+        bar.mouse_move(MIDDLE, 0., WINDOW, back);
+        bar.mouse_move(MIDDLE, 500., WINDOW, back);
+        // Pushed away again when a quarter of the way is left.
+        bar.show(false, back + SLIDE * 3 / 4);
+        let position = bar.position(back + SLIDE * 3 / 4);
+        assert!((position - 0.75).abs() < 0.01, "{position}");
+    }
+
+    #[test]
+    fn slower_is_worse() {
+        assert_eq!([10, 60, 150, 900].map(quality), [4, 3, 2, 1]);
+    }
+}

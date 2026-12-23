@@ -2,5 +2,7 @@
 
 pub mod i18n;
 pub mod icon;
+mod keys;
+mod text;
 pub mod theme;
 pub mod widgets;

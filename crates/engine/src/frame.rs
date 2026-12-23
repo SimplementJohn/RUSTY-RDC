@@ -48,7 +48,7 @@ impl Framebuffer {
         for (row, line) in (rect.y..bottom).zip(source.chunks_exact(rect.width as usize)) {
             let start = (row as usize * self.width as usize + rect.x as usize) * 4;
             let target = &mut self.pixels[start..start + copied * 4];
-            for (pixel, value) in target.chunks_exact_mut(4).zip(line) {
+            for (pixel, value) in target.as_chunks_mut::<4>().0.iter_mut().zip(line) {
                 pixel.copy_from_slice(&(value | 0xff00_0000).to_le_bytes());
             }
         }

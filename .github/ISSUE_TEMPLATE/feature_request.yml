@@ -1,0 +1,30 @@
+name: Feature request
+description: Something Remote Desktop Connection does and RUSTY-RDC does not, or a new idea
+title: "Feature: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you want to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: dropdown
+    id: mstsc
+    attributes:
+      label: Does Remote Desktop Connection (mstsc) have it?
+      description: Matching mstsc comes first, see GUARDRAILS.md.
+      options:
+        - "Yes"
+        - "No"
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How it should look and behave. For an mstsc feature, where to find it there.
+    validations:
+      required: false

@@ -36,6 +36,7 @@ ironrdp-client = { version = "=0.3.0", features = [
     "webauthn",
 ] }
 ironrdp-cliprdr-native = "=0.10.0"
+ironrdp-error = "=0.2.1"
 ironrdp-propertyset = "=0.1.1"
 ironrdp-rdpdr-native = "=0.10.0"
 ironrdp-tls = "=0.3.2"
@@ -43,24 +44,29 @@ log = "0.4"
 raw-window-handle = "0.6"
 rcgen = "0.14"
 rustls = { version = "0.23", default-features = false }
+sha2 = "0.11"
 smallvec = "1"
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "io-util", "sync"] }
+unicode-segmentation = "1"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_WNet",
     "Win32_Security_Credentials",
     "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
+    "Win32_System_Diagnostics_Debug",
     "Win32_System_LibraryLoader",
     "Win32_System_Ole",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
+    "Win32_System_WindowsProgramming",
     "Win32_UI_Controls",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
@@ -68,6 +74,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
+x509-cert = "0.3"
 zeroize = "1"
 
 credentials = { path = "crates/credentials" }

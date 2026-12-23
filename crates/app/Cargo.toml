@@ -9,6 +9,9 @@ publish.workspace = true
 name = "rusty-rdc"
 path = "src/main.rs"
 
+[build-dependencies]
+embed-resource = "3"
+
 [dependencies]
 credentials.workspace = true
 dialogs.workspace = true

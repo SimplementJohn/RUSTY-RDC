@@ -1,8 +1,16 @@
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::{mpsc, oneshot};
 
-use crate::{Framebuffer, Request, RequestError};
+use crate::certificate::Trust;
+use crate::connection;
+use crate::devices::Clipboard;
+use crate::input::Input;
+use crate::link::Link;
+use crate::route::Route;
+use crate::worker::{Shared, Size, Worker};
+use crate::{Desktop, Framebuffer, Request, RequestError};
 
 /// Awaitable from any executor.
 pub type Events = mpsc::UnboundedReceiver<Event>;
@@ -104,60 +112,123 @@ pub enum MouseButton {
 /// A running session. Create and drop it on the UI thread: clipboard redirection owns a hidden window there.
 /// Dropping it disconnects.
 pub struct Session {
-    _private: (),
+    shared: Arc<Shared>,
+    link: Arc<Link>,
+    /// Kept for its hidden window.
+    _clipboard: Option<Clipboard>,
 }
 
 impl Session {
     /// Validates the request and returns at once; the connection goes on in background threads.
-    pub fn start(_request: Request) -> Result<(Self, Events), RequestError> {
-        todo!()
+    pub fn start(request: Request) -> Result<(Self, Events), RequestError> {
+        // Fails when a provider is installed already, which is as good.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+
+        connection::check_supported(&request)?;
+        let route = Route::new(&request)?;
+        let link = Arc::new(Link::new());
+        let clipboard = if request.settings.clipboard {
+            Clipboard::open(link.clone())
+                .inspect_err(|error| log::warn!("the clipboard is not redirected: {error:#}"))
+                .ok()
+        } else {
+            None
+        };
+
+        let (events, receiver) = mpsc::unbounded_channel();
+        let trust = Arc::new(Trust::new(
+            request.settings.authentication,
+            &route,
+            events.clone(),
+            link.clone(),
+        ));
+        let config = connection::config(&request, &route, clipboard.is_some(), {
+            let trust = trust.clone();
+            Arc::new(move |der, endpoint, reason| trust.decide(der, endpoint, reason))
+        })?;
+        let shared = Arc::new(Shared::default());
+        Worker {
+            config,
+            reconnects: connection::reconnects(&request),
+            first_size: match request.desktop {
+                Desktop::Single { width, height, scale } => Some(valid(width, height, scale)),
+                Desktop::Monitors(_) => None,
+            },
+            settings: request.settings,
+            clipboards: clipboard.iter().flat_map(|c| [c.backend(), c.backend()]).collect(),
+            shared: shared.clone(),
+            link: link.clone(),
+            trust,
+            events,
+        }
+        .spawn()?;
+
+        let session = Self {
+            shared,
+            link,
+            _clipboard: clipboard,
+        };
+        Ok((session, receiver))
     }
 
     pub fn framebuffer(&self) -> Arc<Mutex<Framebuffer>> {
-        todo!()
+        self.shared.framebuffer.clone()
     }
 
     /// Call before reading the framebuffer, so that later changes send [`Event::Frame`] again.
     pub fn take_frame_signal(&self) {
-        todo!()
+        self.shared.frame_sent.store(false, Ordering::SeqCst);
     }
 
-    pub fn key(&self, _scancode: u8, _extended: bool, _extended1: bool, _pressed: bool) {
-        todo!()
+    pub fn key(&self, scancode: u8, extended: bool, extended1: bool, pressed: bool) {
+        self.shared
+            .input(|input| input.key(scancode, extended, extended1, pressed));
     }
 
     pub fn ctrl_alt_del(&self) {
-        todo!()
+        self.shared.input(Input::ctrl_alt_del);
     }
 
     /// Releases every key and button held, when the window loses the focus.
     pub fn release_all(&self) {
-        todo!()
+        self.shared.input(Input::release_all);
     }
 
-    pub fn lock_keys(&self, _scroll: bool, _num: bool, _caps: bool) {
-        todo!()
+    pub fn lock_keys(&self, scroll: bool, num: bool, caps: bool) {
+        self.shared.input(|input| input.lock_keys(scroll, num, caps));
     }
 
-    pub fn mouse_move(&self, _x: u16, _y: u16) {
-        todo!()
+    pub fn mouse_move(&self, x: u16, y: u16) {
+        self.shared.input(|input| input.mouse_move(x, y));
     }
 
-    pub fn mouse_button(&self, _button: MouseButton, _pressed: bool, _x: u16, _y: u16) {
-        todo!()
+    pub fn mouse_button(&self, button: MouseButton, pressed: bool, x: u16, y: u16) {
+        self.shared.input(|input| input.mouse_button(button, pressed, x, y));
     }
 
     /// Wheel units: 120 a notch, positive up or right.
-    pub fn wheel(&self, _units: i16, _horizontal: bool, _x: u16, _y: u16) {
-        todo!()
+    pub fn wheel(&self, units: i16, horizontal: bool, x: u16, y: u16) {
+        self.shared.input(|input| input.wheel(units, horizontal, x, y));
     }
 
     /// Debounced here: call it on every window size change.
-    pub fn resize(&self, _width: u16, _height: u16, _scale: u32) {
-        todo!()
+    pub fn resize(&self, width: u16, height: u16, scale: u32) {
+        self.shared.wanted_size.send_replace(Some(valid(width, height, scale)));
     }
 
     pub fn disconnect(&self) {
-        todo!()
+        self.link.close();
+    }
+}
+
+fn valid(width: u16, height: u16, scale: u32) -> Size {
+    let (width, height) = connection::valid_size(width.into(), height.into());
+    (width, height, connection::valid_scale(scale))
+}
+
+impl Drop for Session {
+    /// The threads end on their own: waiting for them would freeze the interface.
+    fn drop(&mut self) {
+        self.link.close();
     }
 }

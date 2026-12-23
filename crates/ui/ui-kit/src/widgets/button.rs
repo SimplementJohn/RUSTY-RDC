@@ -1,0 +1,93 @@
+use std::rc::Rc;
+
+use gpui_kit::{prelude::FluentBuilder, *};
+
+use super::{
+    Handler,
+    focus::{focus_rectangle, use_focus},
+    labels::{access_key, caption},
+};
+use crate::{
+    keys::{self, Role},
+    theme,
+};
+
+/// A push button. `default`: accent border, and Enter triggers it from anywhere in the window.
+pub fn button(
+    id: impl Into<ElementId>,
+    label: &str,
+    default: bool,
+    enabled: bool,
+    on_click: Handler<()>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let id = id.into();
+    let (focus, ring) = use_focus(&id, enabled, window, cx);
+    let trigger = {
+        let on_click = on_click.clone();
+        Rc::new(move |window: &mut Window, cx: &mut App| on_click((), window, cx))
+    };
+    let role = if default && enabled && !focus.is_focused(window) {
+        Role::Default(trigger.clone())
+    } else {
+        Role::KeepsEnter
+    };
+    let access = access_key(label).filter(|_| enabled).map(|key| (key, trigger as Rc<_>));
+    keys::register(&focus, role, access, window, cx);
+
+    let group = SharedString::from(format!("button-{id}"));
+    let (background, border, shade) = if !enabled {
+        (rgb(0xf5f5f5), rgb(0xe5e5e5), rgb(0xe5e5e5))
+    } else if default {
+        (theme::control(), theme::focus_border(), rgb(0x006bbe))
+    } else {
+        (theme::control(), theme::control_border(), rgb(0xbababa))
+    };
+    div()
+        .id(id)
+        .group(group.clone())
+        .track_focus(&focus)
+        .relative()
+        .size_full()
+        .min_w(px(75.))
+        .min_h(px(23.))
+        // The Windows theme leaves one pixel around the drawn button.
+        .p(px(1.))
+        .child(
+            div()
+                .id("face")
+                .relative()
+                .size_full()
+                .min_h(px(21.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(4.))
+                .border_1()
+                .border_color(border)
+                .bg(background)
+                .when(enabled, |face| {
+                    face.group_hover(group.clone(), |style| {
+                        style.bg(rgb(0xe0eef9)).border_color(theme::focus_border())
+                    })
+                    .group_active(group, |style| style.bg(rgb(0xcce4f7)).border_color(rgb(0x005499)))
+                })
+                .child(caption(label, enabled, window, cx).align(TextAlign::Center))
+                // The darker edge under the button.
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(3.))
+                        .right(px(3.))
+                        .bottom(px(-1.))
+                        .h(px(1.))
+                        .bg(shade),
+                )
+                .children(ring.then(|| div().absolute().inset(px(1.)).child(focus_rectangle()))),
+        )
+        .when(enabled, |this| {
+            this.on_click(move |_, window, cx| on_click((), window, cx))
+        })
+        .into_any_element()
+}

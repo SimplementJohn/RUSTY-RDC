@@ -1,0 +1,38 @@
+screen mode id:i:1
+use multimon:i:1
+desktopwidth:i:640
+desktopheight:i:480
+session bpp:i:15
+displayconnectionbar:i:0
+keyboardhook:i:0
+audiomode:i:2
+audiocapturemode:i:1
+audioqualitymode:i:1
+connection type:i:1
+networkautodetect:i:0
+bandwidthautodetect:i:0
+disable wallpaper:i:1
+allow font smoothing:i:0
+allow desktop composition:i:0
+disable full window drag:i:1
+disable menu anims:i:1
+disable themes:i:1
+bitmapcachepersistenable:i:0
+autoreconnection enabled:i:0
+full address:s:other.example
+username:s:other
+domain:s:OTHER
+prompt for credentials:i:1
+authentication level:i:0
+enablerdsaadauth:i:1
+redirectprinters:i:0
+redirectclipboard:i:0
+redirectsmartcards:i:0
+redirectwebauthn:i:0
+redirectcomports:i:1
+drivestoredirect:s:X:\;DynamicDrives;
+gatewayhostname:s:other-gw.example
+gatewayusagemethod:i:2
+gatewaycredentialssource:i:1
+gatewayprofileusagemethod:i:1
+promptcredentialonce:i:0

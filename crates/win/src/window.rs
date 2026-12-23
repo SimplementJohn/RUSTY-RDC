@@ -1,42 +1,469 @@
-//! Native window tweaks GPUI has no option for.
+//! Native window tweaks GPUI has no option for. Call them on the window's thread.
 
-use raw_window_handle::HasWindowHandle;
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    sync::{Mutex, PoisonError},
+};
+
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use windows::{
+    Win32::{
+        Foundation::{HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM},
+        UI::{
+            HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
+            Input::KeyboardAndMouse::EnableWindow,
+            Shell::ShellExecuteW,
+            WindowsAndMessaging::{
+                CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetClientRect, GetPropW,
+                GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, ICON_BIG, ICON_SMALL, IsIconic, IsZoomed,
+                RemovePropW, SM_CXICON, SM_CXSMICON, SW_RESTORE, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_FRAMECHANGED,
+                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetPropW,
+                SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_DPICHANGED,
+                WM_NCCALCSIZE, WM_NCDESTROY, WM_SETICON, WNDPROC, WS_CAPTION, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME,
+                WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME,
+            },
+        },
+    },
+    core::{HSTRING, PCWSTR, w},
+};
+
+use crate::icons::{self, Icon};
 
 /// The HWND behind a GPUI window, 0 when there is none (tests).
-pub fn hwnd(_window: &impl HasWindowHandle) -> isize {
-    todo!()
+pub fn hwnd(window: &impl HasWindowHandle) -> isize {
+    match window.window_handle().map(|handle| handle.as_raw()) {
+        Ok(RawWindowHandle::Win32(handle)) => handle.hwnd.get(),
+        _ => 0,
+    }
+}
+
+fn handle(hwnd: isize) -> HWND {
+    HWND(hwnd as *mut _)
 }
 
 /// Sets the title bar and taskbar icon to mstsc's, when available.
-pub fn set_app_icon(_hwnd: isize) {
-    todo!()
+pub fn set_app_icon(hwnd: isize) {
+    let hwnd = handle(hwnd);
+    // SAFETY: plain queries and messages; the icons are never destroyed, so the window can keep them.
+    unsafe {
+        let dpi = GetDpiForWindow(hwnd);
+        if dpi == 0 {
+            return;
+        }
+        for (kind, metric) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+            if let Some(icon) = app_icon(GetSystemMetricsForDpi(metric, dpi) as u32) {
+                SendMessageW(hwnd, WM_SETICON, Some(WPARAM(kind as usize)), Some(LPARAM(icon)));
+            }
+        }
+    }
 }
 
-/// Greys the maximize button out but keeps it, as mstsc does.
-pub fn show_disabled_maximize(_hwnd: isize) {
-    todo!()
+/// Icons shared by every window, one per size, kept until the process ends.
+fn app_icon(size: u32) -> Option<isize> {
+    static ICONS: Mutex<Option<HashMap<u32, isize>>> = Mutex::new(None);
+    let mut icons = ICONS.lock().unwrap_or_else(PoisonError::into_inner);
+    let icons = icons.get_or_insert_default();
+    if let Some(&icon) = icons.get(&size) {
+        return Some(icon);
+    }
+    let icon = icons::load_handle(Icon::App, size)?.leak().0 as isize;
+    icons.insert(size, icon);
+    Some(icon)
 }
+
+/// Greys the maximize button out but keeps it, as mstsc does. The user can no longer resize the window.
+pub fn show_disabled_maximize(hwnd: isize) {
+    let client = client_size(handle(hwnd));
+    // Windows draws both buttons as soon as the window has one of them, and greys the missing one. It greys "Maximize"
+    // and "Size" in the window menu too.
+    change_style(handle(hwnd), WS_MAXIMIZEBOX.0 | WS_THICKFRAME.0, WS_MINIMIZEBOX.0);
+    refresh_frame(handle(hwnd));
+    // The new frame is thinner.
+    if let Some((width, height)) = client {
+        set_client_size(hwnd, width, height);
+    }
+}
+
+fn change_style(hwnd: HWND, remove: u32, add: u32) {
+    // SAFETY: both calls fail harmlessly on an invalid window.
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+        SetWindowLongPtrW(hwnd, GWL_STYLE, style & !(remove as isize) | add as isize);
+    }
+}
+
+/// Makes a style change visible.
+fn refresh_frame(hwnd: HWND) {
+    let flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE;
+    // SAFETY: fails harmlessly on an invalid window.
+    _ = unsafe { SetWindowPos(hwnd, None, 0, 0, 0, 0, flags) };
+}
+
+fn client_size(hwnd: HWND) -> Option<(u32, u32)> {
+    let mut client = RECT::default();
+    // SAFETY: the output is valid.
+    unsafe { GetClientRect(hwnd, &mut client) }.ok()?;
+    Some((client.right as u32, client.bottom as u32))
+}
+
+fn window_rect(hwnd: HWND) -> Option<RECT> {
+    let mut rect = RECT::default();
+    // SAFETY: the output is valid.
+    unsafe { GetWindowRect(hwnd, &mut rect) }.ok()?;
+    Some(rect)
+}
+
+fn move_to(hwnd: HWND, rect: RECT) {
+    let flags = SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE;
+    // SAFETY: fails harmlessly on an invalid window.
+    _ = unsafe {
+        SetWindowPos(
+            hwnd,
+            None,
+            rect.left,
+            rect.top,
+            rect.right - rect.left,
+            rect.bottom - rect.top,
+            flags,
+        )
+    };
+}
+
+/// What a full screen window goes back to.
+#[derive(Clone, Copy)]
+struct Fullscreen {
+    bounds: RECT,
+    style: isize,
+    extended_style: isize,
+    placement: WINDOWPLACEMENT,
+    /// Unlike the placement, exact for a window snapped to a side of the screen.
+    rect: RECT,
+    /// GPUI marks its windows with this property, which keeps them below the taskbar.
+    non_rude: HANDLE,
+}
+
+/// A window whose procedure is replaced by [`procedure`], from its first full screen until its end.
+///
+/// Not SetWindowSubclass: Windows only finds it for programs whose manifest asks for the version 6 common controls,
+/// and tests have no manifest.
+#[derive(Clone, Copy)]
+struct Subclassed {
+    original: isize,
+    fullscreen: Option<Fullscreen>,
+}
+
+thread_local! {
+    static WINDOWS: RefCell<HashMap<isize, Subclassed>> = RefCell::default();
+}
+
+const NON_RUDE: PCWSTR = w!("NonRudeHWND");
 
 /// Borderless over `(left, top, width, height)` in physical pixels, above the taskbar.
-pub fn enter_fullscreen(_hwnd: isize, _bounds: (i32, i32, u32, u32)) {
-    todo!()
+pub fn enter_fullscreen(hwnd: isize, bounds: (i32, i32, u32, u32)) {
+    let (left, top, width, height) = bounds;
+    let bounds = RECT {
+        left,
+        top,
+        right: left + width as i32,
+        bottom: top + height as i32,
+    };
+    let Some(state) = fullscreen_state(hwnd)
+        .map(|state| Fullscreen { bounds, ..state })
+        .or_else(|| current_state(handle(hwnd), bounds))
+    else {
+        return;
+    };
+    if !set_fullscreen_state(hwnd, Some(state)) {
+        return;
+    }
+    let hwnd = handle(hwnd);
+    // Not maximized any more, or Windows would keep the window inside the work area.
+    change_style(
+        hwnd,
+        WS_CAPTION.0 | WS_THICKFRAME.0 | WS_MAXIMIZEBOX.0 | WS_MAXIMIZE.0,
+        0,
+    );
+    let edges = WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE;
+    // SAFETY: the window exists, it gave its state. The property may be missing.
+    unsafe {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, state.extended_style & !(edges.0 as isize));
+        _ = RemovePropW(hwnd, NON_RUDE);
+    }
+    move_to(hwnd, bounds);
 }
 
 /// Restores what [`enter_fullscreen`] replaced.
-pub fn leave_fullscreen(_hwnd: isize) {
-    todo!()
+pub fn leave_fullscreen(hwnd: isize) {
+    let Some(state) = fullscreen_state(hwnd) else { return };
+    set_fullscreen_state(hwnd, None);
+    let hwnd = handle(hwnd);
+    // SAFETY: plain window calls, harmless when they fail.
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        if !state.non_rude.is_invalid() {
+            _ = SetPropW(hwnd, NON_RUDE, Some(state.non_rude));
+        }
+        SetWindowLongPtrW(hwnd, GWL_STYLE, state.style & !(WS_MAXIMIZE.0 as isize));
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, state.extended_style);
+        if state.placement.showCmd == SW_SHOWMAXIMIZED.0 as u32 {
+            refresh_frame(hwnd);
+            // The size to restore to first, then maximized.
+            let normal = WINDOWPLACEMENT {
+                showCmd: SW_SHOWNORMAL.0 as u32,
+                ..state.placement
+            };
+            _ = SetWindowPlacement(hwnd, &normal);
+            _ = SetWindowPlacement(hwnd, &state.placement);
+        } else {
+            move_to(hwnd, state.rect);
+            // Changing to a monitor of another scale makes the window resize itself during the first move.
+            move_to(hwnd, state.rect);
+        }
+    }
 }
 
-/// Resizes the client area, in physical pixels, without moving the window.
-pub fn set_client_size(_hwnd: isize, _width: u32, _height: u32) {
-    todo!()
+fn current_state(hwnd: HWND, bounds: RECT) -> Option<Fullscreen> {
+    let mut placement = WINDOWPLACEMENT {
+        length: size_of::<WINDOWPLACEMENT>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: plain window calls, checked or harmless when they fail.
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        GetWindowPlacement(hwnd, &mut placement).ok()?;
+        Some(Fullscreen {
+            bounds,
+            style: GetWindowLongPtrW(hwnd, GWL_STYLE),
+            extended_style: GetWindowLongPtrW(hwnd, GWL_EXSTYLE),
+            placement,
+            rect: window_rect(hwnd)?,
+            non_rude: GetPropW(hwnd, NON_RUDE),
+        })
+    }
+}
+
+fn fullscreen_state(hwnd: isize) -> Option<Fullscreen> {
+    WINDOWS.with_borrow(|windows| windows.get(&hwnd)?.fullscreen)
+}
+
+/// `false` when the window's procedure cannot be replaced.
+fn set_fullscreen_state(hwnd: isize, fullscreen: Option<Fullscreen>) -> bool {
+    WINDOWS.with_borrow_mut(|windows| {
+        if let Some(window) = windows.get_mut(&hwnd) {
+            window.fullscreen = fullscreen;
+            return true;
+        }
+        // SAFETY: the new procedure forwards to the original one. No message arrives during this call.
+        let original = unsafe { SetWindowLongPtrW(handle(hwnd), GWLP_WNDPROC, procedure as *const () as isize) };
+        if original == 0 {
+            return false;
+        }
+        windows.insert(hwnd, Subclassed { original, fullscreen });
+        true
+    })
+}
+
+unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    let key = hwnd.0 as isize;
+    // Copied, not borrowed: the original procedure may come back here.
+    let window = WINDOWS
+        .try_with(|windows| windows.borrow().get(&key).copied())
+        .ok()
+        .flatten();
+    let Some(window) = window else {
+        // Only once the thread is ending.
+        // SAFETY: forwards the message as received.
+        return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) };
+    };
+    match (message, window.fullscreen) {
+        // The whole window is client area, whatever GPUI computes for its own frame.
+        (WM_NCCALCSIZE, Some(_)) if wparam.0 != 0 => return LRESULT(0),
+        // GPUI moves the window where this message says: keep it over the monitor.
+        (WM_DPICHANGED, Some(state)) => {
+            // SAFETY: this message carries a RECT.
+            unsafe { *(lparam.0 as *mut RECT) = state.bounds };
+        }
+        // Last message: the handle may be given to another window.
+        (WM_NCDESTROY, _) => {
+            WINDOWS.with_borrow_mut(|windows| windows.remove(&key));
+        }
+        _ => {}
+    }
+    // SAFETY: this was the window's procedure, as SetWindowLongPtrW returned it.
+    unsafe {
+        let original = std::mem::transmute::<isize, WNDPROC>(window.original);
+        CallWindowProcW(original, hwnd, message, wparam, lparam)
+    }
+}
+
+/// Resizes the client area, in physical pixels, without moving the window. Does nothing while the window is minimized
+/// or maximized.
+pub fn set_client_size(hwnd: isize, width: u32, height: u32) {
+    let hwnd = handle(hwnd);
+    // SAFETY: plain queries.
+    if unsafe { IsIconic(hwnd).as_bool() || IsZoomed(hwnd).as_bool() } {
+        return;
+    }
+    let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE;
+    // The real frame, measured: AdjustWindowRectExForDpi does not know the frames GPUI draws itself.
+    if let (Some(outer), Some(client)) = (window_rect(hwnd), client_size(hwnd)) {
+        let frame = (
+            outer.right - outer.left - client.0 as i32,
+            outer.bottom - outer.top - client.1 as i32,
+        );
+        // SAFETY: the window answered the two calls above.
+        _ = unsafe { SetWindowPos(hwnd, None, 0, 0, width as i32 + frame.0, height as i32 + frame.1, flags) };
+    }
 }
 
 /// Enables or disables a window, for modal dialogs.
-pub fn set_enabled(_hwnd: isize, _enabled: bool) {
-    todo!()
+pub fn set_enabled(hwnd: isize, enabled: bool) {
+    // SAFETY: fails harmlessly on an invalid window; the previous state returned is not needed.
+    _ = unsafe { EnableWindow(handle(hwnd), enabled) };
 }
 
-pub fn open_url(_url: &str) {
-    todo!()
+/// Opens an https address in the default browser. Ignores anything else: the shell would run it.
+pub fn open_url(url: &str) {
+    if is_web_address(url) {
+        // SAFETY: every string is null-terminated.
+        unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(url), None, None, SW_SHOWNORMAL) };
+    }
+}
+
+fn is_web_address(url: &str) -> bool {
+    url.strip_prefix("https://")
+        .is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_alphanumeric()))
+        && url
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && !matches!(byte, b'"' | b'<' | b'>' | b'\\'))
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::UI::WindowsAndMessaging::{WM_GETICON, WS_OVERLAPPEDWINDOW};
+
+    use super::*;
+    use crate::test_window::TestWindow;
+
+    fn style(window: &TestWindow) -> u32 {
+        // SAFETY: the test window is alive.
+        unsafe { GetWindowLongPtrW(handle(window.hwnd()), GWL_STYLE) as u32 }
+    }
+
+    #[test]
+    fn client_size_is_exact_and_the_window_stays() {
+        let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
+        let before = window_rect(handle(window.hwnd())).unwrap();
+        set_client_size(window.hwnd(), 405, 212);
+        assert_eq!(client_size(handle(window.hwnd())), Some((405, 212)));
+        let after = window_rect(handle(window.hwnd())).unwrap();
+        assert_eq!((after.left, after.top), (before.left, before.top));
+    }
+
+    #[test]
+    fn disabled_maximize_prevents_resizing_and_keeps_the_client_size() {
+        let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
+        set_client_size(window.hwnd(), 405, 454);
+        show_disabled_maximize(window.hwnd());
+        let style = style(&window);
+        assert_eq!(style & (WS_MAXIMIZEBOX.0 | WS_THICKFRAME.0), 0);
+        assert_ne!(style & WS_MINIMIZEBOX.0, 0);
+        assert_eq!(client_size(handle(window.hwnd())), Some((405, 454)));
+    }
+
+    #[test]
+    fn fullscreen_covers_the_bounds_then_everything_comes_back() {
+        let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
+        let hwnd = handle(window.hwnd());
+        // SAFETY: the test window is alive.
+        unsafe { SetPropW(hwnd, NON_RUDE, Some(HANDLE(1 as _))) }.unwrap();
+        let (rect, original) = (window_rect(hwnd).unwrap(), style(&window));
+
+        enter_fullscreen(window.hwnd(), (0, 0, 800, 600));
+        assert_eq!(client_size(hwnd), Some((800, 600)));
+        assert_eq!(style(&window) & (WS_CAPTION.0 | WS_THICKFRAME.0), 0);
+        // SAFETY: as above.
+        assert!(unsafe { GetPropW(hwnd, NON_RUDE) }.is_invalid());
+
+        // Another monitor: the state to go back to is still the first.
+        enter_fullscreen(window.hwnd(), (100, 50, 640, 480));
+        let moved = window_rect(hwnd).unwrap();
+        assert_eq!((moved.left, moved.top, moved.right, moved.bottom), (100, 50, 740, 530));
+
+        leave_fullscreen(window.hwnd());
+        assert_eq!(window_rect(hwnd).unwrap(), rect);
+        assert_eq!(style(&window), original);
+        // SAFETY: as above.
+        assert!(!unsafe { GetPropW(hwnd, NON_RUDE) }.is_invalid());
+        assert!(fullscreen_state(window.hwnd()).is_none());
+        leave_fullscreen(window.hwnd());
+        assert_eq!(window_rect(hwnd).unwrap(), rect);
+    }
+
+    #[test]
+    fn a_scale_change_does_not_move_a_fullscreen_window() {
+        let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
+        enter_fullscreen(window.hwnd(), (0, 0, 800, 600));
+        let mut suggested = RECT {
+            left: 5,
+            top: 5,
+            right: 50,
+            bottom: 50,
+        };
+        // SAFETY: the message carries a RECT, as Windows sends it.
+        unsafe {
+            SendMessageW(
+                handle(window.hwnd()),
+                WM_DPICHANGED,
+                Some(WPARAM(144 << 16 | 144)),
+                Some(LPARAM(&raw mut suggested as isize)),
+            );
+        }
+        assert_eq!((suggested.right, suggested.bottom), (800, 600));
+    }
+
+    #[test]
+    fn app_icon_is_set_when_mstsc_has_it() {
+        let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
+        set_app_icon(window.hwnd());
+        // SAFETY: the test window is alive.
+        let icon = unsafe { SendMessageW(handle(window.hwnd()), WM_GETICON, Some(WPARAM(ICON_BIG as usize)), None) };
+        assert_eq!(icon.0 != 0, icons::load(Icon::App, 32).is_some());
+    }
+
+    #[test]
+    fn an_invalid_window_is_ignored() {
+        for hwnd in [0, -4] {
+            set_app_icon(hwnd);
+            show_disabled_maximize(hwnd);
+            enter_fullscreen(hwnd, (0, 0, 10, 10));
+            leave_fullscreen(hwnd);
+            set_client_size(hwnd, 10, 10);
+            set_enabled(hwnd, true);
+        }
+    }
+
+    #[test]
+    fn only_https_addresses_open() {
+        assert!(is_web_address("https://example.com/a?b=c#d"));
+        for refused in [
+            "http://example.com",
+            "HTTPS://example.com",
+            "file:///C:/Windows/notepad.exe",
+            "notepad.exe",
+            "https://",
+            "https:///x",
+            "https://example.com/a b",
+            "https://example.com/\"x",
+            "https://example.com/\n",
+            "",
+        ] {
+            assert!(!is_web_address(refused), "{refused:?}");
+        }
+    }
 }

@@ -1,0 +1,305 @@
+//! One window of a session: the picture, and what lies above it.
+
+use std::{rc::Rc, time::Instant};
+
+use gpui_kit::*;
+use rdpfile::KeyboardHook;
+use ui_kit::{i18n::tr, theme, widgets};
+use win::keyboard::Capture;
+
+use crate::{
+    bar::{self, Bar},
+    input::Input,
+    native,
+    placement::Placement,
+    remote::Remote,
+};
+
+pub struct SessionView {
+    remote: Entity<Remote>,
+    /// 0 for the main window, else the place of its monitor.
+    index: usize,
+    hwnd: isize,
+    input: Rc<Input>,
+    capture: Option<Capture>,
+    /// For the main window, unless the settings turn it off.
+    bar: Option<Bar>,
+    bar_leaves: Option<Task<()>>,
+    was_reconnecting: bool,
+}
+
+impl SessionView {
+    pub fn new(remote: Entity<Remote>, index: usize, hwnd: isize, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let shared = remote.read(cx);
+        let input = Rc::new(Input::new(
+            shared.session.clone(),
+            shared.cursor.clone(),
+            shared.toggle.clone(),
+        ));
+        let has_bar = index == 0 && shared.options.settings.connection_bar;
+        native::hook(hwnd, input.clone());
+        let capture = Capture::install(hwnd, {
+            let input = input.clone();
+            move |key| input.key(key)
+        })
+        .inspect_err(|error| log::error!("the keyboard is not available in the session: {error}"))
+        .ok();
+
+        cx.observe(&remote, |view, _, cx| view.remote_changed(cx)).detach();
+        cx.observe_window_activation(window, |view, window, _| {
+            if window.is_window_active() {
+                view.input.activated();
+            } else {
+                view.input.deactivated();
+            }
+        })
+        .detach();
+        window.on_window_should_close(cx, {
+            let remote = remote.downgrade();
+            move |_, cx| {
+                // It closes this window with the others.
+                _ = remote.update(cx, |remote, cx| remote.finish(None, cx));
+                false
+            }
+        });
+
+        let mut view = Self {
+            remote,
+            index,
+            hwnd,
+            input,
+            capture,
+            bar: has_bar.then(Bar::default),
+            bar_leaves: None,
+            was_reconnecting: false,
+        };
+        view.remote_changed(cx);
+        view
+    }
+
+    fn remote_changed(&mut self, cx: &mut Context<Self>) {
+        let remote = self.remote.read(cx);
+        let reconnecting = remote.reconnecting.is_some();
+        if let Some(capture) = &self.capture {
+            let grab = match remote.options.settings.keyboard {
+                KeyboardHook::ThisComputer => false,
+                KeyboardHook::RemoteComputer => true,
+                KeyboardHook::FullScreenOnly => remote.fullscreen,
+            };
+            // Nothing receives them while the connection is lost.
+            capture.grab_system_keys(grab && !reconnecting);
+        }
+        if self.was_reconnecting && !reconnecting {
+            self.input.activated();
+        }
+        self.was_reconnecting = reconnecting;
+        cx.notify();
+    }
+
+    fn mouse_moved(&mut self, event: &MouseMoveEvent, free: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let (x, y) = physical(event.position, window);
+        if self.input.mouse_move(x, y, free) {
+            let hwnd = self.hwnd;
+            cx.spawn(async move |_, _| native::refresh_cursor(hwnd)).detach();
+        }
+        let Some(bar) = &mut self.bar else { return };
+        if !self.remote.read(cx).fullscreen || self.input.is_dragging() {
+            return;
+        }
+        let now = Instant::now();
+        let width = window.viewport_size().width.as_f32();
+        if bar.mouse_move(event.position.x.as_f32(), event.position.y.as_f32(), width, now) {
+            self.bar_leaves = bar.leaves_in(now).map(|delay| {
+                cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(delay).await;
+                    _ = this.update(cx, |_, cx| cx.notify());
+                })
+            });
+            cx.notify();
+        }
+    }
+
+    fn picture(
+        &self,
+        placement: Placement,
+        client: (u32, u32),
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let tiles = self
+            .remote
+            .read(cx)
+            .picture
+            .visible(placement, client, window.scale_factor());
+        let input = self.input.clone();
+        let view = cx.weak_entity();
+        canvas(
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |_, hitbox, window, _| {
+                for (bounds, tile) in tiles {
+                    tile.paint(bounds, window);
+                }
+                let area = hitbox.id;
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Bubble {
+                        let free = area.is_hovered(window);
+                        _ = view.update(cx, |view, cx| view.mouse_moved(event, free, window, cx));
+                    }
+                });
+                window.on_mouse_event({
+                    let input = input.clone();
+                    move |event: &MouseDownEvent, phase, window, _| {
+                        if phase == DispatchPhase::Bubble {
+                            let (x, y) = physical(event.position, window);
+                            input.mouse_down(button(event.button), x, y, area.is_hovered(window));
+                        }
+                    }
+                });
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, _| {
+                    if phase == DispatchPhase::Bubble {
+                        let (x, y) = physical(event.position, window);
+                        input.mouse_up(button(event.button), x, y);
+                    }
+                });
+            },
+        )
+        .absolute()
+        .size_full()
+    }
+
+    fn connection_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let bar = self.bar.as_mut()?;
+        let remote = self.remote.read(cx);
+        if !remote.fullscreen {
+            return None;
+        }
+        let now = Instant::now();
+        bar.update(now);
+        if bar.is_sliding() {
+            window.request_animation_frame();
+        }
+        let actions = bar::Actions {
+            pin: Box::new(cx.listener(|view, _, _, cx| {
+                if let Some(bar) = &mut view.bar {
+                    bar.toggle_pin();
+                    cx.notify();
+                }
+            })),
+            minimize: Box::new(|_, window, _| window.minimize_window()),
+            restore: Box::new(cx.listener(|view, _, _, cx| {
+                view.remote.update(cx, |remote, cx| remote.toggle_fullscreen(cx));
+            })),
+            close: Box::new(cx.listener(|view, _, _, cx| {
+                view.remote.update(cx, |remote, cx| remote.finish(None, cx));
+            })),
+        };
+        let title = remote.options.title.clone();
+        let position = bar.position(now);
+        (position > 0.).then(|| bar::draw(title, remote.round_trip, bar.is_pinned(), position, actions))
+    }
+
+    /// Above the last picture, while the connection is lost.
+    fn reconnecting(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let (attempt, maximum) = self.remote.read(cx).reconnecting?;
+        let message = (self.index == 0).then(|| {
+            let remote = self.remote.downgrade();
+            let cancel = widgets::button(
+                "cancel",
+                tr("Annuler", "Cancel"),
+                // Not the default: the user may be typing when the connection drops.
+                false,
+                true,
+                Rc::new(move |(), _, cx| {
+                    _ = remote.update(cx, |remote, cx| remote.finish(None, cx));
+                }),
+                window,
+                cx,
+            );
+            let attempts = format!(
+                "{} {attempt} {} {maximum}",
+                tr("Tentative de connexion :", "Connection attempt:"),
+                tr("sur", "of")
+            );
+            div()
+                .w(px(380.))
+                .p(px(16.))
+                .flex()
+                .flex_col()
+                .gap(px(12.))
+                .border_1()
+                .border_color(theme::border())
+                .bg(theme::face())
+                .text_color(theme::text())
+                .font_family(theme::FONT)
+                .text_size(px(theme::TEXT))
+                .line_height(px(theme::LINE_HEIGHT))
+                .child(tr(
+                    "La connexion a été perdue. Tentative de reconnexion à votre session...",
+                    "The connection has been lost. Attempting to reconnect to your session...",
+                ))
+                .child(SharedString::from(attempts))
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .child(div().w(px(75.)).h(px(23.)).child(cancel)),
+                )
+        });
+        Some(
+            div()
+                .absolute()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(rgba(0x00000099))
+                .children(message),
+        )
+    }
+}
+
+impl Render for SessionView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let scale_factor = window.scale_factor();
+        let viewport = window.viewport_size();
+        let side = |length: Pixels| (length.as_f32() * scale_factor).round() as u32;
+        let client = (side(viewport.width), side(viewport.height));
+        let index = self.index;
+        let (placement, live) = self.remote.update(cx, |remote, cx| {
+            let session = remote.session.clone();
+            remote.picture.refresh(&session, window, cx);
+            if index == 0 {
+                remote.follow_window(client, (scale_factor * 100.).round() as u32, cx);
+            }
+            (remote.placement(index, client), remote.reconnecting.is_none())
+        });
+        self.input.update(placement, live);
+
+        div()
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            // Around a desktop smaller than the window.
+            .bg(rgb(0x202020))
+            .child(self.picture(placement, client, window, cx))
+            .children(self.reconnecting(window, cx))
+            .children(self.connection_bar(window, cx))
+    }
+}
+
+/// GPUI counts in logical pixels; the session in pixels of the screen.
+fn physical(position: Point<Pixels>, window: &Window) -> (f32, f32) {
+    let scale_factor = window.scale_factor();
+    let axis = |value: Pixels| (value.as_f32() * scale_factor).round();
+    (axis(position.x), axis(position.y))
+}
+
+fn button(button: MouseButton) -> engine::MouseButton {
+    match button {
+        MouseButton::Left => engine::MouseButton::Left,
+        MouseButton::Right => engine::MouseButton::Right,
+        MouseButton::Middle => engine::MouseButton::Middle,
+        MouseButton::Navigate(NavigationDirection::Back) => engine::MouseButton::Back,
+        MouseButton::Navigate(NavigationDirection::Forward) => engine::MouseButton::Forward,
+    }
+}

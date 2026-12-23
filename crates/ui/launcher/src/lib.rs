@@ -1,7 +1,21 @@
 //! The main window: collapsed form, and the five option tabs. It edits [`Settings`] and asks `app` for the rest.
 
+mod banner;
+mod layout;
+mod pages;
+mod sign_in;
+
+use std::rc::Rc;
+
 use gpui_kit::*;
 use rdpfile::Settings;
+use ui_kit::{
+    i18n::tr,
+    theme,
+    widgets::{Handler, TextField, TextFieldEvent, button, disclosure, label, tabs},
+};
+
+use layout::{place, x, y};
 
 /// Facts from outside the settings, so that `--demo` and tests can fake them.
 #[derive(Clone, Debug, Default)]
@@ -37,19 +51,75 @@ pub enum Tab {
     Advanced,
 }
 
+impl Tab {
+    const ALL: [Self; 5] = [
+        Self::General,
+        Self::Display,
+        Self::LocalResources,
+        Self::Experience,
+        Self::Advanced,
+    ];
+
+    fn title(self) -> &'static str {
+        match self {
+            Self::General => tr("Général", "General"),
+            Self::Display => tr("Affichage", "Display"),
+            Self::LocalResources => tr("Ressources locales", "Local Resources"),
+            Self::Experience => tr("Expérience", "Experience"),
+            Self::Advanced => tr("Avancé", "Advanced"),
+        }
+    }
+}
+
 pub struct Launcher {
     settings: Settings,
+    environment: Environment,
+    address: Entity<TextField>,
+    username: Entity<TextField>,
+    /// `None` when collapsed.
+    tab: Option<Tab>,
+    busy: bool,
 }
 
 impl EventEmitter<LauncherEvent> for Launcher {}
 
 impl Launcher {
     /// Logical client sizes of the window: collapsed and expanded.
-    pub const COLLAPSED: (f32, f32) = (405.0, 212.0);
+    pub const COLLAPSED: (f32, f32) = (405.0, 213.0);
     pub const EXPANDED: (f32, f32) = (405.0, 454.0);
 
-    pub fn new(settings: Settings, _environment: Environment, _window: &mut Window, _cx: &mut Context<Self>) -> Self {
-        Self { settings }
+    pub fn new(settings: Settings, environment: Environment, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let recent = environment.recent.clone();
+        let address = cx.new(|cx| TextField::new(cx).history(recent));
+        let username = cx.new(TextField::new);
+        cx.subscribe(&address, |this, _, event, cx| match event {
+            TextFieldEvent::Changed(text) => {
+                this.settings.address = text.to_string();
+                cx.emit(LauncherEvent::AddressChanged(text.clone()));
+                cx.notify();
+            }
+            TextFieldEvent::Submitted => {}
+        })
+        .detach();
+        cx.subscribe(&username, |this, _, event, _| {
+            if let TextFieldEvent::Changed(text) = event {
+                this.settings.username = text.to_string();
+            }
+        })
+        .detach();
+        address.focus_handle(cx).focus(window, cx);
+
+        let mut this = Self {
+            settings,
+            environment,
+            address,
+            username,
+            tab: None,
+            busy: false,
+        };
+        this.sync_fields(cx);
+        this.address.update(cx, TextField::select_all);
+        this
     }
 
     pub fn settings(&self) -> &Settings {
@@ -57,27 +127,225 @@ impl Launcher {
     }
 
     /// After a file was opened or a dialog closed.
-    pub fn set_settings(&mut self, _settings: Settings, _window: &mut Window, _cx: &mut Context<Self>) {
-        todo!()
+    pub fn set_settings(&mut self, settings: Settings, _: &mut Window, cx: &mut Context<Self>) {
+        self.settings = settings;
+        self.sync_fields(cx);
+        cx.notify();
     }
 
-    pub fn set_environment(&mut self, _environment: Environment, _cx: &mut Context<Self>) {
-        todo!()
+    pub fn set_environment(&mut self, environment: Environment, cx: &mut Context<Self>) {
+        if environment.recent != self.environment.recent {
+            let recent = environment.recent.clone();
+            self.address.update(cx, |address, cx| address.set_history(recent, cx));
+        }
+        self.environment = environment;
+        self.sync_fields(cx);
+        cx.notify();
     }
 
     /// Greys the form out while connecting.
-    pub fn set_busy(&mut self, _busy: bool, _cx: &mut Context<Self>) {
-        todo!()
+    pub fn set_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+        self.busy = busy;
+        self.sync_fields(cx);
+        cx.notify();
     }
 
     /// `None` collapses. The window resizes itself.
-    pub fn show_options(&mut self, _tab: Option<Tab>, _window: &mut Window, _cx: &mut Context<Self>) {
-        todo!()
+    pub fn show_options(&mut self, tab: Option<Tab>, window: &mut Window, cx: &mut Context<Self>) {
+        let resize = tab.is_some() != self.tab.is_some();
+        self.tab = tab;
+        cx.notify();
+        let hwnd = win::window::hwnd(window);
+        if !resize || hwnd == 0 {
+            return;
+        }
+        let (width, height) = if tab.is_some() { Self::EXPANDED } else { Self::COLLAPSED };
+        let scale = window.scale_factor();
+        // Windows calls GPUI back during the resize: this update must be over by then.
+        cx.spawn(async move |_, _| {
+            win::window::set_client_size(hwnd, (width * scale).round() as u32, (height * scale).round() as u32);
+        })
+        .detach();
+    }
+
+    /// Brings the two fields in line with the settings. A field that already shows the right text is left alone: the
+    /// user may be typing in it.
+    fn sync_fields(&mut self, cx: &mut Context<Self>) {
+        let enabled = !self.busy;
+        let sync = |field: &Entity<TextField>, text: &str, enabled: bool, cx: &mut Context<Self>| {
+            field.update(cx, |field, cx| {
+                if field.text().as_ref() != text {
+                    field.set_text(text.to_owned(), cx);
+                }
+                if field.is_enabled() != enabled {
+                    field.set_enabled(enabled, cx);
+                }
+            });
+        };
+        sync(&self.address, &self.settings.address, enabled, cx);
+        let editable = enabled && !self.environment.has_saved_sign_in;
+        sync(&self.username, &self.settings.username, editable, cx);
+    }
+
+    /// A handler that changes the settings.
+    fn edit<T: 'static>(cx: &Context<Self>, change: fn(&mut Settings, T)) -> Handler<T> {
+        let this = cx.entity();
+        Rc::new(move |value, _, cx| {
+            this.update(cx, |this, cx| {
+                change(&mut this.settings, value);
+                cx.notify();
+            });
+        })
+    }
+
+    /// A handler that asks `app` for something.
+    fn send(cx: &Context<Self>, event: fn() -> LauncherEvent) -> Handler<()> {
+        let this = cx.entity();
+        Rc::new(move |(), _, cx| this.update(cx, |_, cx| cx.emit(event())))
+    }
+
+    /// The form of the collapsed window.
+    fn collapsed(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        // The main dialog is eight pixels lower in its template than on screen.
+        div()
+            .absolute()
+            .top(px(-8.))
+            .left_0()
+            .child(place(
+                (7, 56, 44, 8),
+                label(tr("Or&dinateur\u{a0}:", "&Computer:"), !self.busy, window, cx),
+            ))
+            .child(place((54, 53, 158, 14), self.address.clone()))
+            .child(
+                div()
+                    .absolute()
+                    .left(x(7))
+                    .top(y(74))
+                    .child(self.sign_in_summary(window, cx)),
+            )
+    }
+
+    fn expanded(&self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let page = match tab {
+            Tab::General => self.general_page(window, cx),
+            Tab::Display => self.display_page(window, cx),
+            Tab::LocalResources => self.local_resources_page(window, cx),
+            Tab::Experience => self.experience_page(window, cx),
+            Tab::Advanced => self.advanced_page(window, cx),
+        };
+        let this = cx.entity();
+        let tabs = tabs(
+            "tabs",
+            Tab::ALL.map(|tab| tab.title().into()).to_vec(),
+            tab as usize,
+            div().absolute().left(px(3.)).top(px(1.)).child(page),
+            Rc::new(move |index: usize, window, cx| {
+                this.update(cx, |this, cx| {
+                    this.show_options(Tab::ALL.get(index).copied(), window, cx)
+                });
+            }),
+            window,
+            cx,
+        );
+        div()
+            .absolute()
+            .left(px(6.))
+            .top(px(73.))
+            .w(px(391.))
+            .h(px(333.))
+            // The faint shadow of the page.
+            .child(
+                div()
+                    .absolute()
+                    .left(px(0.))
+                    .top(px(20.))
+                    .right(px(-2.))
+                    .bottom(px(-1.))
+                    .bg(rgb(0xf3f3f3)),
+            )
+            .child(tabs)
+    }
+
+    fn footer(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let expanded = self.tab.is_some();
+        let this = cx.entity();
+        let toggle = disclosure(
+            "options",
+            if expanded {
+                tr("Masquer les &options", "Hide &Options")
+            } else {
+                tr("Afficher les &options", "Show &Options")
+            },
+            expanded,
+            true,
+            Rc::new(move |(), window, cx| {
+                this.update(cx, |this, cx| {
+                    let tab = if this.tab.is_some() { None } else { Some(Tab::General) };
+                    this.show_options(tab, window, cx);
+                });
+            }),
+            window,
+            cx,
+        );
+        let connect = button(
+            "connect",
+            tr("&Connexion", "Co&nnect"),
+            true,
+            !self.busy,
+            Self::send(cx, || LauncherEvent::Connect),
+            window,
+            cx,
+        );
+        let help = button(
+            "help",
+            tr("&Aide", "&Help"),
+            false,
+            true,
+            Self::send(cx, || LauncherEvent::Help),
+            window,
+            cx,
+        );
+        let at = |left: f32| div().absolute().top_0().left(px(left)).w(px(75.)).h(px(23.));
+        div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom(px(8.))
+            .h(px(23.))
+            .child(
+                div()
+                    .absolute()
+                    .top(px(3.))
+                    .left(px(if expanded { 8. } else { 13. }))
+                    .child(toggle),
+            )
+            .child(at(239.).child(connect))
+            .child(at(320.).child(help))
+    }
+}
+
+impl Focusable for Launcher {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.address.focus_handle(cx)
     }
 }
 
 impl Render for Launcher {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let form = match self.tab {
+            Some(tab) => self.expanded(tab, window, cx),
+            None => self.collapsed(window, cx),
+        };
         div()
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .bg(theme::face())
+            .child(banner::banner(window))
+            .child(form)
+            .child(self.footer(window, cx))
     }
 }
+
+#[cfg(test)]
+mod tests;

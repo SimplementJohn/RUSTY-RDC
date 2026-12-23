@@ -1,0 +1,271 @@
+use std::{cell::RefCell, rc::Rc};
+
+use engine::{CertificateInfo, CertificateReply};
+use gpui_kit::{AnyWindowHandle, App, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
+use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, GatewayLogon, GatewayUsage};
+use windows::{
+    Win32::{
+        Foundation::HWND,
+        UI::{
+            Input::KeyboardAndMouse::IsWindowEnabled,
+            WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP},
+        },
+    },
+    core::w,
+};
+
+use super::{
+    AudioChoice, Done, ResourceChoice, audio, certificate, confirm, gateway, message, progress, resources, sign_in,
+};
+
+/// A real, invisible window: the dialogs disable it.
+struct Owner(HWND);
+
+impl Owner {
+    fn new() -> Self {
+        let style = (WINDOW_EX_STYLE::default(), WS_POPUP);
+        // SAFETY: a plain system class, without parameter.
+        let window = unsafe {
+            CreateWindowExW(
+                style.0,
+                w!("STATIC"),
+                None,
+                style.1,
+                0,
+                0,
+                10,
+                10,
+                None,
+                None,
+                None,
+                None,
+            )
+        };
+        Self(window.unwrap())
+    }
+
+    fn hwnd(&self) -> isize {
+        self.0.0 as isize
+    }
+
+    fn enabled(&self) -> bool {
+        // SAFETY: the window lives as long as `self`.
+        unsafe { IsWindowEnabled(self.0) }.as_bool()
+    }
+}
+
+impl Drop for Owner {
+    fn drop(&mut self) {
+        // SAFETY: created by this thread, and not used any more.
+        _ = unsafe { DestroyWindow(self.0) };
+    }
+}
+
+type Answers<T> = Rc<RefCell<Vec<Option<T>>>>;
+
+/// Opens a dialog and returns its window and every answer it gives.
+fn show<T: 'static>(cx: &mut TestAppContext, open: impl FnOnce(Done<T>, &mut App)) -> (Answers<T>, VisualTestContext) {
+    ui_kit::i18n::set_french(true);
+    let answers = Answers::default();
+    let log = answers.clone();
+    cx.update(|cx| open(Box::new(move |answer, _| log.borrow_mut().push(answer)), cx));
+    cx.run_until_parked();
+    let window = last(cx);
+    (answers, VisualTestContext::from_window(window, cx))
+}
+
+fn last(cx: &TestAppContext) -> AnyWindowHandle {
+    *cx.windows().last().unwrap()
+}
+
+fn audio_choice() -> AudioChoice {
+    AudioChoice {
+        playback: AudioPlayback::ThisComputer,
+        capture: AudioCapture::Never,
+        quality: AudioQuality::Medium,
+    }
+}
+
+#[gpui_kit::test]
+fn every_way_out_answers_once_and_frees_the_owner(cx: &mut TestAppContext) {
+    type Way = fn(&mut VisualTestContext);
+    let ways: [(&str, Option<()>, Way); 4] = [
+        ("ok", Some(()), |cx| cx.simulate_keystrokes("enter")),
+        ("escape", None, |cx| cx.simulate_keystrokes("escape")),
+        ("title bar", None, |cx| {
+            assert!(cx.simulate_close());
+            // Windows does this part.
+            cx.update(|window, _| window.remove_window());
+        }),
+        ("app", None, |cx| cx.update(|window, _| window.remove_window())),
+    ];
+    let owner = Owner::new();
+    for (name, expected, close) in ways {
+        let (answers, mut dialog) = show(cx, |done, cx| message(owner.hwnd(), "Titre", "Texte", done, cx));
+        assert!(!owner.enabled(), "{name}");
+        close(&mut dialog);
+        cx.run_until_parked();
+        assert_eq!(*answers.borrow(), [expected], "{name}");
+        assert!(owner.enabled(), "{name}");
+        assert!(cx.windows().is_empty(), "{name}");
+    }
+}
+
+#[gpui_kit::test]
+fn the_owner_waits_for_its_last_dialog(cx: &mut TestAppContext) {
+    let owner = Owner::new();
+    let progress = cx.update(|cx| progress(owner.hwnd(), "srv.example", Box::new(|_| panic!("not cancelled")), cx));
+    cx.run_until_parked();
+    let (_, mut question) = show(cx, |done, cx| confirm(owner.hwnd(), "Titre", "Texte ?", done, cx));
+    question.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!owner.enabled());
+    drop(progress);
+    cx.run_until_parked();
+    assert!(owner.enabled());
+    assert!(cx.windows().is_empty());
+}
+
+#[gpui_kit::test]
+fn progress_tells_a_cancel_once(cx: &mut TestAppContext) {
+    let cancels = Rc::new(RefCell::new(0));
+    let count = cancels.clone();
+    let progress = cx.update(|cx| progress(0, "srv.example", Box::new(move |_| *count.borrow_mut() += 1), cx));
+    cx.run_until_parked();
+    VisualTestContext::from_window(last(cx), cx).simulate_keystrokes("escape");
+    cx.run_until_parked();
+    drop(progress);
+    cx.run_until_parked();
+    assert_eq!(*cancels.borrow(), 1);
+    assert!(cx.windows().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_progress_dropped_at_once_does_not_stay(cx: &mut TestAppContext) {
+    let owner = Owner::new();
+    drop(cx.update(|cx| progress(owner.hwnd(), "srv.example", Box::new(|_| panic!("not cancelled")), cx)));
+    cx.run_until_parked();
+    assert!(cx.windows().is_empty());
+    assert!(owner.enabled());
+}
+
+#[gpui_kit::test]
+fn signs_in_with_the_typed_password(cx: &mut TestAppContext) {
+    let (answers, mut dialog) = show(cx, |done, cx| sign_in(0, "srv.example", "DEMO\\alice", false, done, cx));
+    // The user name is known: the focus is on the password.
+    dialog.simulate_input("not a real one");
+    dialog.simulate_keystrokes("alt-m enter");
+    let answers = answers.borrow();
+    let [Some(answer)] = &answers[..] else {
+        panic!("one answer expected")
+    };
+    assert_eq!(answer.sign_in.username, "DEMO\\alice");
+    assert!(*answer.sign_in.password == "not a real one");
+    assert!(answer.remember);
+}
+
+#[gpui_kit::test]
+fn a_sign_in_needs_a_user_name(cx: &mut TestAppContext) {
+    let (answers, mut dialog) = show(cx, |done, cx| sign_in(0, "srv.example", "", true, done, cx));
+    dialog.simulate_keystrokes("enter");
+    assert!(answers.borrow().is_empty());
+    dialog.simulate_input("bob");
+    dialog.simulate_keystrokes("enter");
+    assert_eq!(answers.borrow()[0].as_ref().unwrap().sign_in.username, "bob");
+}
+
+fn certificate_info() -> CertificateInfo {
+    CertificateInfo {
+        host: "srv.example".into(),
+        subject: "srv.example".into(),
+        issuer: "Demo".into(),
+        fingerprint: "AB".repeat(32),
+        reason: "unknown issuer".into(),
+        gateway: false,
+    }
+}
+
+#[gpui_kit::test]
+fn a_certificate_is_refused_by_default(cx: &mut TestAppContext) {
+    // "Do not ask again" does not remember a refusal.
+    let (answers, mut dialog) = show(cx, |done, cx| certificate(0, certificate_info(), done, cx));
+    dialog.simulate_keystrokes("alt-r enter");
+    assert_eq!(*answers.borrow(), [Some((CertificateReply::Reject, false))]);
+
+    let (answers, mut dialog) = show(cx, |done, cx| certificate(0, certificate_info(), done, cx));
+    dialog.simulate_keystrokes("escape");
+    assert_eq!(*answers.borrow(), [None]);
+}
+
+#[gpui_kit::test]
+fn a_certificate_is_accepted_only_on_yes(cx: &mut TestAppContext) {
+    let (answers, mut dialog) = show(cx, |done, cx| certificate(0, certificate_info(), done, cx));
+    dialog.simulate_keystrokes("alt-c alt-r alt-o");
+    assert_eq!(*answers.borrow(), [Some((CertificateReply::Accept, true))]);
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied, Some("AB".repeat(32)));
+}
+
+#[gpui_kit::test]
+fn audio_keeps_the_quality(cx: &mut TestAppContext) {
+    let (answers, mut dialog) = show(cx, |done, cx| audio(0, audio_choice(), done, cx));
+    dialog.simulate_keystrokes("alt-d alt-e enter");
+    let expected = AudioChoice {
+        playback: AudioPlayback::RemoteComputer,
+        capture: AudioCapture::ThisComputer,
+        quality: AudioQuality::Medium,
+    };
+    assert_eq!(*answers.borrow(), [Some(expected)]);
+}
+
+#[gpui_kit::test]
+fn resources_tick_one_drive(cx: &mut TestAppContext) {
+    let current = ResourceChoice {
+        smart_cards: true,
+        webauthn: true,
+        ports: false,
+        drives: Drives::default(),
+    };
+    let present = vec![('C', "Windows".into()), ('D', String::new())];
+    let (answers, mut dialog) = show(cx, |done, cx| resources(0, current, present, done, cx));
+    // All, open the branch, then the first drive off.
+    dialog.simulate_keystrokes("alt-p alt-l right tab space");
+    // A click is on the release of the key.
+    dialog.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("space").unwrap(),
+    });
+    dialog.simulate_keystrokes("enter");
+    let expected = ResourceChoice {
+        smart_cards: true,
+        webauthn: true,
+        ports: true,
+        drives: Drives {
+            all: false,
+            dynamic: true,
+            letters: vec!['D'],
+        },
+    };
+    assert_eq!(*answers.borrow(), [Some(expected)]);
+}
+
+#[gpui_kit::test]
+fn a_gateway_without_a_name_is_refused(cx: &mut TestAppContext) {
+    let current = Gateway {
+        usage: GatewayUsage::Automatic,
+        host: String::new(),
+        logon: GatewayLogon::AskPassword,
+        share_credentials: true,
+    };
+    let (answers, mut dialog) = show(cx, |done, cx| gateway(0, current, done, cx));
+    dialog.simulate_keystrokes("alt-u enter");
+    cx.run_until_parked();
+    assert!(answers.borrow().is_empty());
+    assert_eq!(cx.windows().len(), 2);
+
+    dialog.simulate_input("gw.example");
+    dialog.simulate_keystrokes("alt-m down enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(answer.host, "gw.example");
+    assert_eq!(answer.usage, GatewayUsage::Use { bypass_local: true });
+    assert_eq!(answer.logon, GatewayLogon::SmartCard);
+}
