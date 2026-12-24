@@ -9,6 +9,7 @@ mod groups;
 mod import;
 mod install;
 mod log_file;
+mod opened;
 mod remote;
 mod servers;
 mod sessions;

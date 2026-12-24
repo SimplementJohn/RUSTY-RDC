@@ -139,7 +139,7 @@ impl Client {
                 this.save_server(given, cx);
             }
         });
-        dialogs::server(self.owner(), card.server, card.picture, has_password, done, cx);
+        dialogs::server(self.owner(), card.server, card.picture, Some(has_password), done, cx);
     }
 
     fn save_server(&mut self, given: ServerAnswer, cx: &mut Context<Self>) {
@@ -307,9 +307,7 @@ impl Client {
 
     /// A group of one: the only file with a name, a colour and a logo.
     fn with_its_look(&self, server: Server) -> Group {
-        let picture = (server.logo == Logo::Picture)
-            .then(|| self.store.as_ref()?.server_picture(&server.id))
-            .flatten();
+        let picture = self.picture_file(&server);
         Group {
             name: server.title().to_owned(),
             members: vec![Member { server, picture }],

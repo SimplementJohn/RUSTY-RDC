@@ -53,6 +53,7 @@ Accounting	Contabilidad
 Acrylic	Acrílico
 Add a server...	Agregar un servidor...
 Add to favourites	Agregar a favoritos
+Added to this file	Agregados a este archivo
 Advanced	Avanzado
 All	Todos
 All files (*.*)	Todos los archivos (*.*)
@@ -84,6 +85,7 @@ Choose the devices and resources that you want to use in your remote session.	El
 Choose your connection speed to optimize &performance.	Elija la velocidad de conexión para optimizar el &rendimiento.
 Click for the stats (Ctrl+Alt+S).	Clic para ver los datos (Ctrl+Alt+S).
 Close	Cerrar
+Close the file	Cerrar el archivo
 Closed: click to connect	Cerrado: haga clic para conectar
 Co&nnect	Co&nectar
 Colors	Colores
@@ -91,6 +93,7 @@ Configure remote audio settings.	Configurar las opciones de audio remoto.
 Configure settings to connect through Remote Desktop Gateway when I am working remotely.	Configurar la conexión a través de Puerta de enlace de Escritorio remoto cuando trabajo de forma remota.
 Configure with RUSTY-RDC	Configurar con RUSTY-RDC
 Connect	Conectar
+Connect all	Conectar todos
 Connect and don’t warn me	Conectarse y no advertirme
 Connect from anywhere	Conectar desde cualquier parte
 Connect to	Conectarse a
@@ -121,6 +124,7 @@ Do you want to connect to all of them?	¿Desea conectarse a todos?
 Do you want to connect?	¿Desea conectarse?
 Do you want to delete the credentials saved for this computer?	¿Desea eliminar las credenciales guardadas para este equipo?
 Do you want to delete the server “{}” and its saved password?	¿Desea eliminar el servidor «{}» y su contraseña guardada?
+Do you want to remove the server “{}” from this file?	¿Desea quitar el servidor «{}» de este archivo?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	¿Desea desinstalar RUSTY-RDC? Se conservan la configuración, los archivos de conexión y las credenciales guardadas.
 Download...	Descargar...
 Downloading version {}...	Descargando la versión {}...
@@ -137,8 +141,10 @@ Estimated bandwidth	Ancho de banda estimado
 Example: ALT+TAB	Ejemplo: ALT+TAB
 Experience	Experiencia
 File of servers	Archivo de servidores
+File “{}”	Archivo «{}»
 Files	Archivos
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Las carpetas se convierten en etiquetas. Las contraseñas no se importan, y las unidades, los puertos y el micrófono quedan sin compartir.
+From my servers...	De mis servidores...
 Front desk	Recepción
 Full Screen	Pantalla completa
 Gateway:	Puerta de enlace:
@@ -285,6 +291,7 @@ Sent	Enviado
 Sent again:	Reenviado:
 Server authentication	Autenticación del servidor
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	La autenticación del servidor comprueba que se está conectando al equipo remoto deseado. El nivel de comprobación necesario para conectarse lo determina la directiva de seguridad del sistema.
+Server of the file	Servidor del archivo
 Servers	Servidores
 Sessions are open. Do you want to install the new version when the last one is closed?	Hay sesiones abiertas. ¿Desea instalar la nueva versión cuando se cierre la última?
 Settings of “{}”	Ajustes de «{}»
@@ -338,6 +345,8 @@ The settings could not be saved.	No se pudo guardar la configuración.
 The uninstallation could not finish.	No se pudo completar la desinstalación.
 The width of the Remote Desktop window.	Ancho de la ventana de Escritorio remoto.
 Theme of the interface, instead of the one of the system.	Tema de la interfaz, en lugar del del sistema.
+There is no other saved server to add to this file.	No hay más servidores guardados que agregar a este archivo.
+These are the servers of the open .rrdp file. Each change is saved in it at once.	Estos son los servidores del archivo .rrdp abierto. Cada cambio se guarda en él al instante.
 These credentials will be used to connect to {host}.	Estas credenciales se usarán para conectarse a {host}.
 This computer, for Windows (.rdp)	Este equipo, para Windows (.rdp)
 This connection file cannot be opened.	No se puede abrir este archivo de conexión.

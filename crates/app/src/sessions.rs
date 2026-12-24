@@ -478,8 +478,8 @@ impl Client {
             let read = read.await;
             _ = this.update(cx, |this, cx| match read {
                 Ok(File::Group(group)) if arguments.edit => {
-                    this.show_launcher(None, cx);
-                    this.edit_group(group, path, cx);
+                    this.open_in_servers(group, path, cx);
+                    this.show_launcher(Some(Tab::Servers), cx);
                 }
                 Ok(File::Group(group)) => this.ask_about_group(group, Flags::of(&arguments), cx),
                 Ok(File::One(document)) if arguments.edit => {
@@ -619,6 +619,24 @@ mod tests {
         client.update(cx, |client, _| {
             assert_eq!(client.file, Some(folder.path().join("a.rdp")));
             assert_eq!(client.document.str("full address"), Some("srv.example"));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn configuring_a_file_shows_its_servers_in_the_main_window(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("a.rrdp"), "full address:s:srv.example\r\n").unwrap();
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        let line = ["a.rrdp", "/edit"].map(str::to_owned);
+        let line = std::iter::once(folder.path().to_string_lossy().into_owned()).chain(line);
+        client.update(cx, |client, cx| client.start_again(line.collect(), cx));
+        cx.run_until_parked();
+        assert_eq!(cx.windows().len(), 1, "no dialog beside it");
+        client.update(cx, |client, _| {
+            let (cards, file) = client.shown_servers();
+            assert_eq!(cards[0].server.address(), "srv.example");
+            assert_eq!(file.as_deref(), Some("a.rrdp"));
         });
     }
 }

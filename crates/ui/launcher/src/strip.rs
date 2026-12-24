@@ -17,6 +17,8 @@ pub(crate) const HEIGHT: f32 = 32.;
 pub(crate) enum Strip {
     /// The tabs show the settings of this saved server.
     Editing(SharedString),
+    /// The Servers tab shows this file.
+    File(SharedString),
     /// This computer worked, and is not saved.
     Offer(SharedString),
     /// The version that runs at the next start.
@@ -32,6 +34,12 @@ impl Launcher {
         cx.notify();
     }
 
+    /// The servers of [`Launcher::set_servers`] are in this file. `None`: they are the saved ones.
+    pub fn set_file(&mut self, name: Option<SharedString>, cx: &mut Context<Self>) {
+        self.file = name;
+        cx.notify();
+    }
+
     /// Proposes to save this computer.
     pub fn set_offer(&mut self, address: Option<SharedString>, cx: &mut Context<Self>) {
         self.offer = address;
@@ -41,6 +49,9 @@ impl Launcher {
     pub(crate) fn strip(&self) -> Option<Strip> {
         if let Some(name) = &self.editing {
             return Some(Strip::Editing(name.clone()));
+        }
+        if let Some(name) = &self.file {
+            return Some(Strip::File(name.clone()));
         }
         if let Some(address) = &self.offer {
             return Some(Strip::Offer(address.clone()));
@@ -78,6 +89,19 @@ impl Launcher {
                 vec![
                     action(tr("Enregistrer", "Save"), Self::send(cx, || LauncherEvent::Save)),
                     action(tr("Annuler", "Cancel"), Self::send(cx, || LauncherEvent::LeaveServer)),
+                ],
+            ),
+            Strip::File(name) => (
+                with(tr("Fichier «\u{a0}{}\u{a0}»", "File “{}”"), &name),
+                vec![
+                    action(
+                        tr("Tout connecter", "Connect all"),
+                        Self::send(cx, || LauncherEvent::ConnectFile),
+                    ),
+                    action(
+                        tr("Fermer le fichier", "Close the file"),
+                        Self::send(cx, || LauncherEvent::CloseFile),
+                    ),
                 ],
             ),
             Strip::Offer(address) => {

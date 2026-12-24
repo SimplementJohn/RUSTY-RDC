@@ -289,7 +289,7 @@ impl Client {
         if self.working || !self.sessions.are_over() || !self.has_launcher() || others.count() != 1 {
             return false;
         }
-        if self.file.is_some() || self.editing.is_some() || self.offer.is_some() {
+        if self.file.is_some() || self.opened.is_some() || self.editing.is_some() || self.offer.is_some() {
             return false;
         }
         let Some(Ok(saved)) = self.store.as_ref().map(Store::load) else {

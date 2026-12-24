@@ -53,6 +53,7 @@ Accounting	Contabilità
 Acrylic	Acrilico
 Add a server...	Aggiungi un server...
 Add to favourites	Aggiungi ai preferiti
+Added to this file	Aggiunti a questo file
 Advanced	Avanzate
 All	Tutti
 All files (*.*)	Tutti i file (*.*)
@@ -84,6 +85,7 @@ Choose the devices and resources that you want to use in your remote session.	Sc
 Choose your connection speed to optimize &performance.	Scegliere la velocità di connessione per ottimizzare le &prestazioni.
 Click for the stats (Ctrl+Alt+S).	Clic per le statistiche (Ctrl+Alt+S).
 Close	Chiudi
+Close the file	Chiudi il file
 Closed: click to connect	Chiuso: fare clic per connettersi
 Co&nnect	Co&nnetti
 Colors	Colori
@@ -91,6 +93,7 @@ Configure remote audio settings.	Configurare le impostazioni audio remoto.
 Configure settings to connect through Remote Desktop Gateway when I am working remotely.	Configura le impostazioni per la connessione tramite Gateway Desktop remoto quando si lavora in remoto.
 Configure with RUSTY-RDC	Configura con RUSTY-RDC
 Connect	Connetti
+Connect all	Connetti tutti
 Connect and don’t warn me	Connetti senza visualizzare avvisi
 Connect from anywhere	Connessione da qualsiasi posizione
 Connect to	Connetti a
@@ -121,6 +124,7 @@ Do you want to connect to all of them?	Connettersi a tutti?
 Do you want to connect?	Connettersi?
 Do you want to delete the credentials saved for this computer?	Eliminare le credenziali salvate per questo computer?
 Do you want to delete the server “{}” and its saved password?	Eliminare il server “{}” e la relativa password salvata?
+Do you want to remove the server “{}” from this file?	Rimuovere il server "{}" da questo file?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Disinstallare RUSTY-RDC? Le impostazioni, i file di connessione e le credenziali salvate verranno mantenuti.
 Download...	Scarica...
 Downloading version {}...	Download della versione {}...
@@ -137,8 +141,10 @@ Estimated bandwidth	Banda stimata
 Example: ALT+TAB	Esempio: ALT+TAB
 Experience	Esperienza
 File of servers	File dei server
+File “{}”	File "{}"
 Files	File
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Le cartelle diventano tag. Le password non vengono importate e unità, porte e microfono restano non condivisi.
+From my servers...	Dai miei server...
 Front desk	Reception
 Full Screen	Schermo intero
 Gateway:	Gateway:
@@ -285,6 +291,7 @@ Sent	Inviati
 Sent again:	Rinviati:
 Server authentication	Autenticazione server
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	L’autenticazione server verifica che la connessione venga stabilita con il computer remoto desiderato. Il livello di verifica richiesto per la connessione è determinato dai criteri di sicurezza del sistema.
+Server of the file	Server del file
 Servers	Server
 Sessions are open. Do you want to install the new version when the last one is closed?	Sono aperte delle sessioni. Installare la nuova versione alla chiusura dell’ultima?
 Settings of “{}”	Impostazioni di “{}”
@@ -338,6 +345,8 @@ The settings could not be saved.	Impossibile salvare le impostazioni.
 The uninstallation could not finish.	Impossibile completare la disinstallazione.
 The width of the Remote Desktop window.	Larghezza della finestra di Desktop remoto.
 Theme of the interface, instead of the one of the system.	Tema dell’interfaccia, al posto di quello del sistema.
+There is no other saved server to add to this file.	Non ci sono altri server salvati da aggiungere a questo file.
+These are the servers of the open .rrdp file. Each change is saved in it at once.	Questi sono i server del file .rrdp aperto. Ogni modifica viene salvata subito.
 These credentials will be used to connect to {host}.	Queste credenziali verranno utilizzate per la connessione a {host}.
 This computer, for Windows (.rdp)	Questo computer, per Windows (.rdp)
 This connection file cannot be opened.	Impossibile aprire questo file di connessione.

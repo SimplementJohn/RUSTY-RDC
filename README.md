@@ -118,7 +118,9 @@ Open as many sessions as you like. A small **wave** at the edge of the main scre
 
 **Make a group...** in the Servers tab puts several computers in one `.rrdp` file. Tick them, sort them, and give each a colour and a logo before you save. A double-click on the file shows the list, connects to all of them and fills the dock. A session you closed stays there in grey: a click connects again. Passwords are never in the file.
 
-To change a `.rrdp` file later, right-click it and choose **Configure with RUSTY-RDC** (on Windows 11, under "Show more options"). A file with one computer can get others there too.
+To change a `.rrdp` file later, right-click it and choose **Configure with RUSTY-RDC** (on Windows 11, under "Show more options"), or open it with **Open...** in the launcher. The Servers tab then shows the servers of the file: add, edit, sort or remove them, or take some from your own. Each change is saved in the file at once. **Close the file** brings your own servers back. A file with one computer can get others there too.
+
+![A file open in the Servers tab](docs/images/file.png)
 
 ### Bring your list
 

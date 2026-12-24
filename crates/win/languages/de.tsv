@@ -53,6 +53,7 @@ Accounting	Buchhaltung
 Acrylic	Acryl
 Add a server...	Server hinzufügen...
 Add to favourites	Favorit hinzufügen
+Added to this file	Zu dieser Datei hinzugefügt
 Advanced	Erweitert
 All	Alle
 All files (*.*)	Alle Dateien (*.*)
@@ -84,6 +85,7 @@ Choose the devices and resources that you want to use in your remote session.	W�
 Choose your connection speed to optimize &performance.	Wählen Sie die Verbindungsgeschwindigkeit, um die &Leistung zu optimieren.
 Click for the stats (Ctrl+Alt+S).	Für Statistik klicken (Strg+Alt+S).
 Close	Schließen
+Close the file	Datei schließen
 Closed: click to connect	Geschlossen: zum Verbinden klicken
 Co&nnect	&Verbinden
 Colors	Farben
@@ -91,6 +93,7 @@ Configure remote audio settings.	Remoteaudioeinstellungen konfigurieren.
 Configure settings to connect through Remote Desktop Gateway when I am working remotely.	Einstellungen für die Verbindung über Remotedesktopgateway konfigurieren, wenn ich remote arbeite.
 Configure with RUSTY-RDC	Mit RUSTY-RDC konfigurieren
 Connect	Verbinden
+Connect all	Alle verbinden
 Connect and don’t warn me	Verbinden und keine Warnung anzeigen
 Connect from anywhere	Von überall aus verbinden
 Connect to	Verbinden mit
@@ -121,6 +124,7 @@ Do you want to connect to all of them?	Möchten Sie die Verbindung mit allen her
 Do you want to connect?	Möchten Sie die Verbindung herstellen?
 Do you want to delete the credentials saved for this computer?	Möchten Sie die für diesen Computer gespeicherten Anmeldeinformationen löschen?
 Do you want to delete the server “{}” and its saved password?	Möchten Sie den Server „{}“ und sein gespeichertes Kennwort löschen?
+Do you want to remove the server “{}” from this file?	Möchten Sie den Server „{}“ aus dieser Datei entfernen?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Möchten Sie RUSTY-RDC deinstallieren? Ihre Einstellungen, Verbindungsdateien und gespeicherten Anmeldeinformationen bleiben erhalten.
 Download...	Laden...
 Downloading version {}...	Version {} wird heruntergeladen...
@@ -137,8 +141,10 @@ Estimated bandwidth	Geschätzte Bandbreite
 Example: ALT+TAB	Beispiel: ALT+TAB
 Experience	Leistung
 File of servers	Serverdatei
+File “{}”	Datei „{}“
 Files	Dateien
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Ordner werden zu Tags. Kennwörter werden nicht übernommen, und Laufwerke, Anschlüsse und das Mikrofon werden nicht freigegeben.
+From my servers...	Aus meinen Servern...
 Front desk	Empfang
 Full Screen	Vollbild
 Gateway:	Gateway:
@@ -285,6 +291,7 @@ Sent	Gesendet
 Sent again:	Neu gesendet:
 Server authentication	Serverauthentifizierung
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	Mit der Serverauthentifizierung wird überprüft, ob Sie eine Verbindung mit dem gewünschten Remotecomputer herstellen. Wie streng die Überprüfung sein muss, wird durch die Sicherheitsrichtlinie Ihres Systems bestimmt.
+Server of the file	Server der Datei
 Servers	Server
 Sessions are open. Do you want to install the new version when the last one is closed?	Es sind Sitzungen geöffnet. Möchten Sie die neue Version installieren, wenn die letzte geschlossen wird?
 Settings of “{}”	Einstellungen von „{}“
@@ -338,6 +345,8 @@ The settings could not be saved.	Die Einstellungen konnten nicht gespeichert wer
 The uninstallation could not finish.	Die Deinstallation konnte nicht abgeschlossen werden.
 The width of the Remote Desktop window.	Die Breite des Remotedesktopfensters.
 Theme of the interface, instead of the one of the system.	Design der Oberfläche statt des Designs des Systems.
+There is no other saved server to add to this file.	Es gibt keinen weiteren gespeicherten Server für diese Datei.
+These are the servers of the open .rrdp file. Each change is saved in it at once.	Dies sind die Server der offenen .rrdp-Datei. Jede Änderung wird sofort darin gespeichert.
 These credentials will be used to connect to {host}.	Diese Anmeldeinformationen werden zum Herstellen einer Verbindung mit {host} verwendet.
 This computer, for Windows (.rdp)	Dieser Computer, für Windows (.rdp)
 This connection file cannot be opened.	Diese Verbindungsdatei kann nicht geöffnet werden.

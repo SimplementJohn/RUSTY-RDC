@@ -17,6 +17,7 @@ People who work on the same computers every day want them all at once, and want 
 - No password in the file, as in `.rdp` files. An id in the file is ignored. The password of a saved server serves only when the address, the user name, the gateway and the level of authentication are the same.
 - The computers are connected one after the other. Each keeps its place in the dock after its session ends, without a dot: a click connects again. The group leaves the dock with the last session.
 - The group is made in a window that starts from the saved servers. Changes there do not touch the saved servers.
+- To change a file, the Servers tab shows its computers in the place of the saved servers, and writes each change at once, as it does for those. Two windows at the same time were confusing.
 
 ## Consequences
 

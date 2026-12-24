@@ -16,7 +16,7 @@ use crate::{
     texts,
 };
 
-fn decoded(member: &Member) -> Option<ui_kit::tile::Picture> {
+pub(crate) fn decoded(member: &Member) -> Option<ui_kit::tile::Picture> {
     let picture = member
         .picture
         .as_ref()
@@ -95,9 +95,7 @@ impl Client {
             })
             .collect();
         for (server, chosen) in servers {
-            let file = (server.logo == Logo::Picture)
-                .then(|| self.store.as_ref()?.server_picture(&server.id))
-                .flatten();
+            let file = self.picture_file(&server);
             entries.push(GroupEntry {
                 picture: self.card(&server.id).and_then(|card| card.picture),
                 server,
@@ -115,11 +113,10 @@ impl Client {
                 return this.tell(texts::demo(), cx);
             }
             match file {
-                Some(file) => {
-                    if let Err(error) = std::fs::write(file, group.to_bytes()) {
-                        this.tell(&cannot_save(&error), cx);
-                    }
-                }
+                Some(file) => match std::fs::write(&file, group.to_bytes()) {
+                    Ok(()) => this.file_written(file, group, cx),
+                    Err(error) => this.tell(&cannot_save(&error), cx),
+                },
                 None if from_file => this.ask_about_group(group, this.flags, cx),
                 None => this.open_group(group, this.flags, cx),
             }
