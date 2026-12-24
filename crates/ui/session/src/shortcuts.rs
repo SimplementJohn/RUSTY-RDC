@@ -1,4 +1,4 @@
-//! The key combinations of mstsc itself, Ctrl+Alt+Break and Ctrl+Alt+End, and ours: Ctrl+Alt+S.
+//! The key combinations of mstsc itself, Ctrl+Alt+Break and Ctrl+Alt+End, and ours: Ctrl+Alt+S, Ctrl+Alt+Left and Ctrl+Alt+Right.
 
 use win::keyboard::Key;
 
@@ -10,13 +10,17 @@ pub enum Action {
     ToggleFullscreen,
     CtrlAltDel,
     ToggleStats,
+    /// To the next session, or the one before.
+    Switch(bool),
 }
 
 const CTRL: u8 = 0x1d;
 const ALT: u8 = 0x38;
-/// Both with the E0 prefix. Without it: Scroll Lock, and 1 on the numeric pad.
+/// These with the E0 prefix. Without it: Scroll Lock, and the numeric pad.
 const BREAK: u8 = 0x46;
 const END: u8 = 0x4f;
+const LEFT: u8 = 0x4b;
+const RIGHT: u8 = 0x4d;
 /// Without the E0 prefix. The same place on every Latin keyboard.
 const S: u8 = 0x1f;
 
@@ -27,6 +31,8 @@ pub struct Shortcuts {
     ctrl: [bool; 2],
     alt: [bool; 2],
     ran: Option<u8>,
+    /// There are other sessions. Otherwise Ctrl+Alt+Left and Right are for the remote computer.
+    pub can_switch: bool,
 }
 
 impl Shortcuts {
@@ -38,7 +44,8 @@ impl Shortcuts {
         match key.scancode {
             CTRL => self.ctrl[usize::from(key.extended)] = key.pressed,
             ALT => self.alt[usize::from(key.extended)] = key.pressed,
-            code @ (BREAK | END | S) if key.extended == (code != S) => {
+            LEFT | RIGHT if !self.can_switch => {}
+            code @ (BREAK | END | S | LEFT | RIGHT) if key.extended == (code != S) => {
                 if self.ran == Some(code) {
                     if !key.pressed {
                         self.ran = None;
@@ -50,6 +57,7 @@ impl Shortcuts {
                     return match code {
                         BREAK => Action::ToggleFullscreen,
                         END => Action::CtrlAltDel,
+                        LEFT | RIGHT => Action::Switch(code == RIGHT),
                         _ => Action::ToggleStats,
                     };
                 }
@@ -59,9 +67,31 @@ impl Shortcuts {
         Action::Send
     }
 
+    /// When the window gets the keyboard: Ctrl+Alt and an arrow may be held since the session before. `is_down`: for a
+    /// virtual key.
+    pub fn resume(&mut self, is_down: impl Fn(u16) -> bool) {
+        const LEFT_CTRL: u16 = 0xa2;
+        const RIGHT_CTRL: u16 = 0xa3;
+        const LEFT_ALT: u16 = 0xa4;
+        const RIGHT_ALT: u16 = 0xa5;
+        if !self.can_switch {
+            return;
+        }
+        self.ctrl = [LEFT_CTRL, RIGHT_CTRL].map(&is_down);
+        self.alt = [LEFT_ALT, RIGHT_ALT].map(&is_down);
+        if self.ctrl.contains(&true) && self.alt.contains(&true) {
+            // Until it is released.
+            let arrows = [(0x25, LEFT), (0x27, RIGHT)];
+            self.ran = arrows.into_iter().find(|(key, _)| is_down(*key)).map(|(_, code)| code);
+        }
+    }
+
     /// When the window loses the focus: the releases go elsewhere.
     pub fn reset(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            can_switch: self.can_switch,
+            ..Self::default()
+        };
     }
 }
 
@@ -118,6 +148,38 @@ mod tests {
         assert_eq!(shortcuts.key(key(S, false, true)), Action::ToggleStats);
         assert_eq!(shortcuts.key(key(S, false, true)), Action::Ignore);
         assert_eq!(shortcuts.key(key(S, false, false)), Action::Ignore);
+    }
+
+    #[test]
+    fn the_arrows_only_switch_when_there_is_another_session() {
+        let mut shortcuts = Shortcuts::default();
+        shortcuts.key(key(CTRL, false, true));
+        shortcuts.key(key(ALT, false, true));
+        assert_eq!(shortcuts.key(key(RIGHT, true, true)), Action::Send);
+        assert_eq!(shortcuts.key(key(RIGHT, true, false)), Action::Send);
+        shortcuts.can_switch = true;
+        // 4 on the numeric pad.
+        assert_eq!(shortcuts.key(key(LEFT, false, true)), Action::Send);
+        assert_eq!(shortcuts.key(key(LEFT, true, true)), Action::Switch(false));
+        shortcuts.reset();
+        shortcuts.key(key(CTRL, false, true));
+        shortcuts.key(key(ALT, false, true));
+        assert_eq!(shortcuts.key(key(RIGHT, true, true)), Action::Switch(true));
+    }
+
+    #[test]
+    fn a_held_arrow_goes_through_the_sessions_one_press_at_a_time() {
+        let mut next = Shortcuts {
+            can_switch: true,
+            ..Shortcuts::default()
+        };
+        // Left Ctrl, left Alt and Right are down since the session before.
+        next.resume(|key| [0xa2, 0xa4, 0x27].contains(&key));
+        assert_eq!(next.key(key(RIGHT, true, true)), Action::Ignore);
+        assert_eq!(next.key(key(RIGHT, true, false)), Action::Ignore);
+        assert_eq!(next.key(key(RIGHT, true, true)), Action::Switch(true));
+        next.resume(|_| false);
+        assert_eq!(next.key(key(LEFT, true, true)), Action::Send);
     }
 
     #[test]

@@ -21,6 +21,8 @@ use crate::{
 pub enum Toggle {
     Fullscreen,
     Stats,
+    /// To the next session, or the one before.
+    Switch(bool),
     /// Full screen, unless it is already.
     Maximized,
 }
@@ -59,9 +61,18 @@ impl Input {
         self.live.set(live);
     }
 
+    pub fn set_can_switch(&self, can_switch: bool) {
+        self.shortcuts.borrow_mut().can_switch = can_switch;
+    }
+
     pub fn key(&self, key: Key) -> Verdict {
         // Followed in any case, for a combination started while the connection was lost.
         let action = self.shortcuts.borrow_mut().key(key);
+        // Also while the connection is lost: a good time to go to another one.
+        if let Action::Switch(next) = action {
+            _ = self.toggles.send(Toggle::Switch(next));
+            return Verdict::Consumed;
+        }
         if !self.live.get() {
             return Verdict::PassThrough;
         }
@@ -70,6 +81,7 @@ impl Input {
             Action::Ignore => {}
             // Fails once the session is over.
             Action::ToggleFullscreen => _ = self.toggles.send(Toggle::Fullscreen),
+            Action::Switch(_) => {}
             Action::ToggleStats => _ = self.toggles.send(Toggle::Stats),
             Action::CtrlAltDel => self.session.ctrl_alt_del(),
         }
@@ -78,6 +90,7 @@ impl Input {
 
     /// The window got the keyboard, or the connection came back.
     pub fn activated(&self) {
+        self.shortcuts.borrow_mut().resume(win::keyboard::is_held);
         let (scroll, num, caps) = win::keyboard::lock_keys();
         self.session.lock_keys(scroll, num, caps);
     }

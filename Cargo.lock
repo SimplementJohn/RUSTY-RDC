@@ -391,6 +391,7 @@ dependencies = [
  "anyhow",
  "credentials",
  "dialogs",
+ "dock",
  "embed-resource",
  "engine",
  "gpui-kit",
@@ -401,6 +402,7 @@ dependencies = [
  "session",
  "tempfile",
  "test-server",
+ "tokio",
  "ui-kit",
  "updater",
  "win",
@@ -2011,6 +2013,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab8ecd87370524b461f8557c119c405552c396ed91fc0a8eec68679eab26f94a"
 dependencies = [
  "libloading",
+]
+
+[[package]]
+name = "dock"
+version = "0.4.0"
+dependencies = [
+ "gpui-kit",
+ "log",
+ "ui-kit",
+ "win",
 ]
 
 [[package]]

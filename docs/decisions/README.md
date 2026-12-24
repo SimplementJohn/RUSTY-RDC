@@ -24,3 +24,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0008](0008-stats-and-udp.md) | Measuring the connection, and UDP |
 | [0009](0009-installs-itself.md) | The program installs itself, and `.rrdp` files |
 | [0010](0010-saved-servers.md) | Saved servers |
+| [0011](0011-one-program-and-a-dock.md) | One program for every session, and a dock |

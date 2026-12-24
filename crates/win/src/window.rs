@@ -24,10 +24,11 @@ use windows::{
             WindowsAndMessaging::{
                 CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetClientRect, GetPropW,
                 GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, HTCAPTION, ICON_BIG, ICON_SMALL, IsIconic,
-                IsZoomed, PostMessageW, RemovePropW, SC_MOVE, SM_CXICON, SM_CXSMICON, SM_CYCAPTION, SW_HIDE,
-                SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-                SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetForegroundWindow, SetPropW,
-                SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_DPICHANGED,
+                IsZoomed, PostMessageW, RemovePropW, SC_MOVE, SM_CXICON, SM_CXSMICON, SM_CYCAPTION,
+                SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL,
+                SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetForegroundWindow, SetPropW, SetWindowLongPtrW,
+                SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW, WINDOWPLACEMENT, WM_DPICHANGED,
                 WM_NCCALCSIZE, WM_NCDESTROY, WM_SETICON, WM_SYSCOMMAND, WNDPROC, WS_CAPTION, WS_EX_CLIENTEDGE,
                 WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
                 WS_THICKFRAME, WS_VISIBLE,
@@ -475,6 +476,21 @@ pub fn set_visible(hwnd: isize, visible: bool) {
 pub fn set_enabled(hwnd: isize, enabled: bool) {
     // SAFETY: fails harmlessly on an invalid window; the previous state returned is not needed.
     _ = unsafe { EnableWindow(handle(hwnd), enabled) };
+}
+
+/// The user has not turned the animations of Windows off.
+pub fn has_animations() -> bool {
+    let mut on = BOOL(1);
+    // SAFETY: the output is a BOOL, as this query asks for. On failure it stays at true.
+    _ = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some((&raw mut on).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    on.as_bool()
 }
 
 /// Opens an https address in the default browser. Ignores anything else: the shell would run it.

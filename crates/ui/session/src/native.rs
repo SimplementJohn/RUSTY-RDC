@@ -23,10 +23,10 @@ use windows::{
                 CallWindowProcW, CreateIconIndirect, DefWindowProcW, DestroyCursor, GUI_INMOVESIZE, GUITHREADINFO,
                 GWL_EXSTYLE, GWLP_HWNDPARENT, GWLP_WNDPROC, GetClientRect, GetCursorPos, GetForegroundWindow,
                 GetGUIThreadInfo, GetWindowLongPtrW, GetWindowRect, HCURSOR, HTCLIENT, ICONINFO, IsZoomed,
-                SIZE_MAXIMIZED, SW_HIDE, SW_SHOW, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
-                SendMessageW, SetCursor, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-                WM_EXITSIZEMOVE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_SETCURSOR, WM_SIZE,
-                WNDPROC, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WindowFromPoint,
+                SIZE_MAXIMIZED, SW_HIDE, SW_MINIMIZE, SW_SHOW, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+                SWP_NOZORDER, SendMessageW, SetCursor, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
+                ShowWindow, WM_EXITSIZEMOVE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_SETCURSOR,
+                WM_SIZE, WNDPROC, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WindowFromPoint,
             },
         },
     },
@@ -311,6 +311,11 @@ pub fn activate(hwnd: isize) {
         _ = ShowWindow(handle(hwnd), SW_SHOW);
         _ = SetForegroundWindow(handle(hwnd));
     }
+}
+
+pub fn minimize(hwnd: isize) {
+    // SAFETY: fails harmlessly on an invalid window.
+    _ = unsafe { ShowWindow(handle(hwnd), SW_MINIMIZE) };
 }
 
 /// Shows or hides a window, the keyboard stays where it is. From a task.

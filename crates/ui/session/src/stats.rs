@@ -670,9 +670,10 @@ mod tests {
 
     #[test]
     fn numbers_and_scales_are_readable() {
-        ui_kit::i18n::set_french(true);
-        assert_eq!(number(12.34, 1), "12,3");
-        assert_eq!(bits(12_340_000.), "12,3 Mbit/s");
+        // The first test of the program chooses the language.
+        let expected = ui_kit::i18n::tr("12,3", "12.3");
+        assert_eq!(number(12.34, 1), expected);
+        assert_eq!(bits(12_340_000.), format!("{expected} Mbit/s"));
         assert_eq!(
             [0., 4., 14., 50., 51., 800.].map(round_up),
             [1., 5., 15., 50., 75., 1000.]

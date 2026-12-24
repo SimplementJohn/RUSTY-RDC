@@ -358,6 +358,25 @@ roles! {
     notice_button: 0xffffff, 0xffffff; rgba(0xffffffff), rgba(0xffffffff);
     on_notice_button: 0x003e6f, 0x003e6f; rgba(0x202020ff), rgba(0x202020ff)
         => rgb(0x7a2f0c), rgb(0x7a2f0c);
+    /// The dock beside the sessions, over any picture.
+    dock: 0xf3f3f3, 0x2c2c2f; rgba(0x202020f2), rgba(0x202020f2)
+        => rgba(0x1f1612f2), rgba(0x1f1612f2);
+    dock_border: 0xa0a0a0, 0x5a5a5f; rgba(0xffffff30), rgba(0xffffff30)
+        => rgba(0xff9a5050), rgba(0xff9a5050);
+    dock_hover: 0xd9e8f5, 0x3f3f42; rgba(0xffffff24), rgba(0xffffff24)
+        => rgba(0xffffff24), rgba(0xffffff24);
+    on_dock: 0x000000, 0xf4f4f5; rgb(0xffffff), rgb(0xffffff)
+        => rgb(0xffffff), rgb(0xffffff);
+    faint_on_dock: 0x5d5d5d, 0xb0b0b5; rgba(0xffffffb8), rgba(0xffffffb8)
+        => rgba(0xffffffb8), rgba(0xffffffb8);
+    /// The session in front, and the wave at the edge.
+    dock_accent: 0x0078d4, 0x4cc2ff; rgb(ACCENT.get().1), rgb(ACCENT.get().1)
+        => rgb(0xf0722a), rgb(0xf0722a);
+}
+
+/// The dot of a session in the dock.
+pub fn session_dot(connected: bool) -> Rgba {
+    rgb(if connected { 0x3fb950 } else { 0xe8a600 })
 }
 
 /// How many colours a saved server can have.
@@ -504,6 +523,8 @@ mod tests {
                 ("link", link(), over(card(), face())),
                 ("bar", on_bar(), bar()),
                 ("notice", on_notice(), notice()),
+                ("dock", on_dock(), over(dock(), rgb(0xffffff))),
+                ("faint on dock", faint_on_dock(), over(dock(), rgb(0xffffff))),
                 ("notice button", on_notice_button(), notice_button()),
                 ("disabled", disabled_text(), over(card(), face())),
             ] {

@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use gpui_kit::{prelude::FluentBuilder, *};
-use ui_kit::{i18n::tr, theme};
+use ui_kit::{i18n::tr, theme, tile::Face};
 
 /// Logical pixels.
 pub const WIDTH: f32 = 520.;
@@ -183,6 +183,8 @@ pub struct Actions {
 
 pub struct Look {
     pub title: SharedString,
+    /// Of the saved server.
+    pub face: Option<Face>,
     /// `None` before the first measure.
     pub round_trip: Option<u32>,
     pub pinned: bool,
@@ -193,9 +195,10 @@ pub struct Look {
     pub on_all_monitors: bool,
 }
 
-pub fn draw(look: Look, actions: Actions) -> impl IntoElement {
+pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement + use<> {
     let Look {
         title,
+        face,
         round_trip,
         pinned,
         position,
@@ -271,6 +274,7 @@ pub fn draw(look: Look, actions: Actions) -> impl IntoElement {
                         .map(|on_click| monitors_button(on_all_monitors, on_click)),
                 )
                 .children(round_trip.map(|round_trip| signal(round_trip, actions.stats)))
+                .children(face.map(|face| div().flex_none().ml(px(6.)).child(face.tile(18., window))))
                 .child(
                     div()
                         .h_full()

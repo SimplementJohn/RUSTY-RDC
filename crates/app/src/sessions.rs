@@ -1,0 +1,555 @@
+//! The open sessions, the dock that leads from one to another, and what later starts of the program ask for.
+
+use std::{collections::VecDeque, path::PathBuf, rc::Rc};
+
+use dock::{Dock, DockEvent, Item, Place};
+use engine::Failure;
+use gpui_kit::*;
+use launcher::{Card, Tab, UpdateState};
+use rdpfile::{Document, Logo, Settings};
+use session::SessionHandle;
+use tokio::sync::mpsc;
+use ui_kit::{i18n::tr, tile::Face};
+use win::{foreground, single_instance::Receiver};
+
+use crate::{
+    arguments::Arguments,
+    client::{Client, answer, cannot_open, read_file},
+    connection::{Attempt, Flags},
+    demo, texts,
+};
+
+/// The name of the preference.
+const DOCK: &str = "dock";
+/// Physical pixels: twice what the dock shows, for a screen at 200 %.
+const PREVIEW: (u32, u32) = (448, 252);
+
+pub(crate) struct Open {
+    pub id: u64,
+    pub handle: SessionHandle,
+    pub host: String,
+    pub name: String,
+    /// The id of the saved server.
+    pub server: Option<String>,
+    pub connected: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct Sessions {
+    /// In the order of the dock.
+    pub open: Vec<Open>,
+    last_id: u64,
+    /// The one that was in front last.
+    active: Option<u64>,
+    /// Messages about sessions that failed. The program waits for them.
+    notices: usize,
+    /// From the first session on.
+    dock: Option<Entity<Dock>>,
+    front: Option<Front>,
+    /// Asked for during another attempt.
+    pub waiting: VecDeque<Attempt>,
+    /// The user wants the new version once everything is closed.
+    restart: bool,
+}
+
+/// Tells when another window comes to the front.
+struct Front {
+    _watch: foreground::Watch,
+    _task: Task<()>,
+}
+
+/// The command lines of later starts, each with its folder first.
+pub struct Starts {
+    pub(crate) receiver: Receiver,
+    pub(crate) lines: mpsc::UnboundedReceiver<Vec<String>>,
+}
+
+pub(crate) fn face(card: &Card) -> Face {
+    Face {
+        color: card.server.color,
+        drawing: match &card.server.logo {
+            Logo::Drawn(name) => name.clone().into(),
+            Logo::Picture => Face::default().drawing,
+        },
+        picture: card.picture.clone(),
+    }
+}
+
+impl Sessions {
+    fn position(&self, id: u64) -> Option<usize> {
+        self.open.iter().position(|open| open.id == id)
+    }
+
+    /// Nothing to wait for.
+    pub fn are_over(&self) -> bool {
+        self.open.is_empty() && self.notices == 0
+    }
+
+    pub fn new_id(&mut self) -> u64 {
+        self.last_id += 1;
+        self.last_id
+    }
+}
+
+impl Client {
+    pub(crate) fn add_session(&mut self, open: Open, cx: &mut Context<Self>) {
+        self.sessions.active = Some(open.id);
+        self.sessions.open.push(open);
+        self.open_dock(cx);
+        self.sessions_changed(cx);
+    }
+
+    fn sessions_changed(&mut self, cx: &mut Context<Self>) {
+        let several = self.sessions.open.len() > 1;
+        for open in &self.sessions.open {
+            open.handle.set_can_switch(several, cx);
+        }
+        self.cover(cx);
+        self.show_dock(cx);
+    }
+
+    pub(crate) fn set_connected(&mut self, id: u64, connected: bool, cx: &mut Context<Self>) {
+        if let Some(index) = self.sessions.position(id) {
+            self.sessions.open[index].connected = connected;
+            self.show_dock(cx);
+        }
+    }
+
+    pub(crate) fn session_ended(&mut self, id: u64, failure: Option<Failure>, cx: &mut Context<Self>) {
+        let Some(index) = self.sessions.position(id) else {
+            return;
+        };
+        let ended = self.sessions.open.remove(index);
+        if self.sessions.active == Some(id) {
+            self.sessions.active = None;
+        }
+        self.sessions_changed(cx);
+        if self.sessions.open.is_empty() {
+            if self.has_launcher() {
+                self.show_launcher(None, cx);
+            }
+            self.check_again_after_session(cx);
+        }
+        self.refresh_environment(cx);
+        let Some(failure) = failure else {
+            log::info!("the session is over");
+            return self.after_sessions(cx);
+        };
+        log::error!("the session failed, {:?}: {}", failure.kind, failure.detail);
+        self.sessions.notices += 1;
+        let done = answer(cx, |this: &mut Self, _: Option<()>, cx| {
+            this.sessions.notices -= 1;
+            this.after_sessions(cx);
+        });
+        dialogs::failure(self.owner(), &ended.host, &failure, done, cx);
+    }
+
+    pub(crate) fn after_sessions(&mut self, cx: &mut Context<Self>) {
+        if self.sessions.restart && self.sessions.are_over() && !self.working {
+            self.sessions.restart = false;
+            return self.restart(cx);
+        }
+        self.quit_when_done(cx);
+    }
+
+    /// Whether a new version has to wait for the open sessions. Then the user decides.
+    pub(crate) fn restart_waits(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.sessions.open.is_empty() {
+            return false;
+        }
+        let question = tr(
+            "Des sessions sont ouvertes. Voulez-vous installer la nouvelle version quand la dernière sera fermée ?",
+            "Sessions are open. Do you want to install the new version when the last one is closed?",
+        );
+        let done = answer(cx, |this: &mut Self, yes: Option<()>, cx| {
+            this.sessions.restart = yes.is_some();
+            // They may have ended meanwhile.
+            this.after_sessions(cx);
+        });
+        dialogs::confirm(self.owner(), texts::title(), question, done, cx);
+        true
+    }
+
+    // Which one is in front.
+
+    /// Goes to a session of this server if there is one.
+    pub(crate) fn switch_to_server(&mut self, server: &str, cx: &mut Context<Self>) -> bool {
+        let open = self.sessions.open.iter();
+        let id = open
+            .filter(|open| open.server.as_deref() == Some(server))
+            .map(|open| open.id)
+            .next();
+        if let Some(id) = id {
+            self.switch_to(id, cx);
+        }
+        id.is_some()
+    }
+
+    fn switch_to(&mut self, id: u64, cx: &mut Context<Self>) {
+        let sessions = &self.sessions;
+        let from = sessions.active.and_then(|active| sessions.position(active));
+        if let Some(to) = sessions.position(id) {
+            self.switch(from, to, from.is_none_or(|from| to > from), cx);
+        }
+    }
+
+    /// From this session to the next one, or the one before. The last one leads to the first.
+    pub(crate) fn switch_from(&mut self, id: u64, next: bool, cx: &mut Context<Self>) {
+        let count = self.sessions.open.len();
+        if let Some(from) = self.sessions.position(id).filter(|_| count > 1) {
+            let to = if next { from + 1 } else { from + count - 1 } % count;
+            self.switch(Some(from), to, next, cx);
+        }
+    }
+
+    fn switch(&mut self, from: Option<usize>, to: usize, from_below: bool, cx: &mut Context<Self>) {
+        let open = &self.sessions.open;
+        let other = from.filter(|from| *from != to).map(|from| open[from].handle.clone());
+        let handle = open[to].handle.clone();
+        self.sessions.active = Some(open[to].id);
+        handle.activate(other.as_ref(), from_below, cx);
+        self.show_dock(cx);
+    }
+
+    /// Another window came to the front, of this program or of another one.
+    pub(crate) fn front_changed(&mut self, cx: &mut Context<Self>) {
+        let front = foreground::window();
+        // Between two windows.
+        if front == 0 {
+            return;
+        }
+        let mut open = self.sessions.open.iter();
+        if let Some(open) = open.find(|open| open.handle.windows(cx).contains(&front)) {
+            self.sessions.active = Some(open.id);
+        }
+        self.cover(cx);
+        self.show_dock(cx);
+    }
+
+    /// A session behind the one that fills its screen draws nothing.
+    pub(crate) fn cover(&self, cx: &mut Context<Self>) {
+        let open = &self.sessions.open;
+        let active = open.iter().find(|open| Some(open.id) == self.sessions.active);
+        let filled = active
+            .filter(|active| !foreground::is_minimized(active.handle.hwnd()))
+            .and_then(|active| active.handle.only_monitor(cx));
+        for open in open {
+            let covered =
+                filled.is_some() && Some(open.id) != self.sessions.active && open.handle.only_monitor(cx) == filled;
+            open.handle.set_covered(covered, cx);
+        }
+    }
+
+    // The dock.
+
+    fn open_dock(&mut self, cx: &mut Context<Self>) {
+        if self.sessions.dock.is_some() {
+            return;
+        }
+        let place = self.store.as_ref().and_then(|store| store.preference(DOCK));
+        let place = place.map_or_else(Place::default, |place| Place::from_text(&place));
+        self.sessions.dock = self.new_dock(place, cx);
+
+        let (sender, mut changes) = mpsc::unbounded_channel();
+        let watch = foreground::watch(move || _ = sender.send(()));
+        let task = cx.spawn(async move |this, cx| {
+            while changes.recv().await.is_some() {
+                while changes.try_recv().is_ok() {}
+                if this.update(cx, |this, cx| this.front_changed(cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        self.sessions.front = watch.map(|watch| Front {
+            _watch: watch,
+            _task: task,
+        });
+    }
+
+    fn new_dock(&self, place: Place, cx: &mut Context<Self>) -> Option<Entity<Dock>> {
+        let this = cx.weak_entity();
+        let preview = Rc::new(move |id, cx: &App| {
+            let this = this.upgrade()?;
+            let sessions = &this.read(cx).sessions;
+            sessions.open[sessions.position(id)?].handle.preview(PREVIEW, cx)
+        });
+        let dock = Dock::open(place, preview, cx)?;
+        cx.subscribe(&dock, |this, _, event, cx| this.dock_event(event, cx))
+            .detach();
+        Some(dock)
+    }
+
+    pub(crate) fn show_dock(&self, cx: &mut Context<Self>) {
+        let Some(dock) = &self.sessions.dock else { return };
+        if self.arguments.demo.is_some() {
+            return;
+        }
+        let items = self
+            .sessions
+            .open
+            .iter()
+            .map(|open| Item {
+                id: open.id,
+                name: open.name.clone().into(),
+                address: open.host.clone().into(),
+                face: self.face_of(open.server.as_deref()),
+                connected: open.connected,
+            })
+            .collect();
+        let servers = self.cards.iter().map(dock_server).collect();
+        let update = match &self.updates.state {
+            UpdateState::Ready(version) => Some(version.clone()),
+            _ => None,
+        };
+        let active = self.sessions.active;
+        // 0 between two windows: nothing changes for that.
+        let ours = (foreground::window() != 0).then(foreground::is_ours);
+        let visible = if self.sessions.open.is_empty() {
+            Some(false)
+        } else {
+            ours
+        };
+        dock.update(cx, |dock, cx| {
+            dock.set_sessions(items, active, cx);
+            dock.set_servers(servers, cx);
+            dock.set_update(update, cx);
+            if let Some(visible) = visible {
+                dock.set_visible(visible, cx);
+            }
+        });
+    }
+
+    fn face_of(&self, server: Option<&str>) -> Face {
+        let card = server.and_then(|id| self.cards.iter().find(|card| card.server.id == id));
+        card.map(face).unwrap_or_default()
+    }
+
+    /// `--demo:dock`.
+    pub(crate) fn show_demo_dock(&mut self, cx: &mut Context<Self>) {
+        let place = Place {
+            pinned: true,
+            ..Place::default()
+        };
+        self.sessions.dock = self.new_dock(place, cx);
+        self.fill_demo_dock(1, cx);
+    }
+
+    fn fill_demo_dock(&self, active: u64, cx: &mut Context<Self>) {
+        let Some(dock) = &self.sessions.dock else { return };
+        let items = demo::sessions(&self.cards);
+        let servers = self.cards.iter().map(dock_server).collect();
+        dock.update(cx, |dock, cx| {
+            dock.set_sessions(items, Some(active), cx);
+            dock.set_servers(servers, cx);
+            dock.set_update(Some("9.9.9".into()), cx);
+            dock.set_visible(true, cx);
+        });
+    }
+
+    fn dock_event(&mut self, event: &DockEvent, cx: &mut Context<Self>) {
+        if self.arguments.demo.is_some() {
+            return match event {
+                DockEvent::Activate(id) => self.fill_demo_dock(*id, cx),
+                DockEvent::Reorder(_) | DockEvent::Placed(_) => {}
+                _ => self.tell(texts::demo(), cx),
+            };
+        }
+        let handle = |id: &u64| {
+            let index = self.sessions.position(*id)?;
+            Some(self.sessions.open[index].handle.clone())
+        };
+        match event {
+            DockEvent::Activate(id) => self.switch_to(*id, cx),
+            DockEvent::Minimize(id) => _ = handle(id).map(|handle| handle.minimize(cx)),
+            // Its end comes back here.
+            DockEvent::Close(id) => _ = handle(id).map(|handle| cx.defer(move |cx| handle.close(cx))),
+            DockEvent::Reorder(ids) => {
+                let place = |open: &Open| ids.iter().position(|id| *id == open.id);
+                self.sessions.open.sort_by_key(|open| place(open).unwrap_or(ids.len()));
+                self.show_dock(cx);
+            }
+            DockEvent::Connect(id) => self.connect_server(id, cx),
+            DockEvent::OtherComputer => self.show_launcher(Some(Tab::Servers), cx),
+            DockEvent::Placed(place) => {
+                if let Some(store) = &self.store
+                    && let Err(error) = store.set_preference(DOCK, &place.to_text())
+                {
+                    log::warn!("the place of the dock is not saved: {error}");
+                }
+            }
+            DockEvent::Restart => self.restart(cx),
+        }
+    }
+
+    // Later starts of the program.
+
+    pub(crate) fn follow_starts(&mut self, starts: Starts, cx: &mut Context<Self>) {
+        let Starts { receiver, mut lines } = starts;
+        self.receiver = Some(receiver);
+        cx.spawn(async move |this, cx| {
+            while let Some(line) = lines.recv().await {
+                if this.update(cx, |this, cx| this.start_again(line, cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn start_again(&mut self, line: Vec<String>, cx: &mut Context<Self>) {
+        let mut line = line.into_iter();
+        let folder = PathBuf::from(line.next().unwrap_or_default());
+        // The other program has checked it already.
+        let Ok(mut arguments) = Arguments::parse(line) else {
+            return;
+        };
+        log::info!("the program is started again");
+        let Some(path) = arguments.file.take().map(|file| folder.join(file)) else {
+            return self.begin(&arguments, cx);
+        };
+        // The file may be on a server that does not answer, and sessions are open.
+        let read = cx.background_executor().spawn({
+            let path = path.clone();
+            async move { read_file(&path) }
+        });
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            _ = this.update(cx, |this, cx| match read {
+                Ok(document) if arguments.edit => {
+                    this.show_file(document, path, cx);
+                    this.show_launcher(Some(Tab::General), cx);
+                }
+                Ok(document) => this.ask_about_file(document, &arguments, cx),
+                Err(error) => this.tell(&cannot_open(&error), cx),
+            });
+        })
+        .detach();
+    }
+
+    /// What a command line without a file asks for, while the program runs.
+    fn begin(&mut self, arguments: &Arguments, cx: &mut Context<Self>) {
+        if arguments.server.is_some() {
+            // Not the tabs: they may show the file of somebody else, with its gateway.
+            let mut document = self.store.as_ref().and_then(|store| store.load().ok());
+            let settings = self.settings_for(document.get_or_insert_default(), arguments);
+            let mut document = document.unwrap_or_default();
+            settings.apply_to(&mut document);
+            let attempt = Attempt {
+                settings,
+                document,
+                server: None,
+                from_file: false,
+                flags: Flags::of(arguments),
+            };
+            return self.connect_when_free(attempt, cx);
+        }
+        // For what the user starts from there. A plain start does not take `/public` away.
+        let flags = Flags::of(arguments);
+        if flags != Flags::default() {
+            self.flags = flags;
+        }
+        self.show_launcher(None, cx);
+    }
+
+    /// Whoever made the file chose where it connects, and what of this computer it shares.
+    pub(crate) fn ask_about_file(&mut self, document: Document, arguments: &Arguments, cx: &mut Context<Self>) {
+        let attempt = Attempt {
+            settings: self.settings_for(&document, arguments),
+            document,
+            server: None,
+            from_file: true,
+            flags: Flags::of(arguments),
+        };
+        let text = texts::unknown_file(&attempt.settings);
+        let done = answer(cx, |this: &mut Self, yes: Option<()>, cx| {
+            if yes.is_some() {
+                this.connect_when_free(attempt, cx);
+            }
+        });
+        dialogs::confirm(0, texts::title(), &text, done, cx);
+    }
+}
+
+fn dock_server(card: &Card) -> dock::Server {
+    let name = if card.server.title().is_empty() {
+        Settings::from_document(&card.server.document).address
+    } else {
+        card.server.title().to_owned()
+    };
+    dock::Server {
+        id: card.server.id.clone().into(),
+        name: name.into(),
+        face: face(card),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Not everything: GPUI has a `test` macro of its own.
+    use gpui_kit::{AppContext, TestAppContext};
+
+    use rdpfile::Value;
+
+    use super::{Arguments, Client, Flags};
+
+    #[gpui_kit::test]
+    fn a_later_start_waits_for_the_attempt_in_progress(cx: &mut TestAppContext) {
+        ui_kit::i18n::set_french(false);
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        client.update(cx, |client, cx| {
+            client.working = true;
+            let line = |server: &str| vec!["C:\\".into(), format!("/v:{server}"), "/f".into()];
+            client.start_again(line("a.example"), cx);
+            client.start_again(line("b.example"), cx);
+            let asked = client.sessions.waiting.iter().map(|attempt| &attempt.settings);
+            let asked: Vec<_> = asked.map(|settings| settings.address.as_str()).collect();
+            assert_eq!(asked, ["a.example", "b.example"]);
+            // It stays what it was for the main window.
+            assert!(client.arguments.server.is_none());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_later_start_takes_nothing_from_the_tabs(cx: &mut TestAppContext) {
+        ui_kit::i18n::set_french(false);
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        client.update(cx, |client, cx| {
+            client.working = true;
+            // The file of somebody else is open.
+            client
+                .document
+                .set("gatewayhostname", Value::Str("gateway.example".into()));
+            client.start_again(vec![String::new(), "/v:a.example".into(), "/admin".into()], cx);
+            let attempt = &client.sessions.waiting[0];
+            assert_eq!(attempt.settings.gateway.host, "");
+            assert!(attempt.flags == Flags::of(&Arguments::parse(["/admin".into()]).unwrap()));
+            assert!(client.flags == Flags::default(), "only for that connection");
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_file_of_a_later_start_is_in_its_folder_and_asks_first(cx: &mut TestAppContext) {
+        ui_kit::i18n::set_french(false);
+        cx.update(gpui_kit::init);
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("a.rdp"), "full address:s:srv.example\r\n").unwrap();
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        let line = |more: &[&str]| {
+            let folder = folder.path().to_string_lossy().into_owned();
+            let more = more.iter().map(|argument| (*argument).to_owned());
+            std::iter::once(folder).chain(more).collect::<Vec<_>>()
+        };
+        client.update(cx, |client, cx| client.start_again(line(&["a.rdp"]), cx));
+        cx.run_until_parked();
+        assert_eq!(cx.windows().len(), 1, "the question");
+        client.update(cx, |client, cx| {
+            assert!(!client.working && client.sessions.waiting.is_empty());
+            client.start_again(line(&["a.rdp", "/edit"]), cx);
+        });
+        cx.run_until_parked();
+        client.update(cx, |client, _| {
+            assert_eq!(client.file, Some(folder.path().join("a.rdp")));
+            assert_eq!(client.document.str("full address"), Some("srv.example"));
+        });
+    }
+}

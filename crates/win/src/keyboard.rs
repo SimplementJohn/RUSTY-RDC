@@ -20,8 +20,8 @@ use windows::{
         System::Threading::GetCurrentThreadId,
         UI::{
             Input::KeyboardAndMouse::{
-                GetKeyState, GetKeyboardLayout, GetKeyboardLayoutNameW, VIRTUAL_KEY, VK_CAPITAL, VK_CONTROL, VK_MENU,
-                VK_NUMLOCK, VK_SCROLL,
+                GetAsyncKeyState, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutNameW, VIRTUAL_KEY, VK_CAPITAL,
+                VK_CONTROL, VK_MENU, VK_NUMLOCK, VK_SCROLL,
             },
             WindowsAndMessaging::{
                 CallNextHookEx, GUI_INMENUMODE, GUI_INMOVESIZE, GUI_POPUPMENUMODE, GUI_SYSTEMMENUMODE, GUITHREADINFO,
@@ -267,6 +267,12 @@ pub fn lock_keys() -> (bool, bool, bool) {
     // SAFETY: plain query. The low bit is the light.
     let is_on = |key: VIRTUAL_KEY| unsafe { GetKeyState(key.0.into()) & 1 != 0 };
     (is_on(VK_SCROLL), is_on(VK_NUMLOCK), is_on(VK_CAPITAL))
+}
+
+/// Whether a virtual key is held now, whichever window got it.
+pub fn is_held(key: u16) -> bool {
+    // SAFETY: plain query. The high bit is the key.
+    unsafe { GetAsyncKeyState(key.into()) < 0 }
 }
 
 /// The active keyboard layout identifier, as RDP announces it (0x040C for French).

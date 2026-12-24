@@ -9,10 +9,10 @@ fn allowed(package: &str) -> Vec<&'static str> {
     match package {
         "app" => {
             let mut all = BASE.to_vec();
-            all.extend(["dialogs", "launcher", "session", "ui-kit"]);
+            all.extend(["dialogs", "dock", "launcher", "session", "ui-kit"]);
             all
         }
-        "dialogs" | "launcher" | "session" => [&BASE[..], &["ui-kit"]].concat(),
+        "dialogs" | "dock" | "launcher" | "session" => [&BASE[..], &["ui-kit"]].concat(),
         "ui-kit" => vec!["win"],
         "engine" => vec!["credentials", "rdpfile"],
         "test-server" => vec!["engine"],

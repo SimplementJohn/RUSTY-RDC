@@ -8,6 +8,7 @@ mod placement;
 mod remote;
 mod shortcuts;
 mod stats;
+mod switch;
 mod view;
 
 use std::{cell::Cell, rc::Rc};
@@ -15,6 +16,7 @@ use std::{cell::Cell, rc::Rc};
 use engine::{Event, Failure, Session};
 use gpui_kit::*;
 use rdpfile::Settings;
+use ui_kit::tile::Face;
 use win::monitors::Monitor;
 
 use remote::Remote;
@@ -29,9 +31,18 @@ pub struct Options {
     /// Whether the user wants UDP. Shown in the stats, where it can be changed for the next connection.
     pub udp: bool,
     pub set_udp: SetUdp,
+    /// The logo of the saved server.
+    pub face: Option<Face>,
+    /// To the next session, or the one before.
+    pub switch: Switch,
+    /// It went to full screen or back, or to other monitors.
+    pub arranged: Rc<dyn Fn(&mut App)>,
 }
 
 pub use placement::desktop_over;
+
+/// `true`: to the next one.
+pub type Switch = Rc<dyn Fn(bool, &mut App)>;
 
 /// Saves the choice of the user.
 pub type SetUdp = Rc<dyn Fn(bool, &mut App)>;

@@ -181,8 +181,13 @@ impl Client {
         self.show_updates(cx);
     }
 
-    /// Only from a button of the main window, so never during a session.
+    /// Never during a session.
     pub(crate) fn restart(&mut self, cx: &mut Context<Self>) {
+        if self.restart_waits(cx) {
+            return;
+        }
+        // The new version would give its start to this one.
+        self.receiver = None;
         match Paths::current().and_then(|paths| updater::restart(&paths)) {
             Ok(()) => cx.quit(),
             Err(error) => log::error!("the new version does not start: {error}"),

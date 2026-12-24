@@ -66,7 +66,12 @@ impl Client {
             if yes.is_some() {
                 choose_default_program();
             }
-            // The installed one goes on, so that the updates go to it.
+            // It would end them. The installed one is there for the next start.
+            if this.working || !this.sessions.are_over() {
+                return;
+            }
+            // The installed one goes on, so that the updates go to it. It must not give its start to this one.
+            this.receiver = None;
             match std::process::Command::new(installation.program()).spawn() {
                 Ok(_) => cx.quit(),
                 Err(error) => {

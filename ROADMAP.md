@@ -31,8 +31,8 @@ Released as an early version. The open boxes are written and wait for a check ag
 
 ## 0.5: several sessions at once
 
-- [ ] One program for every session
-- [ ] A dock at the edge of the screen to go from one to another
+- [x] One program for every session
+- [x] A dock at the edge of the screen to go from one to another
 
 ## Later
 

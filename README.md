@@ -47,6 +47,17 @@ The program has no Authenticode signature yet: Windows may show "Windows protect
 
 Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, the settings to an `.rdp` file that `mstsc` can open.
 
+### Every session, one dock
+
+![The dock at the edge of the screen](docs/images/dock.png)
+
+Open as many sessions as you like. A small **wave** at the edge of the main screen shows where the **dock** hides: bring the mouse there and it slides out. A click goes to a session, and in full screen one picture pushes the other away.
+
+- Drag a tile to change the order, right-click to minimize or disconnect
+- Drag the dock by its handle to the left or right edge, or pin it to keep it open
+- **+** opens a saved server or any other computer without leaving the session
+- `Ctrl+Alt+Left` and `Ctrl+Alt+Right` change session from the keyboard
+
 ### Three styles
 
 ![The Mica, Original and Rusty styles](docs/images/styles.png)
@@ -112,7 +123,7 @@ Drag the bar along the edge, or onto another monitor: the session follows. The b
 <details>
 <summary><b>Updates</b></summary>
 
-- Installs its own updates from GitHub, never during a session. The main window then proposes to restart, and the GitHub tab turns updates off
+- Installs its own updates from GitHub, never during a session. The main window then proposes to restart, the dock shows a dot, and the GitHub tab turns updates off
 
 <img src="docs/images/github-tab.png" alt="The GitHub tab" width="380">
 
@@ -258,6 +269,7 @@ RUSTY-RDC connects to the computers you ask for, pings them once a second while 
 - **Serveurs** : enregistrez chaque ordinateur avec un nom, une couleur, un logo ou votre image, et ses identifiants. Un clic connecte. Tapez pour chercher, glissez pour ranger, clic droit pour le reste.
 - **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. La fenêtre principale propose ensuite de redémarrer. L'onglet GitHub permet de les désactiver.
 - **Apparence** : trois styles, « Mica » (par défaut), « Original » comme `mstsc`, et « Rusty » plus grand (Mica, Mica Alt, acrylique ou uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
+- **Dock** : plusieurs sessions dans un seul programme. Une petite vague au bord de l'écran principal montre où passer la souris. Clic pour changer de session, glisser pour le mettre à gauche ou à droite, `Ctrl+Alt+Gauche` / `Droite` au clavier.
 - **Stats pour nerds** : `Ctrl+Alt+S` pendant une session, ou un clic sur l'icône de signal. Ping, paquets perdus, débit, images par seconde, transport.
 - **Barre de connexion** : faites-la glisser le long du bord ou vers un autre écran, la session suit. Le bouton à côté de l'épingle met la session sur tous les écrans, puis revient à un seul.
 - **Compiler** : installez [rustup](https://rustup.rs/) et les Build Tools de Visual Studio (« Développement Desktop en C++ »), puis lancez `cargo run -p app`. Avec `-- --demo`, l'application affiche des données fictives.

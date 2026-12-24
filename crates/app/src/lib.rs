@@ -2,24 +2,56 @@
 
 mod arguments;
 mod client;
+mod connection;
 mod demo;
 mod desktop;
 mod install;
 mod log_file;
 mod servers;
+mod sessions;
 mod texts;
 mod updates;
 mod watchdog;
 
 use gpui_kit::*;
 use rdpfile::Store;
+use tokio::sync::mpsc;
 use ui_kit::{i18n, theme};
+use win::single_instance::{self, Start};
 
 pub use arguments::{Arguments, BadArgument};
 use client::Client;
+use sessions::Starts;
 
-/// Runs until the last window closes. `store`: what we remember; `None` when the user's folder cannot be found.
+/// Of the window that takes the later starts.
+const PROGRAM: &str = "RustyRDC.SingleInstance";
+
+/// The program of the user. When it runs already, this start only tells it what to do.
+pub fn start(line: Vec<String>) {
+    let arguments = Arguments::parse(line.iter().cloned());
+    let mut starts = None;
+    if arguments.as_ref().is_ok_and(|arguments| !arguments.stands_alone()) {
+        let folder = std::env::current_dir().unwrap_or_default();
+        let line: Vec<String> = [folder.to_string_lossy().into_owned()]
+            .into_iter()
+            .chain(line)
+            .collect();
+        let (sender, lines) = mpsc::unbounded_channel();
+        match single_instance::start(PROGRAM, &line, move |line| _ = sender.send(line)) {
+            Start::Sent => return,
+            Start::Alone(receiver) => starts = receiver.map(|receiver| Starts { receiver, lines }),
+        }
+    }
+    run_with(arguments, Store::for_user().ok(), starts);
+}
+
+/// Runs until the last window closes, whatever else runs. `store`: what we remember; `None` when the user's folder cannot
+/// be found.
 pub fn run(arguments: Result<Arguments, BadArgument>, store: Option<Store>) {
+    run_with(arguments, store, None);
+}
+
+fn run_with(arguments: Result<Arguments, BadArgument>, store: Option<Store>, starts: Option<Starts>) {
     let (arguments, problem) = match arguments {
         Ok(arguments) => (arguments, None),
         Err(problem) => (Arguments::default(), Some(problem)),
@@ -53,6 +85,6 @@ pub fn run(arguments: Result<Arguments, BadArgument>, store: Option<Store>) {
         gpui_kit::init(cx);
         theme::init(cx);
         watchdog::start(cx);
-        Client::start(arguments, problem, store, cx);
+        Client::start(arguments, problem, store, starts, cx);
     });
 }
