@@ -10,7 +10,7 @@ use crate::input::Input;
 use crate::link::Link;
 use crate::route::Route;
 use crate::stats::{Measures, Target};
-use crate::worker::{Shared, Wanted, Worker};
+use crate::worker::{Shared, Worker};
 use crate::{Desktop, Framebuffer, Request, RequestError};
 
 /// Awaitable from any executor.
@@ -223,11 +223,7 @@ impl Session {
 
     /// Debounced here: call it on every window size change.
     pub fn resize(&self, width: u16, height: u16, scale: u32) {
-        let wanted = Wanted {
-            desktop: valid(width, height, scale),
-            insist: false,
-        };
-        self.shared.wanted.send_replace(Some(wanted));
+        self.shared.wanted.send_replace(Some(valid(width, height, scale)));
     }
 
     /// The user chose other monitors. A server that cannot change its desktop is connected to again.
@@ -236,7 +232,8 @@ impl Session {
             Desktop::Single { width, height, scale } => valid(width, height, scale),
             monitors @ Desktop::Monitors(_) => monitors,
         };
-        self.shared.wanted.send_replace(Some(Wanted { desktop, insist: true }));
+        self.shared.insist.store(true, Ordering::SeqCst);
+        self.shared.wanted.send_replace(Some(desktop));
     }
 
     pub fn disconnect(&self) {

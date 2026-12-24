@@ -266,8 +266,16 @@ impl Remote {
     }
 
     fn use_one_monitor(&mut self, cx: &mut Context<Self>) {
-        let monitor = self.options.monitors[0];
-        self.options.monitors.truncate(1);
+        let mut monitor = self.options.monitors[0];
+        let unplugged = !(self.options.all_monitors)()
+            .iter()
+            .any(|other| (other.left, other.top) == (monitor.left, monitor.top));
+        if unplugged {
+            // Windows has moved the window.
+            monitor = self.current_monitor().unwrap_or(monitor);
+        }
+        self.windows[0].monitor = Some(monitor);
+        self.options.monitors = vec![monitor];
         self._opening = None;
         self.placed = true;
         let side = |length: u32| u16::try_from(length).unwrap_or(u16::MAX);
@@ -280,6 +288,10 @@ impl Remote {
         self.wait_for_size((monitor.width, monitor.height), cx);
         // No longer ours, so that their end is not the end of the session.
         let others = self.windows.split_off(1);
+        if unplugged {
+            let layout = self.layout();
+            cx.spawn(async move |_, _| layout.apply()).detach();
+        }
         cx.defer(move |cx| {
             for window in others {
                 _ = window.handle.update(cx, |_, window, _| window.remove_window());
@@ -497,6 +509,8 @@ impl Remote {
     /// Disconnects, closes every window, then tells the owner. Only the first call counts.
     pub fn finish(&mut self, failure: Option<Failure>, cx: &mut Context<Self>) {
         let Some(ended) = self.ended.take() else { return };
+        // No window from here on.
+        self.placed = false;
         self._opening = None;
         self._patience = None;
         self.stats = None;

@@ -38,14 +38,6 @@ const RESIZE_DELAY: Duration = Duration::from_millis(300);
 /// Before trying again when the library's input queue is full.
 const RETRY_DELAY: Duration = Duration::from_millis(5);
 
-/// What the interface asks a running session for.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Wanted {
-    pub(crate) desktop: Desktop,
-    /// The user asked for it: also when the server has to be connected to again.
-    pub(crate) insist: bool,
-}
-
 /// What the interface and the worker share.
 #[derive(Default)]
 pub(crate) struct Shared {
@@ -53,7 +45,13 @@ pub(crate) struct Shared {
     /// An [`Event::Frame`] was sent and not taken yet.
     pub(crate) frame_sent: AtomicBool,
     pub(crate) counters: Arc<Counters>,
-    pub(crate) wanted: watch::Sender<Option<Wanted>>,
+    pub(crate) wanted: watch::Sender<Option<Desktop>>,
+    /// The user asked for it: also when the server has to be connected to again. Until it is handled.
+    pub(crate) insist: AtomicBool,
+    /// The library connected again by itself, with the desktop it was configured with.
+    reconnected: Notify,
+    /// The library connected again to change the desktop, and is configured with that one now.
+    fell_back: AtomicBool,
     input: Mutex<Input>,
     input_ready: Notify,
     connected: watch::Sender<bool>,
@@ -248,7 +246,10 @@ impl Pump {
         match event {
             RdpOutputEvent::DesktopSize(size) => self.resize(size.width.into(), size.height.into()),
             RdpOutputEvent::DesktopUpdate(update) => self.draw(&update),
-            RdpOutputEvent::Connected | RdpOutputEvent::AutoReconnected => {
+            event @ (RdpOutputEvent::Connected | RdpOutputEvent::AutoReconnected) => {
+                if matches!(event, RdpOutputEvent::AutoReconnected) {
+                    self.shared.reconnected.notify_one();
+                }
                 self.shared.set_connected(true);
                 let first = !std::mem::replace(&mut self.was_connected, true);
                 log::info!("{}", if first { "connected" } else { "connected again" });
@@ -270,6 +271,7 @@ impl Pump {
             }
             RdpOutputEvent::DisplayResizeFallback(reason) => {
                 log::info!("the server cannot change size, connecting again: {reason:?}");
+                self.shared.fell_back.store(true, Ordering::SeqCst);
                 self.shared.set_connected(false);
                 if !matches!(reason, DisplayResizeFallbackReason::ReactivationTimedOut) {
                     self.shared.fixed_size.store(true, Ordering::SeqCst);
@@ -361,32 +363,60 @@ async fn forward_input(shared: Arc<Shared>, link: Arc<Link>) {
     }
 }
 
+fn desktop_size(change: &RdpInputEvent) -> Option<(u32, u32)> {
+    match change {
+        RdpInputEvent::Resize { width, height, .. } => Some(((*width).into(), (*height).into())),
+        RdpInputEvent::MonitorLayout(layout) => Some(layout.desktop_size()),
+        _ => None,
+    }
+}
+
 async fn forward_desktop(shared: Arc<Shared>, link: Arc<Link>, mut asked: Desktop) {
+    let mut configured = asked.clone();
     let mut wanted = shared.wanted.subscribe();
     let mut connected = shared.connected.subscribe();
     // `shared` owns both senders, so waiting on them never fails.
-    while wanted.changed().await.is_ok() {
+    loop {
+        let again = tokio::select! {
+            _ = wanted.changed() => false,
+            () = shared.reconnected.notified() => true,
+        };
         while tokio::time::timeout(RESIZE_DELAY, wanted.changed()).await.is_ok() {}
+        if shared.fell_back.swap(false, Ordering::SeqCst) {
+            configured = asked.clone();
+        }
+        if again {
+            asked = configured.clone();
+        }
         let _ = connected.wait_for(|connected| *connected).await;
-        let Some(Wanted { desktop, insist }) = wanted.borrow_and_update().clone() else {
+        let insist = shared.insist.swap(false, Ordering::SeqCst);
+        let Some(desktop) = wanted.borrow_and_update().clone() else {
             continue;
         };
         if desktop == asked || (shared.fixed_size.load(Ordering::SeqCst) && !insist) {
             continue;
         }
-        loop {
-            let event = match connection::layout_change(&desktop) {
-                Ok(event) => event,
-                Err(error) => {
-                    log::warn!("cannot ask for these monitors: {error:#}");
-                    break;
-                }
-            };
-            if link.try_send(event) {
-                break;
-            }
-            sleep(RETRY_DELAY).await;
+        // A server does not answer when it has that size already, and the library would connect again in the end.
+        let has_it = again && {
+            let frame = shared.framebuffer.lock().unwrap_or_else(PoisonError::into_inner);
+            connection::layout_change(&desktop).is_ok_and(|event| desktop_size(&event) == Some(frame.size()))
+        };
+        if !has_it {
+            ask(&link, &desktop).await;
         }
         asked = desktop;
+    }
+}
+
+async fn ask(link: &Link, desktop: &Desktop) {
+    loop {
+        let event = match connection::layout_change(desktop) {
+            Ok(event) => event,
+            Err(error) => return log::warn!("cannot ask for these monitors: {error:#}"),
+        };
+        if link.try_send(event) {
+            return;
+        }
+        sleep(RETRY_DELAY).await;
     }
 }
