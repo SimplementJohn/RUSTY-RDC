@@ -7,6 +7,7 @@ mod drives;
 mod frame;
 mod gateway;
 mod group;
+mod import;
 mod message;
 mod native;
 mod parts;
@@ -74,6 +75,14 @@ pub struct GroupAnswer {
     pub file: Option<std::path::PathBuf>,
 }
 
+/// A computer another program knows.
+pub struct ImportEntry {
+    pub server: Server,
+    /// Saved here already.
+    pub known: bool,
+    pub chosen: bool,
+}
+
 pub enum PasswordChange {
     Keep,
     Replace(Zeroizing<String>),
@@ -122,6 +131,23 @@ pub fn group(
         tr("Groupe de serveurs", "Group of servers"),
         group::WIDTH,
         move |closer, window, cx| group::GroupForm::new(name, entries, file, closer, window, cx),
+        cx,
+    );
+}
+
+/// `remarks`: what was left out. Answers with the chosen computers.
+pub fn import(
+    owner: isize,
+    entries: Vec<ImportEntry>,
+    remarks: Vec<SharedString>,
+    done: Done<Vec<Server>>,
+    cx: &mut App,
+) {
+    open(
+        Closer::new(owner, done),
+        tr("Importer des serveurs", "Import servers"),
+        import::WIDTH,
+        move |closer, _, _| import::ImportForm::new(entries, remarks, closer),
         cx,
     );
 }

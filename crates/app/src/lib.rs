@@ -6,6 +6,7 @@ mod connection;
 mod demo;
 mod desktop;
 mod groups;
+mod import;
 mod install;
 mod log_file;
 mod remote;

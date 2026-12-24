@@ -40,6 +40,7 @@ fn record(launcher: &Entity<Launcher>, cx: &mut VisualTestContext) -> Rc<RefCell
                 LauncherEvent::EditServer(id) => format!("edit {id}"),
                 LauncherEvent::OrderServers(ids) => format!("order {}", ids.join(" ")),
                 LauncherEvent::AddServer => "add".into(),
+                LauncherEvent::FavoriteServer(id) => format!("favorite {id}"),
                 LauncherEvent::Restart => "restart".into(),
                 _ => "other".into(),
             });
@@ -206,6 +207,39 @@ fn searching_then_enter_connects_to_the_first_server_found(cx: &mut TestAppConte
     cx.simulate_input("srv-new.example");
     cx.simulate_keystrokes("enter");
     assert_eq!(events.borrow()[1..], ["connect to srv-new.example"]);
+}
+
+#[gpui_kit::test]
+fn a_tag_shows_its_servers_until_something_is_searched(cx: &mut TestAppContext) {
+    let (launcher, cx) = open(false, cx);
+    show_servers(&launcher, cx);
+    let mut cards = vec![
+        card("a", "A", "a.example"),
+        card("b", "B", "b.example"),
+        card("c", "C", "c.example"),
+    ];
+    cards[0].server.tags = vec!["Prod".into()];
+    cards[2].server.tags = vec!["prod".into(), "Client".into()];
+    cards[2].server.favorite = true;
+    launcher.update(cx, |launcher, cx| launcher.set_servers(cards, cx));
+    let shown = |launcher: &Launcher, search: &str| {
+        let found = launcher.found(search);
+        found.iter().map(|card| card.server.id.clone()).collect::<Vec<_>>()
+    };
+    launcher.update(cx, |launcher, _| {
+        assert_eq!(launcher.tags(), ["Client", "Prod"]);
+        assert_eq!(shown(launcher, ""), ["c", "a", "b"]);
+        launcher.tag = Some("Prod".into());
+        assert_eq!(shown(launcher, ""), ["c", "a"]);
+    });
+    cx.simulate_input("b.ex");
+    launcher.update(cx, |launcher, cx| {
+        assert_eq!(shown(launcher, "b.ex"), ["b"]);
+        assert_eq!(shown(launcher, "client"), ["c"]);
+        launcher.tag = Some("Prod".into());
+        launcher.set_servers(vec![card("b", "B", "b.example")], cx);
+        assert_eq!(launcher.tag, None);
+    });
 }
 
 #[gpui_kit::test]

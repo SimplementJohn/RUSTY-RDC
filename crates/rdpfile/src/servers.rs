@@ -15,6 +15,9 @@ const OFFERED: &str = "offered.txt";
 pub(crate) const NAME: &str = "rusty name";
 const COLOR: &str = "rusty color";
 const LOGO: &str = "rusty logo";
+const TAGS: &str = "rusty tags";
+const NOTE: &str = "rusty note";
+const FAVORITE: &str = "rusty favorite";
 const ORDER: &str = "rusty order";
 /// The value of [`LOGO`] for a picture of the user. No drawing has this name.
 const PICTURE: &str = "picture";
@@ -30,6 +33,12 @@ pub struct Server {
     /// A place in the palette.
     pub color: u8,
     pub logo: Logo,
+    /// Such as a customer. They never contain a comma.
+    pub tags: Vec<String>,
+    /// One line.
+    pub note: String,
+    /// Shown before the others.
+    pub favorite: bool,
     /// Every setting of the connection.
     pub document: Document,
 }
@@ -89,6 +98,9 @@ impl Server {
                 .and_then(|color| color.try_into().ok())
                 .unwrap_or_default(),
             logo,
+            tags: tags(document.str(TAGS).unwrap_or_default()),
+            note: document.str(NOTE).unwrap_or_default().to_owned(),
+            favorite: document.int(FAVORITE) == Some(1),
             document,
         }
     }
@@ -103,14 +115,39 @@ impl Server {
             Logo::Picture => PICTURE,
         };
         document.set(LOGO, Value::Str(logo.to_owned()));
+        // A line break ends a setting of the file.
+        let note = self.note.lines().map(str::trim).collect::<Vec<_>>().join(" ");
+        for (key, text) in [(TAGS, self.tags.join(", ")), (NOTE, note)] {
+            if text.is_empty() {
+                document.remove(key);
+            } else {
+                document.set(key, Value::Str(text));
+            }
+        }
+        if self.favorite {
+            document.set(FAVORITE, Value::Int(1));
+        } else {
+            document.remove(FAVORITE);
+        }
         document
     }
+}
+
+/// The tags of a list with commas, each once.
+pub fn tags(text: &str) -> Vec<String> {
+    let mut tags: Vec<String> = Vec::new();
+    for tag in text.split(',').map(str::trim).filter(|tag| !tag.is_empty()) {
+        if !tags.iter().any(|known| known.to_lowercase() == tag.to_lowercase()) {
+            tags.push(tag.to_owned());
+        }
+    }
+    tags
 }
 
 /// The settings alone, for a file to give away.
 pub fn without_our_keys(document: &Document) -> Document {
     let mut document = document.clone();
-    for key in [NAME, COLOR, LOGO, ORDER] {
+    for key in [NAME, COLOR, LOGO, TAGS, NOTE, FAVORITE, ORDER] {
         document.remove(key);
     }
     document
@@ -151,6 +188,17 @@ impl Store {
         let same = known.iter().find(|known| known.id == server.id).and_then(place);
         let last = known.iter().filter_map(place).max();
         self.write_server(server, same.unwrap_or(last.map_or(0, |last| last.saturating_add(1))))
+    }
+
+    /// After the others. For new ones only.
+    pub fn add_servers(&self, servers: &[Server]) -> io::Result<()> {
+        let places = self.servers();
+        let last = places.iter().filter_map(|server| server.document.int(ORDER)).max();
+        let first = last.map_or(0, |last| last.saturating_add(1));
+        for (place, server) in (first..).zip(servers) {
+            self.write_server(server, place)?;
+        }
+        Ok(())
     }
 
     /// Those that are not named stay last. Only writes the files whose place changes.
@@ -258,12 +306,16 @@ mod tests {
         saved.name = "Comptabilité".into();
         saved.color = 4;
         saved.logo = Logo::Drawn("database".into());
+        saved.tags = tags("Client A, prod,, client a ");
+        saved.note = "Le lundi\r\nfull address:s:evil.example".into();
         store.save_server(&saved).unwrap();
         let read = store.servers().remove(0);
         assert_eq!(
             (&read.id, read.title(), read.color, &read.logo),
             (&saved.id, "Comptabilité", 4, &saved.logo)
         );
+        assert_eq!(read.tags, ["Client A", "prod"]);
+        assert_eq!(read.note, "Le lundi full address:s:evil.example");
         assert_eq!(read.document.int("a key of the future"), Some(7));
         assert_eq!(Settings::from_document(&read.document).address, "srv-a.example");
         assert_eq!(without_our_keys(&read.document), saved.document);
@@ -289,6 +341,11 @@ mod tests {
         store.delete_server(&servers[0].id).unwrap();
         store.delete_server(&servers[0].id).unwrap();
         assert_eq!(titles(&store), ["C", "b.example"]);
+        store.add_servers(&["x.example", "y.example"].map(server)).unwrap();
+        assert_eq!(titles(&store), ["C", "b.example", "x.example", "y.example"]);
+        for added in &store.servers()[2..] {
+            store.delete_server(&added.id).unwrap();
+        }
         // Neither a new one nor a change takes the place of another.
         store.save_server(&server("d.example")).unwrap();
         store.save_server(&servers[1]).unwrap();

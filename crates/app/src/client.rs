@@ -559,6 +559,8 @@ impl Client {
             }
             LauncherEvent::AddServer => self.add_server(cx),
             LauncherEvent::MakeGroup => self.make_group(cx),
+            LauncherEvent::ImportServers if !demo => self.choose_lists(cx),
+            LauncherEvent::ImportServers => self.review_import(demo::import(), cx),
             LauncherEvent::EditServer(id) => {
                 if let Some(card) = self.card(id) {
                     self.edit(card, cx);
@@ -576,6 +578,7 @@ impl Client {
             LauncherEvent::ConnectServer(id) => self.connect_server(id, cx),
             LauncherEvent::DuplicateServer(id) => self.duplicate_server(id, cx),
             LauncherEvent::ExportServer(id) => self.export_server(id, cx),
+            LauncherEvent::FavoriteServer(id) => self.favorite_server(id, cx),
             LauncherEvent::DeleteServer(id) => self.delete_server(id, cx),
             LauncherEvent::OrderServers(ids) => self.order_servers(ids, cx),
             LauncherEvent::KeepServer => self.keep_server(cx),
@@ -758,11 +761,11 @@ impl Client {
     }
 
     /// `working` meanwhile: no second dialog, no connection, and the program outlives its window until the answer.
-    pub(crate) fn with_chosen_file(
+    pub(crate) fn with_chosen_file<T: 'static>(
         &mut self,
-        chosen: impl Future<Output = win::Result<Option<PathBuf>>> + 'static,
+        chosen: impl Future<Output = win::Result<Option<T>>> + 'static,
         cx: &mut Context<Self>,
-        then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
+        then: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     ) {
         if self.working {
             return;
@@ -773,7 +776,7 @@ impl Client {
             _ = this.update(cx, |this, cx| {
                 this.working = false;
                 match chosen {
-                    Ok(Some(path)) => then(this, path, cx),
+                    Ok(Some(chosen)) => then(this, chosen, cx),
                     Ok(None) => {}
                     Err(error) => {
                         log::error!("the file dialog does not open: {error}");

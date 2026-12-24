@@ -96,11 +96,15 @@ pub enum LauncherEvent {
     DuplicateServer(String),
     ExportServer(String),
     DeleteServer(String),
+    /// Marks it, or no longer.
+    FavoriteServer(String),
     /// Every id, in the new order.
     OrderServers(Vec<String>),
     AddServer,
     /// Several servers in one file.
     MakeGroup,
+    /// From the files of another program.
+    ImportServers,
     /// Saves the computer of [`Launcher::set_offer`].
     KeepServer,
     /// Back from the settings of a saved server, without saving them.
@@ -153,6 +157,8 @@ pub struct Launcher {
     busy: bool,
     servers: Vec<Card>,
     search: Entity<TextField>,
+    /// The only servers shown, while nothing is searched.
+    tag: Option<String>,
     /// Of a card.
     menu: Option<servers::Menu>,
     editing: Option<SharedString>,
@@ -211,6 +217,8 @@ impl Launcher {
         let search = cx.new(TextField::new);
         cx.subscribe(&search, |this, _, _, cx| {
             this.menu = None;
+            // A search is for every server.
+            this.tag = None;
             cx.notify();
         })
         .detach();
@@ -226,6 +234,7 @@ impl Launcher {
             busy: false,
             servers: Vec::new(),
             search,
+            tag: None,
             menu: None,
             editing: None,
             offer: None,

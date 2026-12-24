@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use gpui_kit::{prelude::FluentBuilder, *};
-use ui_kit::{i18n::tr, theme, tile::Face};
+use ui_kit::{i18n::tr, theme, tile::Face, widgets::hint_view};
 
 /// Logical pixels.
 pub const WIDTH: f32 = 520.;
@@ -377,30 +377,6 @@ fn signal(round_trip: u32, on_click: Click) -> impl IntoElement {
         .hover(|style| style.bg(theme::bar_hover()))
         .on_click(on_click)
         .tooltip(move |_, cx| hint_view(quality_text(round_trip), cx))
-}
-
-struct Hint(SharedString);
-
-fn hint_view(text: impl Into<SharedString>, cx: &mut App) -> AnyView {
-    let text = text.into();
-    cx.new(|_| Hint(text)).into()
-}
-
-impl Render for Hint {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .mt(px(8.))
-            .px(px(8.))
-            .py(px(4.))
-            .rounded(px(4.))
-            .border_1()
-            .border_color(theme::hint_border())
-            .bg(theme::hint())
-            .text_color(theme::hint_text())
-            .font_family("Segoe UI")
-            .text_size(px(12.))
-            .child(self.0.clone())
-    }
 }
 
 #[cfg(test)]

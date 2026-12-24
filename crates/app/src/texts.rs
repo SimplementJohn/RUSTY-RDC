@@ -114,6 +114,28 @@ pub fn unknown_file(settings: &Settings) -> String {
 }
 
 /// The same for several computers at once: all of them, and the most any of them asks for.
+pub fn import_error(error: &rdpfile::ImportError) -> String {
+    use rdpfile::ImportError as E;
+    match error {
+        E::Unknown => tr(
+            "ce n’est pas une liste de serveurs connue.",
+            "this is not a list of servers we know.",
+        )
+        .into(),
+        E::Encrypted => tr(
+            "le fichier entier est chiffré. Enregistrez-le à nouveau dans mRemoteNG sans le chiffrement complet.",
+            "the whole file is encrypted. Save it again in mRemoteNG without full file encryption.",
+        )
+        .into(),
+        E::TooMany => tr("il contient trop d’ordinateurs.", "it holds too many computers.").into(),
+        E::TooLarge => tr("il est trop grand.", "it is too large.").into(),
+        E::Xml(line) => {
+            tr("il est abîmé vers la ligne {}.", "it is damaged near line {}.").replace("{}", &line.to_string())
+        }
+        E::File(error) => error.to_string(),
+    }
+}
+
 pub fn unknown_group(group: &Group) -> String {
     let settings: Vec<_> = group
         .members

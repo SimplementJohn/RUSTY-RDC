@@ -8095,6 +8095,7 @@ dependencies = [
 name = "rdpfile"
 version = "0.6.0"
 dependencies = [
+ "roxmltree",
  "tempfile",
  "thiserror 2.0.24",
  "windows 0.62.2",
