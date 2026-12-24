@@ -202,6 +202,7 @@ impl Remote {
             cx.update(|cx| {
                 remote.update(cx, |remote, cx| {
                     remote.placed = true;
+                    remote.tell_arranged(cx);
                     cx.notify();
                 })
             });
@@ -333,6 +334,7 @@ impl Remote {
                 _ = window.handle.update(cx, |_, window, _| window.remove_window());
             }
         });
+        self.tell_arranged(cx);
         cx.notify();
     }
 

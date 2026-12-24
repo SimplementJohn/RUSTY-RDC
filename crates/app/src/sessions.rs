@@ -6,7 +6,7 @@ use dock::{Dock, DockEvent, Item, Place};
 use engine::Failure;
 use gpui_kit::*;
 use launcher::{Card, Tab, UpdateState};
-use rdpfile::{Logo, Settings};
+use rdpfile::{Document, Logo, Settings};
 use session::SessionHandle;
 use tokio::sync::mpsc;
 use ui_kit::{i18n::tr, tile::Face};
@@ -144,7 +144,7 @@ impl Client {
         dialogs::failure(self.owner(), &ended.host, &failure, done, cx);
     }
 
-    fn after_sessions(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn after_sessions(&mut self, cx: &mut Context<Self>) {
         if self.sessions.restart && self.sessions.are_over() && !self.working {
             self.sessions.restart = false;
             return self.restart(cx);
@@ -404,52 +404,62 @@ impl Client {
             return;
         };
         log::info!("the program is started again");
-        arguments.file = arguments.file.map(|file| folder.join(file));
-        self.begin(&arguments, cx);
+        let Some(path) = arguments.file.take().map(|file| folder.join(file)) else {
+            return self.begin(&arguments, cx);
+        };
+        // The file may be on a server that does not answer, and sessions are open.
+        let read = cx.background_executor().spawn({
+            let path = path.clone();
+            async move { read_file(&path) }
+        });
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            _ = this.update(cx, |this, cx| match read {
+                Ok(document) if arguments.edit => {
+                    this.show_file(document, path, cx);
+                    this.show_launcher(Some(Tab::General), cx);
+                }
+                Ok(document) => this.ask_about_file(document, &arguments, cx),
+                Err(error) => this.tell(&cannot_open(&error), cx),
+            });
+        })
+        .detach();
     }
 
-    /// What a command line asks for, while the program runs.
-    pub(crate) fn begin(&mut self, arguments: &Arguments, cx: &mut Context<Self>) {
-        if let Some(path) = &arguments.file {
-            let document = match read_file(path) {
-                Ok(document) => document,
-                Err(error) => return self.tell(&cannot_open(&error), cx),
-            };
-            if arguments.edit {
-                self.show_file(document, path.clone(), cx);
-                return self.show_launcher(Some(Tab::General), cx);
-            }
+    /// What a command line without a file asks for, while the program runs.
+    fn begin(&mut self, arguments: &Arguments, cx: &mut Context<Self>) {
+        if arguments.server.is_some() {
+            // Not the tabs: they may show the file of somebody else, with its gateway.
+            let mut document = self.store.as_ref().and_then(|store| store.load().ok());
+            let settings = self.settings_for(document.get_or_insert_default(), arguments);
+            let mut document = document.unwrap_or_default();
+            settings.apply_to(&mut document);
             let attempt = Attempt {
-                settings: self.settings_for(&document, arguments),
+                settings,
                 document,
                 server: None,
-                from_file: true,
+                from_file: false,
                 flags: Flags::of(arguments),
             };
-            return self.ask_about_file(attempt, cx);
+            return self.connect_when_free(attempt, cx);
         }
-        if arguments.server.is_some() {
-            let settings = self.settings_for(&self.document, arguments);
-            let mut document = self.document.clone();
-            settings.apply_to(&mut document);
-            return self.connect_when_free(
-                Attempt {
-                    settings,
-                    document,
-                    server: None,
-                    from_file: false,
-                    flags: Flags::of(arguments),
-                },
-                cx,
-            );
+        // For what the user starts from there. A plain start does not take `/public` away.
+        let flags = Flags::of(arguments);
+        if flags != Flags::default() {
+            self.flags = flags;
         }
-        // For what the user starts from there.
-        self.flags = Flags::of(arguments);
         self.show_launcher(None, cx);
     }
 
     /// Whoever made the file chose where it connects, and what of this computer it shares.
-    fn ask_about_file(&mut self, attempt: Attempt, cx: &mut Context<Self>) {
+    pub(crate) fn ask_about_file(&mut self, document: Document, arguments: &Arguments, cx: &mut Context<Self>) {
+        let attempt = Attempt {
+            settings: self.settings_for(&document, arguments),
+            document,
+            server: None,
+            from_file: true,
+            flags: Flags::of(arguments),
+        };
         let text = texts::unknown_file(&attempt.settings);
         let done = answer(cx, |this: &mut Self, yes: Option<()>, cx| {
             if yes.is_some() {
@@ -478,10 +488,13 @@ mod tests {
     // Not everything: GPUI has a `test` macro of its own.
     use gpui_kit::{AppContext, TestAppContext};
 
-    use super::{Arguments, Client};
+    use rdpfile::Value;
+
+    use super::{Arguments, Client, Flags};
 
     #[gpui_kit::test]
     fn a_later_start_waits_for_the_attempt_in_progress(cx: &mut TestAppContext) {
+        ui_kit::i18n::set_french(false);
         let client = cx.new(|_| Client::new(Arguments::default(), None));
         client.update(cx, |client, cx| {
             client.working = true;
@@ -497,7 +510,26 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_later_start_takes_nothing_from_the_tabs(cx: &mut TestAppContext) {
+        ui_kit::i18n::set_french(false);
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        client.update(cx, |client, cx| {
+            client.working = true;
+            // The file of somebody else is open.
+            client
+                .document
+                .set("gatewayhostname", Value::Str("gateway.example".into()));
+            client.start_again(vec![String::new(), "/v:a.example".into(), "/admin".into()], cx);
+            let attempt = &client.sessions.waiting[0];
+            assert_eq!(attempt.settings.gateway.host, "");
+            assert!(attempt.flags == Flags::of(&Arguments::parse(["/admin".into()]).unwrap()));
+            assert!(client.flags == Flags::default(), "only for that connection");
+        });
+    }
+
+    #[gpui_kit::test]
     fn a_file_of_a_later_start_is_in_its_folder_and_asks_first(cx: &mut TestAppContext) {
+        ui_kit::i18n::set_french(false);
         cx.update(gpui_kit::init);
         let folder = tempfile::tempdir().unwrap();
         std::fs::write(folder.path().join("a.rdp"), "full address:s:srv.example\r\n").unwrap();
@@ -513,6 +545,9 @@ mod tests {
         client.update(cx, |client, cx| {
             assert!(!client.working && client.sessions.waiting.is_empty());
             client.start_again(line(&["a.rdp", "/edit"]), cx);
+        });
+        cx.run_until_parked();
+        client.update(cx, |client, _| {
             assert_eq!(client.file, Some(folder.path().join("a.rdp")));
             assert_eq!(client.document.str("full address"), Some("srv.example"));
         });

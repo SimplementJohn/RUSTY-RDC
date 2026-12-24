@@ -43,8 +43,8 @@ pub struct Client {
     launcher_opens: bool,
     /// From "Connect" until the session opens. Windows come and go meanwhile, without ending the program.
     pub(crate) working: bool,
-    /// The gateway refused the last sign-in: a saved one is not tried again.
-    pub(crate) gateway_refused: bool,
+    /// This gateway refused the last sign-in: a saved one is not tried again.
+    pub(crate) gateway_refused: Option<String>,
     /// For the connections of the main window.
     pub(crate) flags: Flags,
     pub(crate) sessions: Sessions,
@@ -88,6 +88,7 @@ impl Client {
                 client.follow_starts(starts, cx);
             }
             client.open_first_window(problem, cx);
+            client.forget_first_line();
         });
         cx.set_global(Running { _client: client });
     }
@@ -115,7 +116,7 @@ impl Client {
             suggested_username: String::new(),
             launcher_opens: false,
             working: false,
-            gateway_refused: false,
+            gateway_refused: None,
             sessions: Sessions::default(),
             receiver: None,
         }
@@ -127,6 +128,26 @@ impl Client {
             self.leave_server(cx);
         }
         self.quit_when_done(cx);
+    }
+
+    /// A dialog of the attempt in progress may be behind a session in full screen.
+    pub(crate) fn show_pending(&self, cx: &mut Context<Self>) {
+        let mut known: Vec<isize> = self.launcher.iter().map(|launcher| launcher.hwnd).collect();
+        for open in &self.sessions.open {
+            known.extend(open.handle.windows(cx));
+        }
+        cx.defer(move |cx| {
+            let dialogs = cx
+                .windows()
+                .into_iter()
+                .filter(|window| window.downcast::<Dock>().is_none());
+            let mut dialogs: Vec<isize> = dialogs
+                .filter_map(|window| window.update(cx, |_, window, _| win::window::hwnd(window)).ok())
+                .collect();
+            dialogs.retain(|hwnd| !known.contains(hwnd));
+            cx.spawn(async move |_| dialogs.into_iter().for_each(win::foreground::bring))
+                .detach();
+        });
     }
 
     pub(crate) fn quit_when_done(&mut self, cx: &mut Context<Self>) {
@@ -193,9 +214,9 @@ impl Client {
         }
         if let Some(path) = self.arguments.file.clone() {
             match read_file(&path) {
-                Ok(_) if !self.arguments.edit => {
+                Ok(document) if !self.arguments.edit => {
                     let arguments = self.arguments.clone();
-                    return self.begin(&arguments, cx);
+                    return self.ask_about_file(document, &arguments, cx);
                 }
                 Ok(document) => {
                     self.document = document;
@@ -214,6 +235,16 @@ impl Client {
             servers::first_tab(&self.cards)
         };
         self.open_launcher(tab, warning, cx);
+    }
+
+    /// What it says is done: it is not for the windows and the connections that follow.
+    fn forget_first_line(&mut self) {
+        let arguments = &mut self.arguments;
+        if arguments.server.take().is_some() || (arguments.file.take().is_some() && !arguments.edit) {
+            self.flags = Flags::default();
+        }
+        (arguments.width, arguments.height) = (None, None);
+        (arguments.full_screen, arguments.all_monitors) = (false, false);
     }
 
     /// The settings of the document, with those of the command line on top.

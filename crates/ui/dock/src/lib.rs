@@ -137,6 +137,8 @@ impl Dock {
             focus: false,
             is_movable: false,
             is_resizable: false,
+            // It is never the active one, and must slide as smoothly.
+            inactive_frame_interval: None,
             ..Default::default()
         };
         let view = dock.clone();
@@ -190,7 +192,13 @@ impl Dock {
             _ripples: cx.spawn(async move |this, cx| {
                 loop {
                     cx.background_executor().timer(BETWEEN_RIPPLES).await;
-                    if this.update(cx, |this, cx| this.start_ripple(cx)).is_err() {
+                    let next = this.update(cx, |this, cx| {
+                        if this.visible {
+                            this.follow_monitor(cx);
+                        }
+                        this.start_ripple(cx);
+                    });
+                    if next.is_err() {
                         break;
                     }
                 }
@@ -224,12 +232,8 @@ impl Dock {
 
     /// Only while the user works with this program.
     pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
-        // A screen may have come or gone meanwhile.
-        if let Some(monitor) = win::monitors::all().first().copied().filter(|_| visible)
-            && monitor != self.monitor
-        {
-            self.monitor = monitor;
-            self.put(cx);
+        if visible {
+            self.follow_monitor(cx);
         }
         if self.visible == visible {
             return;
@@ -238,12 +242,25 @@ impl Dock {
         if visible {
             return self.show(cx);
         }
-        self.drag = None;
+        if matches!(self.drag.take(), Some(Drag::Dock { .. })) {
+            self.put(cx);
+        }
         self.set_panel(None, cx);
         self.out = Motion::at_rest(0.);
         self._mouse = None;
         let hwnd = self.hwnd;
         cx.spawn(async move |_, _| overlay::set_visible(hwnd, false)).detach();
+    }
+
+    /// A screen may have come or gone, or changed its size.
+    fn follow_monitor(&mut self, cx: &mut Context<Self>) {
+        if let Some(monitor) = win::monitors::all().first().copied()
+            && monitor != self.monitor
+        {
+            self.monitor = monitor;
+            self.put(cx);
+            cx.notify();
+        }
     }
 
     fn show(&mut self, cx: &mut Context<Self>) {
@@ -358,7 +375,9 @@ impl Dock {
                         return;
                     }
                     if this.place.pinned {
-                        this.set_panel(None, cx);
+                        if this.panel.is_some() {
+                            this.set_panel(None, cx);
+                        }
                     } else {
                         this.go_back(cx);
                     }
@@ -431,7 +450,9 @@ impl Dock {
         self._waiting = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PATIENCE).await;
             _ = this.update(cx, |this, cx| {
-                if this.drag.is_none() {
+                // Without a mouse, such as a finger, it is where it was last.
+                let left = this.mouse().is_some_and(|mouse| !this.is_near(Some(mouse)));
+                if this.drag.is_none() && !left {
                     show(this, cx);
                 }
             });

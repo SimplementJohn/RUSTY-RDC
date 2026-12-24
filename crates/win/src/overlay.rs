@@ -78,8 +78,11 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lp
 pub fn place(hwnd: isize, (left, top, width, height): Area) {
     // The frame changed: see `prepare`.
     let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_FRAMECHANGED;
-    // SAFETY: fails harmlessly on an invalid window.
-    _ = unsafe { SetWindowPos(handle(hwnd), Some(HWND_TOPMOST), left, top, width, height, flags) };
+    // Twice: on the way to a monitor of another scale, GPUI gives the window another size.
+    for _ in 0..2 {
+        // SAFETY: fails harmlessly on an invalid window.
+        _ = unsafe { SetWindowPos(handle(hwnd), Some(HWND_TOPMOST), left, top, width, height, flags) };
+    }
 }
 
 pub fn set_visible(hwnd: isize, visible: bool) {

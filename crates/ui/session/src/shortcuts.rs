@@ -67,6 +67,25 @@ impl Shortcuts {
         Action::Send
     }
 
+    /// When the window gets the keyboard: Ctrl+Alt and an arrow may be held since the session before. `is_down`: for a
+    /// virtual key.
+    pub fn resume(&mut self, is_down: impl Fn(u16) -> bool) {
+        const LEFT_CTRL: u16 = 0xa2;
+        const RIGHT_CTRL: u16 = 0xa3;
+        const LEFT_ALT: u16 = 0xa4;
+        const RIGHT_ALT: u16 = 0xa5;
+        if !self.can_switch {
+            return;
+        }
+        self.ctrl = [LEFT_CTRL, RIGHT_CTRL].map(&is_down);
+        self.alt = [LEFT_ALT, RIGHT_ALT].map(&is_down);
+        if self.ctrl.contains(&true) && self.alt.contains(&true) {
+            // Until it is released.
+            let arrows = [(0x25, LEFT), (0x27, RIGHT)];
+            self.ran = arrows.into_iter().find(|(key, _)| is_down(*key)).map(|(_, code)| code);
+        }
+    }
+
     /// When the window loses the focus: the releases go elsewhere.
     pub fn reset(&mut self) {
         *self = Self {
@@ -146,6 +165,21 @@ mod tests {
         shortcuts.key(key(CTRL, false, true));
         shortcuts.key(key(ALT, false, true));
         assert_eq!(shortcuts.key(key(RIGHT, true, true)), Action::Switch(true));
+    }
+
+    #[test]
+    fn a_held_arrow_goes_through_the_sessions_one_press_at_a_time() {
+        let mut next = Shortcuts {
+            can_switch: true,
+            ..Shortcuts::default()
+        };
+        // Left Ctrl, left Alt and Right are down since the session before.
+        next.resume(|key| [0xa2, 0xa4, 0x27].contains(&key));
+        assert_eq!(next.key(key(RIGHT, true, true)), Action::Ignore);
+        assert_eq!(next.key(key(RIGHT, true, false)), Action::Ignore);
+        assert_eq!(next.key(key(RIGHT, true, true)), Action::Switch(true));
+        next.resume(|_| false);
+        assert_eq!(next.key(key(LEFT, true, true)), Action::Send);
     }
 
     #[test]

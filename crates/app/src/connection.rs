@@ -33,7 +33,7 @@ pub(crate) struct Attempt {
 }
 
 /// What the command line asks for that no file says.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Flags {
     admin: bool,
     public: bool,
@@ -71,7 +71,8 @@ impl Client {
             server: server.cloned(),
             document: self.current_document(&settings),
             settings,
-            from_file: self.file.is_some(),
+            // The settings of a saved server are not those of the user either.
+            from_file: self.file.is_some() || self.editing.is_some(),
             flags: self.flags,
         };
         self.try_to_connect(attempt, cx);
@@ -104,7 +105,7 @@ impl Client {
 
     fn try_to_connect(&mut self, attempt: Attempt, cx: &mut Context<Self>) {
         if self.working {
-            return;
+            return self.show_pending(cx);
         }
         let settings = &attempt.settings;
         if settings.address.trim().is_empty() {
@@ -126,11 +127,13 @@ impl Client {
         self.working = false;
         self.set_busy(false, cx);
         self.refresh_environment(cx);
-        if let Some(next) = self.sessions.waiting.pop_front() {
-            return self.try_to_connect(next, cx);
+        while !self.working
+            && let Some(next) = self.sessions.waiting.pop_front()
+        {
+            self.try_to_connect(next, cx);
         }
         // The dialog that led here may still be open: its end calls this again.
-        self.quit_when_done(cx);
+        self.after_sessions(cx);
     }
 
     /// `refused`: the server did not accept the last one.
@@ -181,7 +184,10 @@ impl Client {
         if !matches!(gateway.usage, GatewayUsage::Use { .. }) || host.is_empty() {
             return self.start_session(attempt, sign_in, None, to_save, cx);
         }
-        let refused = std::mem::take(&mut self.gateway_refused);
+        let refused = self
+            .gateway_refused
+            .take()
+            .is_some_and(|refused| same_address(&refused, &host));
         if !refused {
             if let Ok(Some(saved)) = credentials::load(Kind::Gateway, &host) {
                 let saved = SignIn {
@@ -323,7 +329,7 @@ impl Client {
     }
 
     fn connected(&mut self, connection: &mut Connection, cx: &mut Context<Self>) -> SessionHandle {
-        self.gateway_refused = false;
+        self.gateway_refused = None;
         log::info!("the session opens");
         self.remember(connection, cx);
         self.hide_launcher(cx);
@@ -408,7 +414,9 @@ impl Client {
         if !connection.attempt.from_file {
             let mut settings = settings.clone();
             settings.username.clone_from(&connection.username);
-            let document = self.current_document(&settings);
+            // Not those of the tabs, which may have changed meanwhile.
+            let mut document = connection.attempt.document.clone();
+            settings.apply_to(&mut document);
             if let Err(error) = store.save(&document) {
                 log::warn!("the settings are not saved: {error}");
             }
@@ -429,9 +437,11 @@ impl Client {
                 self.find_sign_in(attempt, true, cx);
             }
             failure => {
+                let by_gateway = |failure: &Failure| failure.kind == FailureKind::Gateway;
                 self.gateway_refused = failure
                     .as_ref()
-                    .is_some_and(|failure| failure.kind == FailureKind::Gateway);
+                    .is_some_and(by_gateway)
+                    .then(|| attempt.settings.gateway.host.clone());
                 self.finish(&attempt.settings.address, failure, cx);
             }
         }
