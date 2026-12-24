@@ -95,12 +95,11 @@ fn newer(running: &str, feed: &[u8]) -> Result<Option<Release>, Error> {
 
 /// The new program, only once its signature is verified.
 pub fn download(release: &Release) -> Result<Vec<u8>, Error> {
-    let key = PUBLIC_KEY.filter(|key| !key.is_empty()).ok_or(Error::NoKey)?;
     let client = client()?;
     let signature = read(client.get(&release.signature).send()?, MAX_TEXT)?;
     let signature = String::from_utf8(signature).map_err(|_| Error::Signature)?;
     let program = read(client.get(&release.program).send()?, MAX_PROGRAM)?;
-    signature::verify(key, &release.version, ARCH, &program, &signature)?;
+    signature::verify(PUBLIC_KEY, &release.version, ARCH, &program, &signature)?;
     Ok(program)
 }
 

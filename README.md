@@ -129,7 +129,7 @@ Drag the bar along the edge, or onto another monitor: the session follows. The b
 <details>
 <summary><b>Updates</b></summary>
 
-- Installs its own updates from GitHub, never during a session. The main window then proposes to restart, the dock shows a dot, and the GitHub tab turns updates off
+- Installs its own updates from GitHub, never during a session. It restarts by itself when nobody uses it, or when you press **Restart**, the dock shows a dot, and the GitHub tab turns updates off
 
 <img src="docs/images/github-tab.png" alt="The GitHub tab" width="380">
 
@@ -274,7 +274,7 @@ RUSTY-RDC connects to the computers you ask for, pings them once a second while 
 - **Fichiers** : une fois installé, les fichiers `.rrdp` s'ouvrent avec RUSTY-RDC et portent son icône. Ils contiennent un ordinateur, comme un `.rdp`, ou un groupe. Pour les `.rdp`, Windows vous laisse choisir vous-même : bouton « Fichiers .rdp... ».
 - **Serveurs** : enregistrez chaque ordinateur avec un nom, une couleur, un logo ou votre image, et ses identifiants. Un clic connecte. Tapez pour chercher, glissez pour ranger, clic droit pour le reste.
 - **Groupes** : « Créer un groupe... » met plusieurs serveurs dans un seul fichier `.rrdp`, avec leurs couleurs et leurs logos. Un double-clic les connecte tous et remplit le dock. Jamais de mot de passe dans le fichier.
-- **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. La fenêtre principale propose ensuite de redémarrer. L'onglet GitHub permet de les désactiver.
+- **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. L'application redémarre seule quand personne ne s'en sert, ou d'un clic sur « Redémarrer ». L'onglet GitHub permet de les désactiver.
 - **Apparence** : trois styles, « Mica » (par défaut), « Original » comme `mstsc`, et « Rusty » plus grand (Mica, Mica Alt, acrylique ou uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
 - **Dock** : plusieurs sessions dans un seul programme. Une petite vague au bord de l'écran principal montre où passer la souris. Clic pour changer de session, glisser pour le mettre à gauche ou à droite, `Ctrl+Alt+Gauche` / `Droite` au clavier.
 - **Stats pour nerds** : `Ctrl+Alt+S` pendant une session, ou un clic sur l'icône de signal. Ping, paquets perdus, débit, images par seconde, transport.
