@@ -53,6 +53,7 @@ fn start(monitors: Vec<Monitor>, cx: &mut TestAppContext) -> (SessionHandle, End
             title: SharedString::from("srv-demo.example"),
             settings,
             monitors,
+            all_monitors: || self::monitors(2),
             udp: true,
             set_udp: Rc::new(|_, _| {}),
         };
@@ -103,6 +104,56 @@ fn the_connection_bar_closes_every_window(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|cx| handle.handle(Event::Ended(None), cx));
     assert_eq!(*ends.borrow(), [None]);
+}
+
+fn places(handle: &SessionHandle, cx: &mut TestAppContext) -> Vec<i32> {
+    handle.remote.read_with(cx, |remote, _| {
+        assert_eq!(remote.options.monitors.len(), remote.window_count());
+        remote.options.monitors.iter().map(|monitor| monitor.left).collect()
+    })
+}
+
+#[gpui_kit::test]
+fn a_button_uses_every_monitor_and_back(cx: &mut TestAppContext) {
+    let (handle, ends) = start(monitors(1), cx);
+    let press = |cx: &mut TestAppContext| {
+        let mut main = VisualTestContext::from_window(cx.windows()[0], cx);
+        let width = main.update(|window, _| window.viewport_size().width);
+        // After the pin. There is no signal yet.
+        main.simulate_click(point(width / 2. - px(260. - 54.), px(12.)), Modifiers::default());
+        cx.run_until_parked();
+    };
+    press(cx);
+    assert_eq!(places(&handle, cx), [0, 800]);
+    assert_eq!(cx.windows().len(), 2);
+    press(cx);
+    assert_eq!(places(&handle, cx), [0]);
+    assert_eq!(cx.windows().len(), 1);
+    assert!(ends.borrow().is_empty(), "closing the second window is not the end");
+
+    // A server that keeps one monitor would leave the others black.
+    press(cx);
+    cx.executor().advance_clock(Duration::from_secs(26));
+    cx.run_until_parked();
+    assert_eq!(places(&handle, cx), [0]);
+    assert!(ends.borrow().is_empty());
+}
+
+#[gpui_kit::test]
+fn the_main_window_goes_with_the_bar_to_another_monitor(cx: &mut TestAppContext) {
+    let go = |handle: &SessionHandle, x: i32, cx: &mut TestAppContext| {
+        cx.update(|cx| handle.remote.update(cx, |remote, cx| remote.go_to((x, 5), cx)));
+        cx.run_until_parked();
+    };
+    let (one, _ends) = start(monitors(1), cx);
+    go(&one, 900, cx);
+    assert_eq!(places(&one, cx), [800]);
+    go(&one, 5000, cx);
+    assert_eq!(places(&one, cx), [800], "no monitor there");
+
+    let (both, _ends) = start(monitors(2), cx);
+    go(&both, 900, cx);
+    assert_eq!(places(&both, cx), [800, 0], "they change places");
 }
 
 #[gpui_kit::test]

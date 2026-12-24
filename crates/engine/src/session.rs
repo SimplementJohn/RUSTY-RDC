@@ -10,7 +10,7 @@ use crate::input::Input;
 use crate::link::Link;
 use crate::route::Route;
 use crate::stats::{Measures, Target};
-use crate::worker::{Shared, Size, Worker};
+use crate::worker::{Shared, Wanted, Worker};
 use crate::{Desktop, Framebuffer, Request, RequestError};
 
 /// Awaitable from any executor.
@@ -153,9 +153,9 @@ impl Session {
         Worker {
             config,
             reconnects: connection::reconnects(&request),
-            first_size: match request.desktop {
-                Desktop::Single { width, height, scale } => Some(valid(width, height, scale)),
-                Desktop::Monitors(_) => None,
+            first_desktop: match request.desktop {
+                Desktop::Single { width, height, scale } => valid(width, height, scale),
+                monitors @ Desktop::Monitors(_) => monitors,
             },
             settings: request.settings,
             clipboards: clipboard.iter().flat_map(|c| [c.backend(), c.backend()]).collect(),
@@ -223,7 +223,20 @@ impl Session {
 
     /// Debounced here: call it on every window size change.
     pub fn resize(&self, width: u16, height: u16, scale: u32) {
-        self.shared.wanted_size.send_replace(Some(valid(width, height, scale)));
+        let wanted = Wanted {
+            desktop: valid(width, height, scale),
+            insist: false,
+        };
+        self.shared.wanted.send_replace(Some(wanted));
+    }
+
+    /// The user chose other monitors. A server that cannot change its desktop is connected to again.
+    pub fn set_desktop(&self, desktop: Desktop) {
+        let desktop = match desktop {
+            Desktop::Single { width, height, scale } => valid(width, height, scale),
+            monitors @ Desktop::Monitors(_) => monitors,
+        };
+        self.shared.wanted.send_replace(Some(Wanted { desktop, insist: true }));
     }
 
     pub fn disconnect(&self) {
@@ -231,9 +244,13 @@ impl Session {
     }
 }
 
-fn valid(width: u16, height: u16, scale: u32) -> Size {
+fn valid(width: u16, height: u16, scale: u32) -> Desktop {
     let (width, height) = connection::valid_size(width.into(), height.into());
-    (width, height, connection::valid_scale(scale))
+    Desktop::Single {
+        width,
+        height,
+        scale: connection::valid_scale(scale),
+    }
 }
 
 impl Drop for Session {

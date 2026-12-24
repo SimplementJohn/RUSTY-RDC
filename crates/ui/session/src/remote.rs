@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use engine::{Event, Failure, FailureKind, Pointer, Session};
+use engine::{Desktop, Event, Failure, FailureKind, Pointer, Session};
 use gpui_kit::*;
 use tokio::sync::mpsc;
 use win::monitors::{self, Monitor};
@@ -17,13 +17,16 @@ use crate::{
     input::Toggle,
     native::{self, Cursor, CursorImage},
     picture::Picture,
-    placement::Placement,
+    placement::{Placement, desktop_over, extent},
     stats::{Facts, History},
     view::SessionView,
 };
 
 /// A server that did not take the asked size by then will not: the picture is scaled instead.
 const RESIZE_PATIENCE: Duration = Duration::from_secs(3);
+
+/// The same for several monitors: a server without the channel for it takes a new connection.
+const MONITORS_PATIENCE: Duration = Duration::from_secs(25);
 
 /// When the desktop's size is not known yet.
 const DEFAULT_SIZE: (u32, u32) = (1024, 768);
@@ -41,6 +44,8 @@ pub struct Remote {
     bandwidth: Option<u32>,
     reconnections: u32,
     started: Instant,
+    /// This computer has several monitors.
+    several_monitors: bool,
     /// While the panel is open.
     stats: Option<OpenStats>,
     /// The first is the main one. The others exist with several monitors only.
@@ -89,7 +94,6 @@ impl Remote {
         Self {
             session,
             fullscreen: !options.monitors.is_empty(),
-            options,
             picture,
             cursor: Rc::default(),
             toggle,
@@ -98,6 +102,7 @@ impl Remote {
             bandwidth: None,
             reconnections: 0,
             started: Instant::now(),
+            several_monitors: (options.all_monitors)().len() > 1,
             stats: None,
             windows: Vec::new(),
             main_hwnd,
@@ -118,6 +123,7 @@ impl Remote {
                     }
                 }
             }),
+            options,
             // However a window goes, the session goes with it.
             _closed: cx.on_window_closed(move |cx, id| {
                 _ = this.update(cx, |remote, cx| {
@@ -135,9 +141,12 @@ impl Remote {
         } else {
             self.options.monitors.iter().copied().map(Some).collect()
         };
+        // The main one is there already when the user adds the other monitors.
+        let there = self.windows.len();
+        self.placed = false;
         let remote = cx.entity();
         self._opening = Some(cx.spawn(async move |_, cx| {
-            for (index, monitor) in monitors.into_iter().enumerate() {
+            for (index, monitor) in monitors.into_iter().enumerate().skip(there) {
                 let opened = cx.update(|cx| {
                     let options = window_options(remote.read(cx).options.title.clone());
                     let remote = remote.clone();
@@ -169,7 +178,12 @@ impl Remote {
                 let remote = remote.read(cx);
                 (remote.layout(), remote.first_window_size())
             });
-            layout.show(size);
+            if there == 0 {
+                layout.show(size);
+            } else {
+                layout.dress();
+                layout.apply();
+            }
             cx.update(|cx| {
                 remote.update(cx, |remote, cx| {
                     remote.placed = true;
@@ -198,6 +212,117 @@ impl Remote {
                 .collect(),
             fullscreen: self.fullscreen,
         }
+    }
+
+    #[cfg(test)]
+    pub fn window_count(&self) -> usize {
+        self.windows.len()
+    }
+
+    pub fn can_span(&self) -> bool {
+        self.several_monitors
+    }
+
+    /// Where the main window is, among the monitors of this computer.
+    fn current_monitor(&self) -> Option<Monitor> {
+        let found = monitors::of_window(self.windows.first()?.hwnd)?;
+        let same = |monitor: &Monitor| (monitor.left, monitor.top) == (found.left, found.top);
+        Some((self.options.all_monitors)().into_iter().find(same).unwrap_or(found))
+    }
+
+    /// The session on every monitor of this computer, or only on the one with the connection bar.
+    pub fn toggle_all_monitors(&mut self, cx: &mut Context<Self>) {
+        if !self.placed || !self.fullscreen {
+            return;
+        }
+        if self.spans() {
+            return self.use_one_monitor(cx);
+        }
+        let mut all = (self.options.all_monitors)();
+        self.several_monitors = all.len() > 1;
+        let Some(current) = self.windows[0].monitor.or_else(|| self.current_monitor()) else {
+            return;
+        };
+        cx.notify();
+        if !self.several_monitors {
+            return;
+        }
+        // The main window stays where it is.
+        all.sort_by_key(|monitor| (monitor.left, monitor.top) != (current.left, current.top));
+        self.session.set_desktop(desktop_over(&all));
+        self.windows[0].monitor = Some(all[0]);
+        self.options.monitors = all;
+        self.fixed_size = false;
+        self.open_windows(cx);
+        self._patience = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(MONITORS_PATIENCE).await;
+            _ = this.update(cx, |remote, cx| {
+                if remote.spans() && remote.picture.size() != extent(&remote.options.monitors) {
+                    log::warn!("the server does not use every monitor, back to one");
+                    remote.use_one_monitor(cx);
+                }
+            });
+        }));
+    }
+
+    fn use_one_monitor(&mut self, cx: &mut Context<Self>) {
+        let monitor = self.options.monitors[0];
+        self.options.monitors.truncate(1);
+        self._opening = None;
+        self.placed = true;
+        let side = |length: u32| u16::try_from(length).unwrap_or(u16::MAX);
+        self.session.set_desktop(Desktop::Single {
+            width: side(monitor.width),
+            height: side(monitor.height),
+            scale: monitor.scale,
+        });
+        self.asked = Some((monitor.width, monitor.height, monitor.scale));
+        self.wait_for_size((monitor.width, monitor.height), cx);
+        // No longer ours, so that their end is not the end of the session.
+        let others = self.windows.split_off(1);
+        cx.defer(move |cx| {
+            for window in others {
+                _ = window.handle.update(cx, |_, window, _| window.remove_window());
+            }
+        });
+        cx.notify();
+    }
+
+    /// The user drags the connection bar: once the mouse is on another monitor, the main window goes there.
+    pub fn follow_mouse(&mut self, cx: &mut Context<Self>) {
+        if let Some(mouse) = monitors::mouse() {
+            self.go_to(mouse, cx);
+        }
+    }
+
+    pub fn go_to(&mut self, point: (i32, i32), cx: &mut Context<Self>) {
+        if !self.placed || !self.fullscreen {
+            return;
+        }
+        let current = self.windows[0].monitor.or_else(|| self.current_monitor());
+        if current.is_none_or(|current| current.contains(point)) {
+            return;
+        }
+        if self.spans() {
+            // They change places.
+            let Some(other) = self.options.monitors.iter().position(|monitor| monitor.contains(point)) else {
+                return;
+            };
+            self.options.monitors.swap(0, other);
+            for index in [0, other] {
+                self.windows[index].monitor = Some(self.options.monitors[index]);
+            }
+        } else {
+            let all = (self.options.all_monitors)();
+            let Some(target) = all.into_iter().find(|monitor| monitor.contains(point)) else {
+                return;
+            };
+            self.windows[0].monitor = Some(target);
+            self.options.monitors = vec![target];
+        }
+        let layout = self.layout();
+        cx.spawn(async move |_, _| layout.apply()).detach();
+        cx.notify();
     }
 
     /// One desktop over several monitors.
@@ -311,6 +436,13 @@ impl Remote {
             return;
         }
         self.fullscreen = !self.fullscreen;
+        self.several_monitors = (self.options.all_monitors)().len() > 1;
+        if self.fullscreen && !self.spans() {
+            // The window may have been moved to another monitor meanwhile.
+            let monitor = self.current_monitor();
+            self.windows[0].monitor = monitor;
+            self.options.monitors = monitor.into_iter().collect();
+        }
         let layout = self.layout();
         cx.spawn(async move |_, _| layout.apply()).detach();
         cx.notify();
@@ -327,17 +459,21 @@ impl Remote {
             self.asked = asked;
             let side = |length: u32| u16::try_from(length).unwrap_or(u16::MAX);
             self.session.resize(side(client.0), side(client.1), scale);
-            self._patience = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(RESIZE_PATIENCE).await;
-                _ = this.update(cx, |remote, cx| {
-                    remote.fixed_size = !remote.fills(client);
-                    cx.notify();
-                });
-            }));
+            self.wait_for_size(client, cx);
         }
         if self.fills(client) {
             self.fixed_size = false;
         }
+    }
+
+    fn wait_for_size(&mut self, client: (u32, u32), cx: &mut Context<Self>) {
+        self._patience = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(RESIZE_PATIENCE).await;
+            _ = this.update(cx, |remote, cx| {
+                remote.fixed_size = !remote.fills(client);
+                cx.notify();
+            });
+        }));
     }
 
     /// The protocol only knows even widths.
@@ -402,8 +538,8 @@ struct Layout {
 }
 
 impl Layout {
-    fn show(&self, size: (u32, u32)) {
-        let Some((&(main, monitor), others)) = self.windows.split_first() else {
+    fn dress(&self) {
+        let Some((&(main, _), others)) = self.windows.split_first() else {
             return;
         };
         for (hwnd, _) in &self.windows {
@@ -412,6 +548,13 @@ impl Layout {
         for (hwnd, _) in others {
             native::set_owner(*hwnd, main);
         }
+    }
+
+    fn show(&self, size: (u32, u32)) {
+        let Some(&(main, monitor)) = self.windows.first() else {
+            return;
+        };
+        self.dress();
         native::place(main, size, monitor.map(|monitor| (monitor.left, monitor.top)));
         if self.fullscreen {
             self.apply();
@@ -422,11 +565,7 @@ impl Layout {
     fn apply(&self) {
         for (index, &(hwnd, monitor)) in self.windows.iter().enumerate() {
             if self.fullscreen {
-                // A single window may have been moved to another monitor meanwhile.
-                let monitor = match monitor {
-                    Some(monitor) if self.windows.len() > 1 => Some(monitor),
-                    _ => monitors::of_window(hwnd),
-                };
+                let monitor = monitor.or_else(|| monitors::of_window(hwnd));
                 if let Some(Monitor {
                     left,
                     top,
@@ -439,6 +578,10 @@ impl Layout {
                 }
             } else if index == 0 {
                 win::window::leave_fullscreen(hwnd);
+                if let Some(monitor) = monitor {
+                    // The bar may have taken it to another one than it came from.
+                    native::bring_to(hwnd, (monitor.left, monitor.top));
+                }
             }
             if index > 0 {
                 native::set_visible(hwnd, self.fullscreen);

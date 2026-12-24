@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use ironrdp::displaycontrol::pdu::{DeviceScaleFactor, DisplayControlMonitorLayout, MonitorLayoutEntry};
 use ironrdp::pdu::gcc::{
     ClientMonitorData, ClientMonitorExtendedData, ConnectionType, ExtendedMonitorInfo, Monitor, MonitorFlags,
     MonitorOrientation,
@@ -11,6 +12,7 @@ use ironrdp::pdu::rdp::capability_sets::MajorPlatformType;
 use ironrdp::pdu::rdp::client_info::PerformanceFlags;
 use ironrdp_cfg::{AudioMode, DriveRedirection, RemoteGuardMode};
 use ironrdp_client::config::{AudioQualityMode, ClipboardType, Config, ConfigBuilder, TransportKind};
+use ironrdp_client::rdp::RdpInputEvent;
 use ironrdp_propertyset::PropertySet;
 use ironrdp_tls::{CertificateValidation, CertificateValidationCallback};
 use rdpfile::{
@@ -355,6 +357,37 @@ fn with_monitors(builder: ConfigBuilder, monitors: &[DesktopMonitor]) -> Result<
         .with_monitor_extended_layout(ClientMonitorExtendedData {
             extended_monitors_info: extended,
         }))
+}
+
+/// For a session that is running.
+pub(crate) fn layout_change(desktop: &Desktop) -> anyhow::Result<RdpInputEvent> {
+    let monitors = match desktop {
+        Desktop::Single { width, height, scale } => {
+            return Ok(RdpInputEvent::Resize {
+                width: *width,
+                height: *height,
+                scale_factor: *scale,
+                physical_size: None,
+            });
+        }
+        Desktop::Monitors(monitors) => monitors,
+    };
+    let entries = monitors.iter().map(|monitor| {
+        let entry = if monitor.primary {
+            MonitorLayoutEntry::new_primary(monitor.width, monitor.height)
+        } else {
+            MonitorLayoutEntry::new_secondary(monitor.width, monitor.height)
+        }?;
+        let scale = valid_scale(monitor.scale);
+        entry
+            .with_position(monitor.left, monitor.top)?
+            .with_device_scale_factor(DeviceScaleFactor::from_desktop_scale_factor(scale))
+            .with_desktop_scale_factor(scale)
+    });
+    let entries = entries.collect::<Result<Vec<_>, _>>()?;
+    Ok(RdpInputEvent::MonitorLayout(DisplayControlMonitorLayout::new(
+        &entries,
+    )?))
 }
 
 #[cfg(test)]

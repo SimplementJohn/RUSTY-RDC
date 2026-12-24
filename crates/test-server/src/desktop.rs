@@ -98,6 +98,11 @@ impl RdpServerDisplay for Desktop {
         }))
     }
 
+    /// How many the client may ask for.
+    async fn monitor_count(&mut self) -> u32 {
+        16
+    }
+
     fn request_layout(&mut self, layout: DisplayControlMonitorLayout) {
         let (width, height) = layout.desktop_size();
         let (Ok(width), Ok(height)) = (u16::try_from(width), u16::try_from(height)) else {

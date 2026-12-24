@@ -24,10 +24,14 @@ pub struct Options {
     pub settings: Settings,
     /// Full screen monitors: one, or all of them with `use multimon`. Empty for a window.
     pub monitors: Vec<Monitor>,
+    /// Every monitor of this computer, when asked.
+    pub all_monitors: fn() -> Vec<Monitor>,
     /// Whether the user wants UDP. Shown in the stats, where it can be changed for the next connection.
     pub udp: bool,
     pub set_udp: SetUdp,
 }
+
+pub use placement::desktop_over;
 
 /// Saves the choice of the user.
 pub type SetUdp = Rc<dyn Fn(bool, &mut App)>;

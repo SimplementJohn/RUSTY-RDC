@@ -1,5 +1,6 @@
 //! A session window on the local test server:
-//! `session [size=1280x720] [rate=30] [full] [multi] [drop=SECONDS] [rtt=MS] [input] [en]`.
+//! `session [size=1280x720] [rate=30] [full] [multi] [halves] [drop=SECONDS] [rtt=MS] [input] [en]`.
+//! `halves`: takes the two halves of the monitor for two monitors.
 //! `rate`: pictures a second. `drop`: cuts the connection after a while. `rtt`: a made-up round trip, which this server
 //! does not measure. `input`: prints what the server receives.
 
@@ -10,6 +11,18 @@ use gpui_kit::*;
 use rdpfile::{Authentication, Document, Settings};
 use session::{Options, SessionHandle};
 use test_server::{PASSWORD, TestServer, USERNAME};
+use win::monitors::Monitor;
+
+fn halves() -> Vec<Monitor> {
+    let mut left = win::monitors::all()[0];
+    left.width /= 2;
+    let right = Monitor {
+        left: left.width as i32,
+        primary: false,
+        ..left
+    };
+    vec![left, right]
+}
 
 fn main() -> anyhow::Result<()> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -29,7 +42,8 @@ fn main() -> anyhow::Result<()> {
     let round_trip = value("rtt").map(str::parse).transpose()?;
     let print_input = has("input");
 
-    let mut monitors = win::monitors::all();
+    let all_monitors = if has("halves") { halves } else { win::monitors::all };
+    let mut monitors = all_monitors();
     if !has("multi") {
         monitors.truncate(usize::from(has("full")));
     }
@@ -44,19 +58,7 @@ fn main() -> anyhow::Result<()> {
             height: monitor.height as u16,
             scale: monitor.scale,
         },
-        _ => Desktop::Monitors(
-            monitors
-                .iter()
-                .map(|monitor| DesktopMonitor {
-                    left: monitor.left,
-                    top: monitor.top,
-                    width: monitor.width,
-                    height: monitor.height,
-                    primary: monitor.primary,
-                    scale: monitor.scale,
-                })
-                .collect(),
-        ),
+        _ => session::desktop_over(&monitors),
     };
 
     // The test server ignores the size the client wants at first.
@@ -114,6 +116,7 @@ fn main() -> anyhow::Result<()> {
                             title: "srv-demo.example".into(),
                             settings: settings.clone(),
                             monitors: monitors.clone(),
+                            all_monitors,
                             udp: true,
                             set_udp: Rc::new(|_, _| {}),
                         };

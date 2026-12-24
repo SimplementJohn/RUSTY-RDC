@@ -21,6 +21,10 @@ pub struct Bar {
     since: Option<Instant>,
     /// When to slide away, while the mouse is elsewhere.
     leaves: Option<Instant>,
+    /// Its middle, as a part of the window's width.
+    place: f32,
+    /// While the user drags it: from its middle to the mouse.
+    grabbed: Option<f32>,
 }
 
 impl Default for Bar {
@@ -30,6 +34,8 @@ impl Default for Bar {
             shown: true,
             since: None,
             leaves: None,
+            place: 0.5,
+            grabbed: None,
         }
     }
 }
@@ -45,10 +51,40 @@ impl Bar {
         self.leaves = None;
     }
 
+    fn middle(&self, window_width: f32) -> f32 {
+        let half = WIDTH.min(window_width) / 2.;
+        (self.place * window_width).clamp(half, window_width - half)
+    }
+
+    /// Its left edge.
+    pub fn left(&self, window_width: f32) -> f32 {
+        self.middle(window_width) - WIDTH.min(window_width) / 2.
+    }
+
+    pub fn grab(&mut self, x: f32, window_width: f32) {
+        self.grabbed = Some(x - self.middle(window_width));
+    }
+
+    pub fn is_grabbed(&self) -> bool {
+        self.grabbed.is_some()
+    }
+
+    pub fn drag(&mut self, x: f32, window_width: f32) {
+        if let Some(grabbed) = self.grabbed {
+            self.place = (x - grabbed) / window_width.max(1.);
+            // Back from outside, the bar follows at once.
+            self.place = self.middle(window_width) / window_width.max(1.);
+        }
+    }
+
+    pub fn release(&mut self) {
+        self.grabbed = None;
+    }
+
     /// The mouse moved to this place, in logical pixels. Returns whether to call [`Self::update`] after a while, given
     /// by [`Self::leaves_in`].
     pub fn mouse_move(&mut self, x: f32, y: f32, window_width: f32, now: Instant) -> bool {
-        let over = self.shown && y < HEIGHT && (x - window_width / 2.).abs() <= WIDTH / 2.;
+        let over = self.shown && y < HEIGHT && (x - self.middle(window_width)).abs() <= WIDTH / 2.;
         if over || y < 1. {
             self.leaves = None;
             let returns = !self.shown;
@@ -131,22 +167,41 @@ fn quality_text(round_trip: u32) -> String {
 
 type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
+type Press = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut App)>;
+
 pub struct Actions {
     pub pin: Click,
     pub stats: Click,
+    /// The left button went down on the title.
+    pub grab: Press,
+    /// `None` on a computer with one monitor.
+    pub all_monitors: Option<Click>,
     pub minimize: Click,
     pub restore: Click,
     pub close: Click,
 }
 
-/// `round_trip`: `None` before the first measure.
-pub fn draw(
-    title: SharedString,
-    round_trip: Option<u32>,
-    pinned: bool,
-    position: f32,
-    actions: Actions,
-) -> impl IntoElement {
+pub struct Look {
+    pub title: SharedString,
+    /// `None` before the first measure.
+    pub round_trip: Option<u32>,
+    pub pinned: bool,
+    /// See [`Bar::position`].
+    pub position: f32,
+    /// See [`Bar::left`].
+    pub left: f32,
+    pub on_all_monitors: bool,
+}
+
+pub fn draw(look: Look, actions: Actions) -> impl IntoElement {
+    let Look {
+        title,
+        round_trip,
+        pinned,
+        position,
+        left,
+        on_all_monitors,
+    } = look;
     let button = |id: &'static str, glyph: &'static str, hint: &'static str, danger: bool, on_click: Click| {
         div()
             .id(id)
@@ -191,10 +246,8 @@ pub fn draw(
     div()
         .absolute()
         .top(px((position - 1.) * HEIGHT))
-        .left_0()
-        .right_0()
-        .flex()
-        .justify_center()
+        .left(px(left))
+        .max_w_full()
         .child(
             div()
                 .id("connection-bar")
@@ -212,9 +265,17 @@ pub fn draw(
                 .font_family("Segoe UI")
                 .text_size(px(12.))
                 .child(pin)
+                .children(
+                    actions
+                        .all_monitors
+                        .map(|on_click| monitors_button(on_all_monitors, on_click)),
+                )
                 .children(round_trip.map(|round_trip| signal(round_trip, actions.stats)))
                 .child(
                     div()
+                        .h_full()
+                        .line_height(px(HEIGHT))
+                        .on_mouse_down(MouseButton::Left, actions.grab)
                         .flex_1()
                         .min_w_0()
                         .px(px(8.))
@@ -237,6 +298,56 @@ pub fn draw(
                     actions.restore,
                 ))
                 .child(button("close", "\u{e8bb}", tr("Fermer", "Close"), true, actions.close)),
+        )
+}
+
+/// Two screens, one over the other. Filled while the session is on all of them.
+fn monitors_button(on: bool, on_click: Click) -> impl IntoElement {
+    let screen = || {
+        div()
+            .absolute()
+            .w(px(12.))
+            .h(px(9.))
+            .rounded(px(1.))
+            .border_1()
+            .border_color(theme::on_bar())
+            .bg(if on { theme::on_bar() } else { theme::bar() })
+    };
+    let hint = if on {
+        tr("N’utiliser que cet écran", "Use this monitor only")
+    } else {
+        tr("Utiliser tous les écrans", "Use all monitors")
+    };
+    div()
+        .id("all-monitors")
+        .flex_none()
+        .h_full()
+        .w(px(36.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(on, |button| button.bg(theme::bar_hover()))
+        .hover(|style| style.bg(theme::bar_hover()))
+        .active(|style| style.opacity(0.8))
+        .tooltip(move |_, cx| hint_view(hint, cx))
+        .on_click(on_click)
+        .child(
+            div()
+                .relative()
+                .w(px(18.))
+                .h(px(16.))
+                .child(screen().top_0().left_0().when(on, |screen| screen.opacity(0.55)))
+                .child(screen().top(px(4.)).left(px(5.)).border_color(theme::on_bar()))
+                // Its foot.
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(14.))
+                        .left(px(8.))
+                        .w(px(6.))
+                        .h(px(1.))
+                        .bg(theme::on_bar()),
+                ),
         )
 }
 
@@ -291,7 +402,7 @@ impl Render for Hint {
 #[cfg(test)]
 mod tests {
     // Not everything: GPUI has a `test` macro of its own.
-    use super::{Bar, Duration, Instant, SLIDE, STAY, quality};
+    use super::{Bar, Duration, Instant, SLIDE, STAY, WIDTH, quality};
 
     const WINDOW: f32 = 1920.;
     const MIDDLE: f32 = WINDOW / 2.;
@@ -365,6 +476,29 @@ mod tests {
         bar.show(false, back + SLIDE * 3 / 4);
         let position = bar.position(back + SLIDE * 3 / 4);
         assert!((position - 0.75).abs() < 0.01, "{position}");
+    }
+
+    #[test]
+    fn it_follows_the_mouse_and_stays_in_the_window() {
+        let mut bar = Bar::default();
+        assert_eq!(bar.left(WINDOW), MIDDLE - WIDTH / 2.);
+        bar.drag(300., WINDOW);
+        assert_eq!(bar.left(WINDOW), MIDDLE - WIDTH / 2., "nobody holds it");
+        bar.grab(MIDDLE + 20., WINDOW);
+        bar.drag(MIDDLE + 120., WINDOW);
+        assert_eq!(bar.left(WINDOW).round(), MIDDLE - WIDTH / 2. + 100.);
+        bar.drag(9000., WINDOW);
+        assert_eq!(bar.left(WINDOW).round(), WINDOW - WIDTH);
+        bar.drag(-9000., WINDOW);
+        assert_eq!(bar.left(WINDOW).round(), 0.);
+        bar.release();
+        assert!(!bar.is_grabbed());
+
+        // The mouse is on it where it is now, not in the middle.
+        bar.toggle_pin();
+        assert!(!bar.mouse_move(10., 5., WINDOW, Instant::now()));
+        assert!(bar.mouse_move(MIDDLE, 5., WINDOW, Instant::now()), "it may leave");
+        assert_eq!(bar.left(300.), 0., "a window smaller than the bar");
     }
 
     #[test]

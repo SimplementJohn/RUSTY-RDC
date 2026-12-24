@@ -19,11 +19,12 @@ use tokio::sync::{Notify, mpsc, watch};
 use tokio::time::sleep;
 
 use crate::certificate::Trust;
+use crate::connection;
 use crate::devices::Devices;
 use crate::input::Input;
 use crate::link::Link;
 use crate::stats::Counters;
-use crate::{Event, Failure, FailureKind, Framebuffer, Pointer, Rect, failure};
+use crate::{Desktop, Event, Failure, FailureKind, Framebuffer, Pointer, Rect, failure};
 
 /// Events waiting for us. The library waits when it is full, so it also bounds the memory.
 const OUTPUT_CAPACITY: usize = 64;
@@ -37,8 +38,13 @@ const RESIZE_DELAY: Duration = Duration::from_millis(300);
 /// Before trying again when the library's input queue is full.
 const RETRY_DELAY: Duration = Duration::from_millis(5);
 
-/// Width, height, scale.
-pub(crate) type Size = (u16, u16, u32);
+/// What the interface asks a running session for.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Wanted {
+    pub(crate) desktop: Desktop,
+    /// The user asked for it: also when the server has to be connected to again.
+    pub(crate) insist: bool,
+}
 
 /// What the interface and the worker share.
 #[derive(Default)]
@@ -47,7 +53,7 @@ pub(crate) struct Shared {
     /// An [`Event::Frame`] was sent and not taken yet.
     pub(crate) frame_sent: AtomicBool,
     pub(crate) counters: Arc<Counters>,
-    pub(crate) wanted_size: watch::Sender<Option<Size>>,
+    pub(crate) wanted: watch::Sender<Option<Wanted>>,
     input: Mutex<Input>,
     input_ready: Notify,
     connected: watch::Sender<bool>,
@@ -72,7 +78,7 @@ pub(crate) struct Worker {
     pub(crate) config: Config,
     pub(crate) reconnects: Option<u32>,
     /// `None` with several monitors.
-    pub(crate) first_size: Option<Size>,
+    pub(crate) first_desktop: Desktop,
     pub(crate) settings: Settings,
     /// Made on the interface's thread. One for each client the session may use.
     pub(crate) clipboards: Vec<Box<dyn CliprdrBackendFactory + Send>>,
@@ -109,7 +115,11 @@ impl Worker {
 
     async fn run(mut self) -> Option<Failure> {
         tokio::spawn(forward_input(self.shared.clone(), self.link.clone()));
-        tokio::spawn(forward_size(self.shared.clone(), self.link.clone(), self.first_size));
+        tokio::spawn(forward_desktop(
+            self.shared.clone(),
+            self.link.clone(),
+            self.first_desktop.clone(),
+        ));
         let devices = Devices::new(&self.settings).unwrap_or_else(|error| {
             log::warn!("no device is redirected: {error:#}");
             None
@@ -283,6 +293,7 @@ impl Pump {
                 let server_error = self.server_error.lock().unwrap_or_else(PoisonError::into_inner).take();
                 self.failure = failure::termination(&result, server_error);
             }
+            RdpOutputEvent::MonitorLayoutRejected => log::warn!("the server refuses these monitors"),
             _ => {}
         }
     }
@@ -350,29 +361,32 @@ async fn forward_input(shared: Arc<Shared>, link: Arc<Link>) {
     }
 }
 
-async fn forward_size(shared: Arc<Shared>, link: Arc<Link>, mut asked: Option<Size>) {
-    let mut wanted = shared.wanted_size.subscribe();
+async fn forward_desktop(shared: Arc<Shared>, link: Arc<Link>, mut asked: Desktop) {
+    let mut wanted = shared.wanted.subscribe();
     let mut connected = shared.connected.subscribe();
     // `shared` owns both senders, so waiting on them never fails.
     while wanted.changed().await.is_ok() {
         while tokio::time::timeout(RESIZE_DELAY, wanted.changed()).await.is_ok() {}
         let _ = connected.wait_for(|connected| *connected).await;
-        if shared.fixed_size.load(Ordering::SeqCst) {
-            return;
-        }
-        let size = *wanted.borrow_and_update();
-        let Some((width, height, scale_factor)) = size.filter(|_| size != asked) else {
+        let Some(Wanted { desktop, insist }) = wanted.borrow_and_update().clone() else {
             continue;
         };
-        asked = size;
-        let resize = || RdpInputEvent::Resize {
-            width,
-            height,
-            scale_factor,
-            physical_size: None,
-        };
-        while !link.try_send(resize()) {
+        if desktop == asked || (shared.fixed_size.load(Ordering::SeqCst) && !insist) {
+            continue;
+        }
+        loop {
+            let event = match connection::layout_change(&desktop) {
+                Ok(event) => event,
+                Err(error) => {
+                    log::warn!("cannot ask for these monitors: {error:#}");
+                    break;
+                }
+            };
+            if link.try_send(event) {
+                break;
+            }
             sleep(RETRY_DELAY).await;
         }
+        asked = desktop;
     }
 }
