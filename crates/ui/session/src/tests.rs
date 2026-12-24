@@ -157,6 +157,29 @@ fn the_main_window_goes_with_the_bar_to_another_monitor(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
+fn the_bar_pulled_down_makes_a_window(cx: &mut TestAppContext) {
+    let (handle, ends) = start(monitors(2), cx);
+    let pull = |y: i32, cx: &mut TestAppContext| {
+        let pulled = cx.update(|cx| handle.remote.update(cx, |remote, cx| remote.pull_to((900, y), cx)));
+        cx.run_until_parked();
+        (pulled, handle.remote.read_with(cx, |remote, _| remote.fullscreen))
+    };
+    assert_eq!(pull(30, cx), (false, true), "along the top it only slides");
+    assert_eq!(pull(60, cx), (true, false));
+    assert_eq!(pull(90, cx), (false, false), "once");
+
+    // Maximized, it is full screen on every monitor again. A second time changes nothing.
+    for _ in 0..2 {
+        let toggle = handle.remote.read_with(cx, |remote, _| remote.toggle.clone());
+        toggle.send(crate::input::Toggle::Maximized).unwrap();
+        cx.run_until_parked();
+        assert!(handle.remote.read_with(cx, |remote, _| remote.fullscreen));
+    }
+    assert_eq!(places(&handle, cx).len(), 2);
+    assert!(ends.borrow().is_empty());
+}
+
+#[gpui_kit::test]
 fn a_window_removed_by_the_program_ends_the_session(cx: &mut TestAppContext) {
     let (_handle, ends) = start(vec![], cx);
     cx.windows()[0]
@@ -215,10 +238,7 @@ fn the_picture_is_scaled_when_the_server_does_not_follow(cx: &mut TestAppContext
     };
 
     desktop(client.0 / 2, client.1 / 2, cx);
-    assert_eq!(scale(cx), 1., "the server still has time");
-    cx.executor().advance_clock(Duration::from_secs(4));
-    cx.run_until_parked();
-    assert_eq!(scale(cx), 2.);
+    assert_eq!(scale(cx), 2., "the whole desktop is in view at once");
     desktop(client.0, client.1, cx);
     assert_eq!(scale(cx), 1.);
 }

@@ -9,26 +9,28 @@ use std::{
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::{
     Win32::{
-        Foundation::{HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         Graphics::Dwm::{
             DWM_SYSTEMBACKDROP_TYPE, DWMSBT_AUTO, DWMSBT_MAINWINDOW, DWMSBT_TABBEDWINDOW, DWMSBT_TRANSIENTWINDOW,
             DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmExtendFrameIntoClientArea,
             DwmSetWindowAttribute,
         },
+        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint},
         UI::{
             Controls::MARGINS,
             HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
-            Input::KeyboardAndMouse::EnableWindow,
+            Input::KeyboardAndMouse::{EnableWindow, GetKeyState, ReleaseCapture, VK_LBUTTON},
             Shell::ShellExecuteW,
             WindowsAndMessaging::{
                 CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetClientRect, GetPropW,
-                GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, ICON_BIG, ICON_SMALL, IsIconic, IsZoomed,
-                RemovePropW, SM_CXICON, SM_CXSMICON, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL,
-                SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
-                SendMessageW, SetForegroundWindow, SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos,
-                ShowWindow, WINDOWPLACEMENT, WM_DPICHANGED, WM_NCCALCSIZE, WM_NCDESTROY, WM_SETICON, WNDPROC,
-                WS_CAPTION, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE,
-                WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME,
+                GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, HTCAPTION, ICON_BIG, ICON_SMALL, IsIconic,
+                IsZoomed, PostMessageW, RemovePropW, SC_MOVE, SM_CXICON, SM_CXSMICON, SM_CYCAPTION, SW_HIDE,
+                SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+                SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetForegroundWindow, SetPropW,
+                SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_DPICHANGED,
+                WM_NCCALCSIZE, WM_NCDESTROY, WM_SETICON, WM_SYSCOMMAND, WNDPROC, WS_CAPTION, WS_EX_CLIENTEDGE,
+                WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
+                WS_THICKFRAME, WS_VISIBLE,
             },
         },
     },
@@ -150,6 +152,12 @@ struct Fullscreen {
     non_rude: HANDLE,
 }
 
+impl Fullscreen {
+    fn was_maximized(&self) -> bool {
+        self.placement.showCmd == SW_SHOWMAXIMIZED.0 as u32
+    }
+}
+
 /// A window whose procedure is replaced by [`procedure`], from its first full screen until its end.
 ///
 /// Not SetWindowSubclass: Windows only finds it for programs whose manifest asks for the version 6 common controls,
@@ -200,9 +208,81 @@ pub fn enter_fullscreen(hwnd: isize, bounds: (i32, i32, u32, u32)) {
     move_to(hwnd, bounds);
 }
 
-/// Restores what [`enter_fullscreen`] replaced.
+/// Restores what [`enter_fullscreen`] replaced. A window that was maximized gets its normal size: maximizing it is what
+/// made it full screen.
 pub fn leave_fullscreen(hwnd: isize) {
-    let Some(state) = fullscreen_state(hwnd) else { return };
+    let Some(state) = restore_frame(hwnd) else { return };
+    let hwnd = handle(hwnd);
+    if state.was_maximized() {
+        refresh_frame(hwnd);
+        let normal = WINDOWPLACEMENT {
+            showCmd: SW_SHOWNORMAL.0 as u32,
+            ..state.placement
+        };
+        // SAFETY: the structure is complete, Windows filled it.
+        _ = unsafe { SetWindowPlacement(hwnd, &normal) };
+    } else {
+        move_to(hwnd, state.rect);
+        // Changing to a monitor of another scale makes the window resize itself during the first move.
+        move_to(hwnd, state.rect);
+    }
+}
+
+/// Leaves full screen as a maximized window does when its title bar is dragged down: a window under the mouse, which
+/// Windows goes on moving until the button is released. Call it outside of any message handling.
+pub fn pull_out(hwnd: isize, mouse: (i32, i32)) {
+    let Some(state) = restore_frame(hwnd) else { return };
+    let point = POINT { x: mouse.0, y: mouse.1 };
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `cbSize` is set. On failure the work area stays empty, and the window as large as it was.
+    let caption = unsafe {
+        _ = GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &mut info);
+        GetSystemMetricsForDpi(SM_CYCAPTION, GetDpiForWindow(handle(hwnd)).max(96))
+    };
+    let normal = if state.was_maximized() {
+        state.placement.rcNormalPosition
+    } else {
+        state.rect
+    };
+    let rect = under_mouse(normal, state.bounds, info.rcWork, mouse, caption);
+    let hwnd = handle(hwnd);
+    move_to(hwnd, rect);
+    // As in `leave_fullscreen`.
+    move_to(hwnd, rect);
+    // SAFETY: plain calls. The message is posted: Windows moves the window in a message loop of its own.
+    unsafe {
+        if GetKeyState(VK_LBUTTON.0.into()) < 0 {
+            _ = ReleaseCapture();
+            let command = WPARAM((SC_MOVE | HTCAPTION) as usize);
+            let place = LPARAM(((mouse.1 as u16 as isize) << 16) | mouse.0 as u16 as isize);
+            _ = PostMessageW(Some(hwnd), WM_SYSCOMMAND, command, place);
+        }
+    }
+}
+
+/// The size of `normal`, but smaller than the work area, with the mouse on the title bar as far along it as it was
+/// along `bounds`.
+fn under_mouse(normal: RECT, bounds: RECT, work: RECT, mouse: (i32, i32), caption: i32) -> RECT {
+    let side = |length: i32, room: i32| if room > 0 { length.min(room * 9 / 10) } else { length };
+    let width = side(normal.right - normal.left, work.right - work.left);
+    let height = side(normal.bottom - normal.top, work.bottom - work.top);
+    let along = (mouse.0 - bounds.left) as f32 / (bounds.right - bounds.left).max(1) as f32;
+    let left = mouse.0 - (width as f32 * along.clamp(0.1, 0.8)) as i32;
+    let top = mouse.1 - caption / 2;
+    RECT {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+    }
+}
+
+/// The first half of leaving full screen.
+fn restore_frame(hwnd: isize) -> Option<Fullscreen> {
+    let state = fullscreen_state(hwnd)?;
     set_fullscreen_state(hwnd, None);
     let hwnd = handle(hwnd);
     // SAFETY: plain window calls, harmless when they fail.
@@ -213,23 +293,13 @@ pub fn leave_fullscreen(hwnd: isize) {
         if !state.non_rude.is_invalid() {
             _ = SetPropW(hwnd, NON_RUDE, Some(state.non_rude));
         }
-        SetWindowLongPtrW(hwnd, GWL_STYLE, state.style & !(WS_MAXIMIZE.0 as isize));
+        // Full screen may have begun before the window was first shown.
+        let now = GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_VISIBLE.0 as isize;
+        let before = state.style & !((WS_MAXIMIZE | WS_VISIBLE).0 as isize);
+        SetWindowLongPtrW(hwnd, GWL_STYLE, before | now);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, state.extended_style);
-        if state.placement.showCmd == SW_SHOWMAXIMIZED.0 as u32 {
-            refresh_frame(hwnd);
-            // The size to restore to first, then maximized.
-            let normal = WINDOWPLACEMENT {
-                showCmd: SW_SHOWNORMAL.0 as u32,
-                ..state.placement
-            };
-            _ = SetWindowPlacement(hwnd, &normal);
-            _ = SetWindowPlacement(hwnd, &state.placement);
-        } else {
-            move_to(hwnd, state.rect);
-            // Changing to a monitor of another scale makes the window resize itself during the first move.
-            move_to(hwnd, state.rect);
-        }
     }
+    Some(state)
 }
 
 fn current_state(hwnd: HWND, bounds: RECT) -> Option<Fullscreen> {
@@ -425,7 +495,7 @@ fn is_web_address(url: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use windows::Win32::UI::WindowsAndMessaging::{WM_GETICON, WS_OVERLAPPEDWINDOW};
+    use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWNA, WM_GETICON, WS_OVERLAPPEDWINDOW};
 
     use super::*;
     use crate::test_window::TestWindow;
@@ -482,6 +552,64 @@ mod tests {
         assert!(!unsafe { GetPropW(hwnd, NON_RUDE) }.is_invalid());
         assert!(fullscreen_state(window.hwnd()).is_none());
         leave_fullscreen(window.hwnd());
+        assert_eq!(window_rect(hwnd).unwrap(), rect);
+    }
+
+    #[test]
+    fn full_screen_before_it_is_shown_does_not_hide_it_later() {
+        let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
+        for leave in [leave_fullscreen, |hwnd| pull_out(hwnd, (400, 60))] {
+            // SAFETY: the test window is alive.
+            _ = unsafe { ShowWindow(handle(window.hwnd()), SW_HIDE) };
+            enter_fullscreen(window.hwnd(), (0, 0, 800, 600));
+            // SAFETY: as above.
+            _ = unsafe { ShowWindow(handle(window.hwnd()), SW_SHOWNA) };
+            leave(window.hwnd());
+            assert_ne!(style(&window) & WS_VISIBLE.0, 0);
+        }
+    }
+
+    #[test]
+    fn pulled_out_it_is_a_window_under_the_mouse() {
+        let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
+        let hwnd = handle(window.hwnd());
+        set_client_size(window.hwnd(), 400, 300);
+        let (rect, original) = (window_rect(hwnd).unwrap(), style(&window));
+        enter_fullscreen(window.hwnd(), (0, 0, 800, 600));
+        pull_out(window.hwnd(), (400, 60));
+        let pulled = window_rect(hwnd).unwrap();
+        assert_eq!(style(&window), original);
+        assert_eq!(pulled.right - pulled.left, rect.right - rect.left);
+        assert_eq!(pulled.left + (pulled.right - pulled.left) / 2, 400);
+        assert!((30..60).contains(&pulled.top), "{}", pulled.top);
+        assert!(fullscreen_state(window.hwnd()).is_none());
+    }
+
+    #[test]
+    fn a_window_as_large_as_the_screen_is_pulled_out_smaller() {
+        let screen = RECT {
+            left: 1920,
+            top: 0,
+            right: 3840,
+            bottom: 1080,
+        };
+        let pulled = under_mouse(screen, screen, screen, (3830, 50), 30);
+        assert_eq!((pulled.right - pulled.left, pulled.bottom - pulled.top), (1728, 972));
+        assert_eq!(pulled.top, 35);
+        assert!(pulled.left < 3830 && pulled.right > 3830);
+    }
+
+    #[test]
+    fn a_maximized_window_comes_back_with_its_normal_size() {
+        let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
+        let hwnd = handle(window.hwnd());
+        let rect = window_rect(hwnd).unwrap();
+        // SAFETY: the test window is alive.
+        _ = unsafe { ShowWindow(hwnd, SW_SHOWMAXIMIZED) };
+        enter_fullscreen(window.hwnd(), (0, 0, 800, 600));
+        leave_fullscreen(window.hwnd());
+        // SAFETY: as above.
+        assert!(!unsafe { IsZoomed(hwnd) }.as_bool());
         assert_eq!(window_rect(hwnd).unwrap(), rect);
     }
 

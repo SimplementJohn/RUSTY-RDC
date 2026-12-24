@@ -1,13 +1,13 @@
 use windows::{
     Win32::{
-        Foundation::{HWND, LPARAM, POINT, RECT},
+        Foundation::{HWND, LPARAM, RECT},
         Graphics::Gdi::{
             EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
             MonitorFromWindow,
         },
         UI::{
             HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
-            WindowsAndMessaging::{GetCursorPos, MONITORINFOF_PRIMARY, USER_DEFAULT_SCREEN_DPI},
+            WindowsAndMessaging::{MONITORINFOF_PRIMARY, USER_DEFAULT_SCREEN_DPI},
         },
     },
     core::BOOL,
@@ -51,14 +51,6 @@ pub fn all() -> Vec<Monitor> {
 pub fn of_window(hwnd: isize) -> Option<Monitor> {
     // SAFETY: an invalid window gives a null monitor or the nearest one.
     describe(unsafe { MonitorFromWindow(HWND(hwnd as *mut _), MONITOR_DEFAULTTONEAREST) })
-}
-
-/// Where the mouse is in the virtual screen.
-pub fn mouse() -> Option<(i32, i32)> {
-    let mut position = POINT::default();
-    // SAFETY: the output is valid. It fails while another desktop, such as the lock screen, has the input.
-    unsafe { GetCursorPos(&mut position) }.ok()?;
-    Some((position.x, position.y))
 }
 
 fn sort(monitors: &mut [Monitor]) {

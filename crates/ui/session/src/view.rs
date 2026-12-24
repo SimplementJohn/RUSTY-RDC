@@ -103,7 +103,14 @@ impl SessionView {
         if let Some(bar) = self.bar.as_mut().filter(|bar| bar.is_grabbed()) {
             if event.pressed_button == Some(MouseButton::Left) {
                 bar.drag(event.position.x.as_f32(), width);
-                self.remote.update(cx, |remote, cx| remote.follow_mouse(cx));
+                let place = physical(event.position, window);
+                let pulled = self.remote.update(cx, |remote, cx| {
+                    let mouse = remote.on_screen(place);
+                    mouse.is_some_and(|mouse| remote.pull_to(mouse, cx))
+                });
+                if pulled {
+                    bar.release();
+                }
                 return cx.notify();
             }
             // The release went to another program.
@@ -169,12 +176,17 @@ impl SessionView {
                 });
                 window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble {
-                        _ = released.update(cx, |view, _| {
-                            if let Some(bar) = &mut view.bar {
+                        let (x, y) = physical(event.position, window);
+                        _ = released.update(cx, |view, cx| {
+                            if let Some(bar) = view.bar.as_mut().filter(|bar| bar.is_grabbed()) {
                                 bar.release();
+                                view.remote.update(cx, |remote, cx| {
+                                    if let Some(mouse) = remote.on_screen((x, y)) {
+                                        remote.go_to(mouse, cx);
+                                    }
+                                });
                             }
                         });
-                        let (x, y) = physical(event.position, window);
                         input.mouse_up(button(event.button), x, y);
                     }
                 });
@@ -205,7 +217,11 @@ impl SessionView {
             stats: Box::new(cx.listener(|view, _, _, cx| {
                 view.remote.update(cx, |remote, cx| remote.toggle_stats(cx));
             })),
-            grab: Box::new(cx.listener(|view, event: &MouseDownEvent, window, _| {
+            grab: Box::new(cx.listener(|view, event: &MouseDownEvent, window, cx| {
+                // As on a title bar.
+                if event.click_count == 2 {
+                    return view.remote.update(cx, |remote, cx| remote.toggle_fullscreen(cx));
+                }
                 if let Some(bar) = &mut view.bar {
                     bar.grab(event.position.x.as_f32(), window.viewport_size().width.as_f32());
                 }
@@ -319,7 +335,7 @@ impl Render for SessionView {
             let session = remote.session.clone();
             remote.picture.refresh(&session, window, cx);
             if index == 0 {
-                remote.follow_window(client, (scale_factor * 100.).round() as u32, cx);
+                remote.follow_window(client, (scale_factor * 100.).round() as u32);
             }
             (remote.placement(index, client), remote.reconnecting.is_none())
         });
