@@ -199,6 +199,16 @@ impl Session {
         self.shared.input(Input::ctrl_alt_del);
     }
 
+    /// Presses these keys together. Each is `(extended, scancode)`.
+    pub fn chord(&self, keys: &[(bool, u8)]) {
+        self.shared.input(|input| input.chord(keys));
+    }
+
+    /// Types a text. Returns whether it was sent: never a part of it.
+    pub fn text(&self, text: &str) -> bool {
+        self.shared.input(|input| input.text(text))
+    }
+
     /// Releases every key and button held, when the window loses the focus.
     pub fn release_all(&self) {
         self.shared.input(Input::release_all);

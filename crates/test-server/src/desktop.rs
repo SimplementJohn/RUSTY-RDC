@@ -25,6 +25,7 @@ impl RdpServerInputHandler for Input {
         let (scancode, extended, pressed) = match event {
             KeyboardEvent::Pressed { code, extended, .. } => (code, extended, true),
             KeyboardEvent::Released { code, extended, .. } => (code, extended, false),
+            KeyboardEvent::UnicodePressed(character) => return record(&self.0, Seen::Character(character)),
             _ => return,
         };
         record(

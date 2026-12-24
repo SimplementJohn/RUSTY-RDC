@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gpui_kit::*;
 use ui_kit::{i18n::tr, theme};
 
-use crate::{Button, Dock, DockEvent, button_hint, geometry::Area};
+use crate::{Button, Dock, DockEvent, Remote, button_hint, geometry::Area};
 
 const ROW: f32 = 34.;
 const PAD: f32 = 6.;
@@ -23,6 +23,8 @@ pub(crate) enum Panel {
     Menu {
         id: u64,
         open: bool,
+        /// The remote computer listens.
+        connected: bool,
     },
     /// The saved servers, and any other computer.
     Servers,
@@ -53,7 +55,14 @@ impl Panel {
     pub fn height(&self, servers: usize) -> f32 {
         match self {
             Self::Preview { picture, .. } => 2. * PAD + 38. + picture.as_ref().map_or(0., |_| PICTURE.1 + 6.),
-            Self::Menu { open, .. } => 2. * PAD + if *open { 3. } else { 2. } * ROW,
+            Self::Menu { open, connected, .. } => {
+                let rows = match (open, connected) {
+                    (false, _) => 2.,
+                    (true, false) => 3.,
+                    (true, true) => 9.,
+                };
+                2. * PAD + rows * ROW
+            }
             Self::Servers => 2. * PAD + (servers.min(MOST) + 1) as f32 * ROW,
             Self::Hint(_) => 32.,
         }
@@ -122,7 +131,7 @@ impl Dock {
                 });
                 vec![div().child(texts).children(picture).into_any_element()]
             }
-            Panel::Menu { id, open } => {
+            Panel::Menu { id, open, connected } => {
                 let id = *id;
                 let action = |place: usize, code, text, event: fn(u64) -> DockEvent, cx: &mut Context<Self>| {
                     row(("action", place), glyph(code), text)
@@ -144,11 +153,58 @@ impl Dock {
                         ),
                     ]
                 } else {
-                    vec![
+                    let mut rows = vec![
                         action(0, "\u{e7b5}", tr("Afficher", "Show"), DockEvent::Activate, cx),
                         action(1, "\u{e921}", tr("Réduire", "Minimize"), DockEvent::Minimize, cx),
                         action(2, "\u{e8bb}", tr("Déconnecter", "Disconnect"), DockEvent::Close, cx),
-                    ]
+                    ];
+                    if *connected {
+                        rows.extend([
+                            action(
+                                3,
+                                "\u{e9d9}",
+                                tr("Gestionnaire des tâches", "Task Manager"),
+                                |id| DockEvent::Remote(id, Remote::TaskManager),
+                                cx,
+                            ),
+                            action(
+                                4,
+                                "\u{e92e}",
+                                tr("Ctrl+Alt+Suppr", "Ctrl+Alt+Del"),
+                                |id| DockEvent::Remote(id, Remote::CtrlAltDel),
+                                cx,
+                            ),
+                            action(
+                                5,
+                                "\u{e72e}",
+                                tr("Verrouiller", "Lock"),
+                                |id| DockEvent::Remote(id, Remote::Lock),
+                                cx,
+                            ),
+                            action(
+                                6,
+                                "\u{e7f4}",
+                                tr("Passer à 60 images/s...", "Go to 60 fps..."),
+                                |id| DockEvent::Remote(id, Remote::Smooth),
+                                cx,
+                            ),
+                            action(
+                                7,
+                                "\u{e777}",
+                                tr("Redémarrer le PC distant...", "Restart the remote PC..."),
+                                |id| DockEvent::Remote(id, Remote::Restart),
+                                cx,
+                            ),
+                            action(
+                                8,
+                                "\u{e7e8}",
+                                tr("Éteindre le PC distant...", "Shut down the remote PC..."),
+                                |id| DockEvent::Remote(id, Remote::ShutDown),
+                                cx,
+                            ),
+                        ]);
+                    }
+                    rows
                 }
             }
             Panel::Servers => {

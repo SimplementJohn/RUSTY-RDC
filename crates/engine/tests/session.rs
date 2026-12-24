@@ -252,6 +252,30 @@ fn keys_and_mouse_reach_the_server() {
 }
 
 #[test]
+fn a_text_reaches_the_server_whole_and_in_order() {
+    let server = TestServer::start(640, 480, 0).unwrap();
+    let client = Client::connected(&server);
+    let text = r#"reg add "HKLM\é" /d 15"#;
+    assert!(client.session.text(text));
+    client.session.chord(&[(true, 0x5b), (false, 0x13)]);
+    assert!(!client.session.text(&"x".repeat(2000)));
+    let last = Seen::Key {
+        scancode: 0x5b,
+        extended: true,
+        pressed: false,
+    };
+    let seen = wait_for(&server, |seen| *seen == last);
+    let typed: Vec<u16> = seen
+        .iter()
+        .filter_map(|seen| match seen {
+            Seen::Character(character) => Some(*character),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(String::from_utf16(&typed).unwrap(), text);
+}
+
+#[test]
 fn only_the_last_size_of_a_resized_window_is_asked() {
     let server = TestServer::start(800, 600, 10).unwrap();
     let mut client = Client::connected(&server);

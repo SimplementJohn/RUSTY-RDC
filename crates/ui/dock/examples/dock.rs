@@ -69,6 +69,7 @@ fn main() {
                 let (id, items) = (*id, items.clone());
                 dock.update(cx, |dock, cx| dock.set_sessions(items, Some(id), cx));
             }
+            DockEvent::Remote(..) => {}
             DockEvent::Minimize(id) => println!("minimize {id}"),
             DockEvent::Close(id) => println!("close {id}"),
             DockEvent::Reorder(ids) => println!("order {ids:?}"),

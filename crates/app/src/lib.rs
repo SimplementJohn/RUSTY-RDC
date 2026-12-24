@@ -8,6 +8,7 @@ mod desktop;
 mod groups;
 mod install;
 mod log_file;
+mod remote;
 mod servers;
 mod sessions;
 mod texts;

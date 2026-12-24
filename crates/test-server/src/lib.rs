@@ -28,6 +28,8 @@ pub enum Seen {
         extended: bool,
         pressed: bool,
     },
+    /// The press of a character: UTF-16.
+    Character(u16),
     MouseMove {
         x: u16,
         y: u16,
