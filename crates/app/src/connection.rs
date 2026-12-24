@@ -374,7 +374,7 @@ impl Client {
         let face = self.face_of(member, server.as_deref());
         let this = cx.weak_entity();
         let options = session::Options {
-            title: format!("{name} - {}", texts::title()).into(),
+            title: texts::session_title(&name).into(),
             settings,
             monitors: std::mem::take(&mut connection.monitors),
             all_monitors: win::monitors::all,

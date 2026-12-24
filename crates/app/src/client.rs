@@ -14,7 +14,9 @@ use win::{monitors::Monitor, single_instance::Receiver};
 use crate::{
     arguments::{Arguments, BadArgument},
     connection::Flags,
-    demo, desktop, install, log_file,
+    demo, desktop,
+    groups::{self, Shown},
+    install, log_file,
     servers::{self, Editing},
     sessions::{Sessions, Starts},
     texts, updates,
@@ -435,13 +437,19 @@ impl Client {
         }
     }
 
-    /// Its title follows the language.
-    pub(crate) fn rename_launcher(&self, cx: &mut Context<Self>) {
-        let Some(launcher) = &self.launcher else { return };
-        let window = launcher.window;
+    /// The titles follow the language.
+    pub(crate) fn rename_windows(&self, cx: &mut Context<Self>) {
+        let launcher = self.launcher.as_ref().map(|launcher| launcher.window);
+        let open = self.sessions.open.iter();
+        let sessions: Vec<_> = open.map(|open| (open.handle.clone(), open.name.clone())).collect();
         // The click that chose the language is still being handled there.
         cx.defer(move |cx| {
-            _ = window.update(cx, |_, window, _| window.set_window_title(texts::title()));
+            if let Some(launcher) = launcher {
+                _ = launcher.update(cx, |_, window, _| window.set_window_title(texts::title()));
+            }
+            for (session, name) in sessions {
+                session.set_title(texts::session_title(&name).into(), cx);
+            }
         });
     }
 
@@ -766,13 +774,13 @@ impl Client {
             };
             return self.write_server_file(server, true, cx);
         }
-        let (extra, count) = self.savable(cx);
+        let (shown, count) = self.savable(cx);
         if count < 2 {
             return self.save_computer_as(cx);
         }
         // One `.rdp` file cannot hold them: the user may mean all of them.
         let done = answer(cx, move |this: &mut Self, format: Option<Format>, cx| match format {
-            Some(Format::Every(_)) => this.make_group_with(extra, cx),
+            Some(Format::Every(_)) => this.make_group_with(shown, cx),
             Some(_) => {
                 let title = tr("Enregistrer sous", "Save As");
                 let chosen = win::dialogs::save_for_windows(this.owner(), title, this.file.clone());
@@ -783,14 +791,37 @@ impl Client {
         dialogs::format(self.owner(), vec![Format::Every(count), Format::Windows], done, cx);
     }
 
-    /// The computer of the tabs if it is not a saved server, and how many there are with those.
-    pub(crate) fn savable(&self, cx: &App) -> (Option<rdpfile::Server>, usize) {
+    /// What the tabs show, unless it is exactly a saved server, and how many computers there are with those.
+    pub(crate) fn savable(&self, cx: &App) -> (Option<Shown>, usize) {
         let settings = self.settings(cx);
-        let saved = |card: &Card| same_address(card.server.address(), &settings.address);
-        let is_new = !settings.address.trim().is_empty() && !self.cards.iter().any(saved);
-        let extra = is_new.then(|| rdpfile::Server::new(self.current_document(&settings)));
-        let count = self.cards.len() + usize::from(is_new);
-        (extra, count)
+        if settings.address.trim().is_empty() {
+            return (None, self.cards.len());
+        }
+        let document = self.current_document(&settings);
+        let mut is_saved = false;
+        for card in &self.cards {
+            let saved = Settings::from_document(&card.server.document);
+            let mut asked = settings.clone();
+            // The tabs only suggest the name.
+            if asked.username.trim().is_empty() {
+                asked.username.clone_from(&saved.username);
+            }
+            if same_address(&saved.address, &asked.address) {
+                asked.address.clone_from(&saved.address);
+            }
+            if asked == saved {
+                return (None, self.cards.len());
+            }
+            let mut asked_document = document.clone();
+            asked.apply_to(&mut asked_document);
+            is_saved |= groups::is_same(&card.server.document, &asked_document);
+        }
+        let shown = Shown {
+            server: rdpfile::Server::new(document),
+            // The same connection with other settings: the user sees it, and does not get it twice unasked.
+            chosen: !is_saved,
+        };
+        (Some(shown), self.cards.len() + usize::from(!is_saved))
     }
 
     fn save_computer_as(&mut self, cx: &mut Context<Self>) {

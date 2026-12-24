@@ -15,7 +15,9 @@ use ui_kit::{
 
 use crate::{
     client::{Client, answer, same_address},
-    demo, texts,
+    demo,
+    groups::Shown,
+    texts,
 };
 
 /// The tabs of the launcher show the settings of a saved server.
@@ -273,12 +275,13 @@ impl Client {
             );
             return self.tell(text, cx);
         }
+        let count = self.cards.len() + usize::from(self.card(&server.id).is_none());
         let done = answer(cx, |this: &mut Self, format: Option<Format>, cx| {
             let Some(format) = format else { return };
             let owner = this.owner();
             let title = tr("Enregistrer le serveur", "Save the server");
             match format {
-                Format::Every(_) => this.make_group(cx),
+                Format::Every(_) => this.make_group_with(Some(Shown { server, chosen: true }), cx),
                 Format::Rusty => {
                     let suggested = Some(dialogs::file_name(server.title(), "rrdp").into());
                     let chosen = win::dialogs::save_group(owner, title, suggested);
@@ -298,8 +301,8 @@ impl Client {
             }
         });
         let mut choices = vec![Format::Rusty, Format::Windows];
-        if or_every && self.cards.len() > 1 {
-            choices.insert(0, Format::Every(self.cards.len()));
+        if or_every && count > 1 {
+            choices.insert(0, Format::Every(count));
         }
         dialogs::format(self.owner(), choices, done, cx);
     }

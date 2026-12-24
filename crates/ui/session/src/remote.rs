@@ -154,6 +154,14 @@ impl Remote {
         }
     }
 
+    pub fn set_title(&mut self, title: SharedString, cx: &mut Context<Self>) {
+        for window in &self.windows {
+            _ = window.handle.update(cx, |_, window, _| window.set_window_title(&title));
+        }
+        self.options.title = title;
+        cx.notify();
+    }
+
     pub fn open_windows(&mut self, cx: &mut Context<Self>) {
         let monitors: Vec<_> = if self.options.monitors.is_empty() {
             vec![None]

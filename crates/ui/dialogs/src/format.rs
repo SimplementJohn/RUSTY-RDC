@@ -1,6 +1,7 @@
 //! Which kind of file to write: ours, with the look of the server, or the one every Remote Desktop program reads.
 
 use gpui_kit::*;
+use rdpfile::Group;
 use ui_kit::{
     i18n::tr,
     theme,
@@ -28,11 +29,18 @@ impl FormatForm {
         let (id, title, lines) = match format {
             Format::Every(count) => (
                 "every",
-                tr(
-                    "Mes {} serveurs dans un fichier (.rrdp)",
-                    "My {} servers in one file (.rrdp)",
-                )
-                .replace("{}", &count.to_string()),
+                if count > Group::MAX_MEMBERS {
+                    tr(
+                        "Jusqu’à {} serveurs dans un fichier (.rrdp)",
+                        "Up to {} servers in one file (.rrdp)",
+                    )
+                } else {
+                    tr(
+                        "Mes {} serveurs dans un fichier (.rrdp)",
+                        "My {} servers in one file (.rrdp)",
+                    )
+                }
+                .replace("{}", &count.min(Group::MAX_MEMBERS).to_string()),
                 [
                     tr(
                         "Vous choisissez lesquels. Garde les noms, couleurs et logos.",

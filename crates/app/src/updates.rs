@@ -234,8 +234,11 @@ impl Client {
         if let Some(Err(error)) = self.store.as_ref().map(|store| store.set_preference(LANGUAGE, code)) {
             log::warn!("the language is not saved: {error}");
         }
-        self.translate_installation(cx);
-        self.rename_launcher(cx);
+        // The demo changes nothing on this computer.
+        if self.arguments.demo.is_none() {
+            self.translate_installation(cx);
+        }
+        self.rename_windows(cx);
         self.show_dock(cx);
     }
 

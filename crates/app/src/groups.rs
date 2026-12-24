@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use dialogs::{GroupAnswer, GroupEntry};
 use gpui_kit::*;
+use launcher::Card;
 use rdpfile::{Document, Group, Logo, Member, Server, Settings};
 use ui_kit::tile::{Decoded, Face};
 
@@ -25,7 +26,7 @@ fn decoded(member: &Member) -> Option<ui_kit::tile::Picture> {
 
 /// Whether the password of a saved server may serve for a computer of a file: the same user, on the same computer,
 /// reached and checked in the same way.
-fn is_same(saved: &Document, asked: &Document) -> bool {
+pub(crate) fn is_same(saved: &Document, asked: &Document) -> bool {
     let [saved, asked] = [saved, asked].map(Settings::from_document);
     same_address(&saved.address, &asked.address)
         && saved.username.eq_ignore_ascii_case(&asked.username)
@@ -33,27 +34,56 @@ fn is_same(saved: &Document, asked: &Document) -> bool {
         && saved.authentication == asked.authentication
 }
 
+/// What the tabs show, for a group of the saved servers.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Shown {
+    pub server: Server,
+    pub chosen: bool,
+}
+
+/// The saved servers for a new group. What the tabs show replaces the server that is being changed, or comes first.
+/// More of them than a file can hold: the user chooses from none.
+fn with_shown(cards: &[Card], shown: Option<Shown>) -> Vec<(Server, bool)> {
+    let mut servers: Vec<_> = cards.iter().map(|card| (card.server.clone(), true)).collect();
+    if let Some(shown) = shown {
+        match servers.iter_mut().find(|(server, _)| server.id == shown.server.id) {
+            Some((server, _)) => *server = shown.server,
+            None => servers.insert(0, (shown.server, shown.chosen)),
+        }
+    }
+    if servers.iter().filter(|(_, chosen)| *chosen).count() > Group::MAX_MEMBERS {
+        servers.iter_mut().for_each(|(_, chosen)| *chosen = false);
+    }
+    servers
+}
+
 impl Client {
     pub(crate) fn make_group(&mut self, cx: &mut Context<Self>) {
         self.make_group_with(None, cx);
     }
 
-    /// With a computer that is not saved.
-    pub(crate) fn make_group_with(&mut self, extra: Option<Server>, cx: &mut Context<Self>) {
-        let member = |server| Member { server, picture: None };
-        let group = Group {
-            members: extra.map(member).into_iter().collect(),
-            ..Group::default()
-        };
-        self.group_dialog(group, None, true, cx);
+    pub(crate) fn make_group_with(&mut self, shown: Option<Shown>, cx: &mut Context<Self>) {
+        let servers = with_shown(&self.cards, shown);
+        self.group_dialog(Group::default(), servers, None, cx);
     }
 
     pub(crate) fn edit_group(&mut self, group: Group, path: PathBuf, cx: &mut Context<Self>) {
-        self.group_dialog(group, Some(path), false, cx);
+        let mut servers: Vec<_> = self.cards.iter().map(|card| (card.server.clone(), false)).collect();
+        servers.retain(|(server, _)| {
+            let mut members = group.members.iter();
+            !members.any(|member| is_same(&member.server.document, &server.document))
+        });
+        self.group_dialog(group, servers, Some(path), cx);
     }
 
-    /// The computers of the group first, then the saved servers that are not in it.
-    fn group_dialog(&mut self, group: Group, path: Option<PathBuf>, chosen: bool, cx: &mut Context<Self>) {
+    /// The computers of the group first, then other servers, each with whether it is chosen.
+    fn group_dialog(
+        &mut self,
+        group: Group,
+        servers: Vec<(Server, bool)>,
+        path: Option<PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
         let mut entries: Vec<_> = group
             .members
             .into_iter()
@@ -64,18 +94,14 @@ impl Client {
                 chosen: true,
             })
             .collect();
-        for card in &self.cards {
-            let known = |entry: &GroupEntry| is_same(&entry.server.document, &card.server.document);
-            if entries.iter().any(known) {
-                continue;
-            }
-            let picture = (card.server.logo == Logo::Picture)
-                .then(|| self.store.as_ref()?.server_picture(&card.server.id))
+        for (server, chosen) in servers {
+            let file = (server.logo == Logo::Picture)
+                .then(|| self.store.as_ref()?.server_picture(&server.id))
                 .flatten();
             entries.push(GroupEntry {
-                server: card.server.clone(),
-                picture: card.picture.clone(),
-                file: picture,
+                picture: self.card(&server.id).and_then(|card| card.picture),
+                server,
+                file,
                 chosen,
             });
         }
@@ -191,7 +217,7 @@ mod tests {
     use launcher::Card;
     use rdpfile::{Document, Group, Member, Server, Value};
 
-    use super::{Client, Flags};
+    use super::{Client, Flags, Shown, with_shown};
     use crate::{
         arguments::Arguments,
         client::{File, read_file_to_edit},
@@ -275,12 +301,46 @@ mod tests {
             assert_eq!(client.savable(cx), (None, 2));
             client.document = server("A.example").document;
             assert_eq!(client.savable(cx), (None, 2), "saved already");
+            let shown = |client: &Client, cx: &gpui_kit::App| {
+                let (shown, count) = client.savable(cx);
+                let shown = shown.unwrap();
+                (shown.server.address().to_owned(), shown.chosen, count)
+            };
+            client.document.set("audiomode", Value::Int(2));
+            assert_eq!(shown(client, cx), ("A.example".into(), false, 2), "other settings");
+            client.document.set("username", Value::Str("bob".into()));
+            assert_eq!(shown(client, cx), ("A.example".into(), true, 3), "another user");
             client.document = server("c.example").document;
-            let (extra, count) = client.savable(cx);
-            assert_eq!((extra.unwrap().address(), count), ("c.example", 3));
+            assert_eq!(shown(client, cx), ("c.example".into(), true, 3));
             client.cards.clear();
             assert_eq!(client.savable(cx).1, 1);
         });
+    }
+
+    #[test]
+    fn a_new_group_has_every_server_as_the_user_sees_it() {
+        let card = |server: Server| Card { server, picture: None };
+        let (first, copy) = (server("a.example"), server("a.example"));
+        let cards = [card(first.clone()), card(copy.clone())];
+        let all = vec![(first.clone(), true), (copy.clone(), true)];
+        assert_eq!(with_shown(&cards, None), all, "a copy counts too");
+
+        let mut changed = first;
+        changed.document.set("audiomode", Value::Int(2));
+        let shown = Shown {
+            server: changed.clone(),
+            chosen: true,
+        };
+        assert_eq!(
+            with_shown(&cards, Some(shown)),
+            [(changed, true), (copy, true)],
+            "being changed"
+        );
+
+        let many: Vec<_> = (0..=Group::MAX_MEMBERS).map(|_| card(server("b.example"))).collect();
+        let chosen = |cards: &[Card]| with_shown(cards, None).iter().filter(|(_, chosen)| *chosen).count();
+        assert_eq!(chosen(&many), 0, "too many for one file");
+        assert_eq!(chosen(&many[1..]), Group::MAX_MEMBERS);
     }
 
     #[test]

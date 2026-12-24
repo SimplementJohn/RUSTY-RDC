@@ -11,6 +11,10 @@ pub fn title() -> &'static str {
     tr("Connexion Bureau à distance", "Remote Desktop Connection")
 }
 
+pub fn session_title(name: &str) -> String {
+    format!("{name} - {}", title())
+}
+
 pub fn demo() -> &'static str {
     tr(
         "Ceci est une démonstration : rien n’est enregistré et aucune connexion n’est établie.",
