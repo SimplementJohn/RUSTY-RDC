@@ -11,6 +11,13 @@ pub fn title() -> &'static str {
     tr("Connexion Bureau à distance", "Remote Desktop Connection")
 }
 
+pub fn demo() -> &'static str {
+    tr(
+        "Ceci est une démonstration : rien n’est enregistré et aucune connexion n’est établie.",
+        "This is a demonstration: nothing is saved and no connection is made.",
+    )
+}
+
 pub fn bad_argument(problem: &BadArgument) -> String {
     let (text, argument) = match problem {
         BadArgument::Unknown(argument) => (

@@ -1,6 +1,6 @@
 //! Updates and the look of the windows: what the GitHub tab changes.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui_kit::*;
 use launcher::UpdateState;
@@ -12,7 +12,9 @@ use crate::client::Client;
 
 const AUTOMATIC: &str = "automatic-updates";
 const FIRST_CHECK: Duration = Duration::from_secs(5);
-const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
+/// After a session, when the last check is older.
+const AFTER_SESSION: Duration = Duration::from_secs(60 * 60);
 
 /// The names of version 0.1 stay readable: its default had the layout and the orange of the Mica style.
 const STYLES: [(&str, Style); 5] = [
@@ -79,7 +81,7 @@ enum Found {
 }
 
 impl Client {
-    /// Checks soon after the start, then every day while the program runs.
+    /// Checks soon after the start, then every few hours while the program runs.
     pub(crate) fn follow_updates(&self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(FIRST_CHECK).await;
@@ -96,6 +98,13 @@ impl Client {
             }
         })
         .detach();
+    }
+
+    /// The user is back in front of the main window: a good time to propose a new version.
+    pub(crate) fn check_again_after_session(&mut self, cx: &mut Context<Self>) {
+        if self.updates.automatic && self.last_check.is_none_or(|last| last.elapsed() >= AFTER_SESSION) {
+            self.check_for_updates(cx);
+        }
     }
 
     pub(crate) fn set_automatic_updates(&mut self, on: bool, cx: &mut Context<Self>) {
@@ -120,7 +129,11 @@ impl Client {
         if busy || self.arguments.demo.is_some() {
             return;
         }
-        self.set_update_state(UpdateState::Checking, cx);
+        self.last_check = Some(Instant::now());
+        // What the main window proposes stays there meanwhile.
+        if !matches!(self.updates.state, UpdateState::Available(_)) {
+            self.set_update_state(UpdateState::Checking, cx);
+        }
         cx.spawn(async move |this, cx| {
             let found = cx
                 .background_executor()
@@ -158,7 +171,7 @@ impl Client {
         self.show_updates(cx);
     }
 
-    /// Only from the button of the GitHub tab, so never during a session.
+    /// Only from a button of the main window, so never during a session.
     pub(crate) fn restart(&mut self, cx: &mut Context<Self>) {
         match Paths::current().and_then(|paths| updater::restart(&paths)) {
             Ok(()) => cx.quit(),

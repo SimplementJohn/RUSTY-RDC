@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 gpui-kit.workspace = true
-image = { workspace = true, features = ["png"] }
+image = { workspace = true, features = ["ico", "jpeg", "png"] }
 smallvec.workspace = true
 unicode-segmentation.workspace = true
 win.workspace = true

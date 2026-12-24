@@ -1,0 +1,395 @@
+//! The saved servers: a page of cards. A click connects; the rest is in the menu of each card.
+
+use std::rc::Rc;
+
+use gpui_kit::*;
+use rdpfile::{Logo, Server};
+use ui_kit::{
+    i18n::tr,
+    theme,
+    tile::{Picture, tile},
+    widgets::{Popup, label, popup, pressable},
+};
+
+use crate::{Launcher, LauncherEvent};
+
+/// What a card shows.
+#[derive(Clone)]
+pub struct Card {
+    pub server: Server,
+    /// Of a server with [`Logo::Picture`].
+    pub picture: Option<Picture>,
+}
+
+impl Card {
+    pub fn tile(&self, size: f32, window: &Window) -> Div {
+        let drawing = match &self.server.logo {
+            Logo::Drawn(name) => name,
+            Logo::Picture => "",
+        };
+        tile(self.server.color, drawing, self.picture.as_ref(), size, window)
+    }
+
+    fn matches(&self, search: &str) -> bool {
+        let username = self.server.document.str("username").unwrap_or_default();
+        [&self.server.name, self.server.address(), username]
+            .iter()
+            .any(|text| text.to_lowercase().contains(search))
+    }
+}
+
+/// The open menu of a card.
+pub(crate) struct Menu {
+    id: String,
+    at: Point<Pixels>,
+    highlighted: Option<usize>,
+    scroll: ScrollHandle,
+}
+
+/// In the order of the menu.
+const ACTIONS: [fn(String) -> LauncherEvent; 5] = [
+    LauncherEvent::ConnectServer,
+    LauncherEvent::EditServer,
+    LauncherEvent::DuplicateServer,
+    LauncherEvent::ExportServer,
+    LauncherEvent::DeleteServer,
+];
+
+fn action_names() -> [SharedString; ACTIONS.len()] {
+    [
+        tr("Connexion", "Connect").into(),
+        tr("Modifier...", "Edit...").into(),
+        tr("Dupliquer", "Duplicate").into(),
+        tr("Exporter en .rdp...", "Export as .rdp...").into(),
+        tr("Supprimer...", "Delete...").into(),
+    ]
+}
+
+/// What the mouse carries, and its picture.
+#[derive(Clone)]
+struct Dragged(Card);
+
+impl Render for Dragged {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.0.tile(f32::from(theme::dp(32.)), window).opacity(0.85)
+    }
+}
+
+const WIDTH: f32 = 384.;
+const HEIGHT: f32 = 310.;
+const CARD: (f32, f32) = (179., 46.);
+
+impl Launcher {
+    pub fn set_servers(&mut self, servers: Vec<Card>, cx: &mut Context<Self>) {
+        self.servers = servers;
+        self.menu = None;
+        cx.notify();
+    }
+
+    fn searched(&self, cx: &App) -> String {
+        self.search.read(cx).text().trim().to_owned()
+    }
+
+    fn found(&self, search: &str) -> Vec<&Card> {
+        let search = search.to_lowercase();
+        self.servers.iter().filter(|card| card.matches(&search)).collect()
+    }
+
+    /// "Connect" goes where the highlighted card says: the first one found, else the computer that was typed.
+    pub(crate) fn can_connect_from_servers(&self, cx: &App) -> bool {
+        !self.searched(cx).is_empty()
+    }
+
+    pub(crate) fn connect_from_servers(&mut self, cx: &mut Context<Self>) {
+        let search = self.searched(cx);
+        if search.is_empty() {
+            return;
+        }
+        match self.found(&search).first().map(|card| card.server.id.clone()) {
+            Some(id) => cx.emit(LauncherEvent::ConnectServer(id)),
+            None => self.connect_to_typed(search, cx),
+        }
+    }
+
+    fn connect_to_typed(&mut self, address: String, cx: &mut Context<Self>) {
+        self.settings.address.clone_from(&address);
+        self.sync_fields(cx);
+        cx.emit(LauncherEvent::AddressChanged(address.into()));
+        cx.emit(LauncherEvent::Connect);
+    }
+
+    fn move_server(&mut self, moved: &str, to: &str, cx: &mut Context<Self>) {
+        let place = |id: &str| self.servers.iter().position(|card| card.server.id == id);
+        let (Some(from), Some(to)) = (place(moved), place(to)) else {
+            return;
+        };
+        if from == to {
+            return;
+        }
+        let card = self.servers.remove(from);
+        self.servers.insert(to, card);
+        let ids = self.servers.iter().map(|card| card.server.id.clone()).collect();
+        cx.emit(LauncherEvent::OrderServers(ids));
+        cx.notify();
+    }
+
+    fn open_menu(&mut self, id: String, at: Point<Pixels>, highlighted: Option<usize>, cx: &mut Context<Self>) {
+        self.menu = Some(Menu {
+            id,
+            at,
+            highlighted,
+            scroll: ScrollHandle::new(),
+        });
+        cx.notify();
+    }
+
+    fn pick(&mut self, action: usize, cx: &mut Context<Self>) {
+        if let (Some(menu), Some(event)) = (self.menu.take(), ACTIONS.get(action)) {
+            cx.emit(event(menu.id));
+        }
+        cx.notify();
+    }
+
+    /// The keys of the open menu.
+    fn menu_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(menu) = &mut self.menu else { return };
+        let last = ACTIONS.len() - 1;
+        match (event.keystroke.key.as_str(), menu.highlighted) {
+            ("down", at) => menu.highlighted = Some(at.map_or(0, |at| if at == last { 0 } else { at + 1 })),
+            ("up", at) => menu.highlighted = Some(at.filter(|at| *at > 0).map_or(last, |at| at - 1)),
+            ("enter" | "space", Some(at)) => self.pick(at, cx),
+            ("escape" | "tab", _) => self.menu = None,
+            _ => {}
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    pub(crate) fn servers_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let search = self.searched(cx);
+        let found: Vec<Card> = self.found(&search).into_iter().cloned().collect();
+        let mut cards = Vec::with_capacity(found.len() + 1);
+        for (index, card) in found.iter().enumerate() {
+            let highlighted = index == 0 && !search.is_empty();
+            cards.push(self.card(card, highlighted, window, cx));
+        }
+        if search.is_empty() {
+            cards.push(add_card(window, cx));
+        } else {
+            cards.push(typed_card(search, found.is_empty(), window, cx));
+        }
+        let menu = self.menu.as_ref().map(|menu| {
+            let (pick, dismiss) = (cx.entity(), cx.entity());
+            popup(
+                Popup {
+                    id: "server-menu".into(),
+                    options: &action_names(),
+                    highlighted: menu.highlighted,
+                    owner: Bounds::new(menu.at, size(theme::dp(140.), px(0.))),
+                    scroll: &menu.scroll,
+                    on_pick: Rc::new(move |index, _, cx| pick.update(cx, |this, cx| this.pick(index, cx))),
+                    on_dismiss: Rc::new(move |(), _, cx| {
+                        dismiss.update(cx, |this, cx| {
+                            this.menu = None;
+                            cx.notify();
+                        });
+                    }),
+                },
+                window,
+            )
+        });
+        let caption = tr(
+            "&Rechercher, ou nom d’un ordinateur\u{a0}:",
+            "&Search, or name of a computer:",
+        );
+        let mut page = div()
+            .relative()
+            .w(theme::dp(WIDTH))
+            .h(theme::dp(HEIGHT))
+            .flex()
+            .flex_col()
+            .gap(theme::dp(4.))
+            .pt(theme::dp(8.))
+            .px(theme::dp(8.));
+        if self.menu.is_some() {
+            page = page.capture_key_down(cx.listener(Self::menu_key));
+        }
+        page.child(div().flex_none().child(label(caption, !self.busy, window, cx)))
+            .child(div().flex_none().h(theme::dp(23.)).child(self.search.clone()))
+            .child(
+                div()
+                    .id("servers")
+                    .flex_1()
+                    .min_h_0()
+                    .mt(theme::dp(4.))
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(theme::dp(8.))
+                            .pb(theme::dp(4.))
+                            .children(cards),
+                    ),
+            )
+            .children(menu)
+    }
+
+    fn card(&self, card: &Card, highlighted: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let server = &card.server;
+        let id = server.id.clone();
+        // Without a name, the address is the title already.
+        let detail = if server.name.is_empty() {
+            server.document.str("username").unwrap_or_default()
+        } else {
+            server.address()
+        };
+        let group = SharedString::from(format!("server-{id}"));
+        let more = {
+            let id = id.clone();
+            let clicked = cx.listener(move |this, event: &ClickEvent, _, cx| {
+                this.open_menu(id.clone(), event.position(), None, cx);
+                cx.stop_propagation();
+            });
+            div()
+                .id("more")
+                .absolute()
+                .top(theme::dp(3.))
+                .right(theme::dp(3.))
+                .w(theme::dp(18.))
+                .h(theme::dp(16.))
+                .rounded(theme::dp(4.))
+                .flex()
+                .justify_center()
+                .invisible()
+                .group_hover(group.clone(), |style| style.visible())
+                .hover(|style| style.bg(theme::row_hover()))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(clicked)
+                .child(line("···", theme::text()))
+        };
+        let content = face(highlighted)
+            .group(group)
+            .child(card.tile(f32::from(theme::dp(30.)), window))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(line(server.title().to_owned(), theme::text()).pr(theme::dp(16.)))
+                    .child(line(detail.to_owned(), theme::disabled_text())),
+            )
+            .child(more);
+        let (connect, menu, keys, target) = (id.clone(), id.clone(), id.clone(), id);
+        pressable(SharedString::from(format!("card-{}", server.id)), content, window, cx)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.busy {
+                    cx.emit(LauncherEvent::ConnectServer(connect.clone()));
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    this.open_menu(menu.clone(), event.position, None, cx);
+                }),
+            )
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                let id = keys.clone();
+                match (event.keystroke.key.as_str(), event.keystroke.modifiers.shift) {
+                    ("f2", false) => cx.emit(LauncherEvent::EditServer(id)),
+                    ("delete", false) => cx.emit(LauncherEvent::DeleteServer(id)),
+                    ("menu", _) | ("f10", true) => {
+                        // The mouse is elsewhere: in the middle of the window.
+                        let middle = window.viewport_size() / 2.;
+                        this.open_menu(id, point(middle.width, middle.height), Some(0), cx);
+                    }
+                    _ => return,
+                }
+                cx.stop_propagation();
+            }))
+            .on_drag(Dragged(card.clone()), |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .drag_over::<Dragged>(|style, _, _, _| style.bg(theme::row_hover()))
+            .on_drop(cx.listener(move |this, dragged: &Dragged, _, cx| {
+                this.move_server(&dragged.0.server.id, &target, cx);
+            }))
+            .into_any_element()
+    }
+}
+
+/// The box every card has.
+fn face(highlighted: bool) -> Div {
+    let border = if highlighted {
+        theme::focus_border()
+    } else {
+        theme::control_border()
+    };
+    div()
+        .relative()
+        .w(theme::dp(CARD.0))
+        .h(theme::dp(CARD.1))
+        .flex()
+        .items_center()
+        .gap(theme::dp(8.))
+        .px(theme::dp(8.))
+        .rounded(theme::dp(6.))
+        .border_1()
+        .border_color(border)
+        .bg(theme::control())
+        .hover(|style| style.bg(theme::button_hover()).border_color(theme::focus_border()))
+}
+
+/// One line, cut with an ellipsis.
+fn line(text: impl Into<SharedString>, color: Rgba) -> Div {
+    div()
+        .w_full()
+        .truncate()
+        .font_family(theme::font())
+        .text_size(theme::text_size())
+        .line_height(theme::line_height())
+        .text_color(color)
+        .child(text.into())
+}
+
+fn sign(text: &'static str) -> Div {
+    div()
+        .flex_none()
+        .size(theme::dp(30.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(theme::dp(7.))
+        .border_1()
+        .border_color(theme::control_border())
+        .font_family(theme::font())
+        .text_size(theme::dp(18.))
+        .text_color(theme::link())
+        .child(text)
+}
+
+fn add_card(window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
+    let content = face(false).child(sign("+")).child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .child(line(tr("Ajouter un serveur...", "Add a server..."), theme::text())),
+    );
+    pressable("add-server", content, window, cx)
+        .on_click(cx.listener(|_, _, _, cx| cx.emit(LauncherEvent::AddServer)))
+        .into_any_element()
+}
+
+fn typed_card(address: String, highlighted: bool, window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
+    let content = face(highlighted).child(sign("›")).child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .child(line(tr("Se connecter à", "Connect to"), theme::disabled_text()))
+            .child(line(address.clone(), theme::text())),
+    );
+    pressable("typed", content, window, cx)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if !this.busy {
+                this.connect_to_typed(address.clone(), cx);
+            }
+        }))
+        .into_any_element()
+}

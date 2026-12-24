@@ -1,6 +1,6 @@
 //! Saved sign-ins, in the Windows Credential Manager and nowhere else.
 //!
-//! Ours are generic credentials named `RustyRDC/<host>`. mstsc saves `TERMSRV/<host>` domain credentials, whose
+//! Ours are generic credentials named `RustyRDC/<host>`, or `RustyRDC/saved/<id>` for a saved server. mstsc saves `TERMSRV/<host>` domain credentials, whose
 //! password Windows gives to no application: we read their user name only, and never change them.
 
 use std::{
@@ -41,6 +41,8 @@ pub struct Error(#[from] pub windows::core::Error);
 pub enum Kind {
     Server,
     Gateway,
+    /// Of a saved server: its id stands for the host. Two of them can be the same computer with two accounts.
+    Saved,
 }
 
 /// `host` may carry a port, which is ignored. Case does not matter.
@@ -102,6 +104,7 @@ fn target(kind: Kind, host: &str) -> Option<HSTRING> {
     Some(HSTRING::from(match kind {
         Kind::Server => format!("RustyRDC/{host}"),
         Kind::Gateway => format!("RustyRDC/gateway/{host}"),
+        Kind::Saved => format!("RustyRDC/saved/{host}"),
     }))
 }
 

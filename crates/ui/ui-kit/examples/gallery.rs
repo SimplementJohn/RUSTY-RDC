@@ -186,6 +186,7 @@ impl Render for Gallery {
             "tabs",
             vec!["Général".into(), "Affichage".into(), "Avancé".into()],
             self.tab,
+            px(400.),
             page,
             Self::set(cx, |this, tab| this.tab = tab),
             window,

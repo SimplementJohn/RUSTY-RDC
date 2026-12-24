@@ -24,6 +24,16 @@ Released as an early version. The open boxes are written and wait for a check ag
 
 - [x] Installs itself for the current user, with an icon for saved connections
 
+## 0.4: your servers, one click away
+
+- [x] Saved servers with a name, a colour, a logo and their own sign-in
+- [x] A new version is proposed in the main window
+
+## 0.5: several sessions at once
+
+- [ ] One program for every session
+- [ ] A dock at the edge of the screen to go from one to another
+
 ## Later
 
 - A glass material for the Rusty style
@@ -37,5 +47,5 @@ Released as an early version. The open boxes are written and wait for a check ag
 |---|---|
 | Linux and macOS | The goal is a clone of a Windows program, and much of it is Win32. Other good clients exist there. |
 | Remote Desktop server | This is a client. |
-| Managing many connections (tabs, folders, groups) | `mstsc` does not have it. |
+| Folders and groups of servers, shared lists | Cards with a search field are enough for one person. |
 | Reading the passwords `mstsc` saved | Windows protects them from other applications on purpose. |

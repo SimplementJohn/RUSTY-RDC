@@ -69,6 +69,10 @@ The drawings inside crates/ui/ui-kit/assets/icons/*.svg are icons of Lucide, rec
 on a tile of our own. Those named monitor, triangle-alert and circle-x derive from Feather,
 Copyright (c) 2013-present Cole Bemis, under the MIT License, whose text is above.
 
+The drawings in crates/ui/ui-kit/assets/logos/*.svg are icons of Lucide, drawn in white by the
+program. These derive from Feather, under the same terms: code, database, monitor, server,
+terminal.
+
 ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors

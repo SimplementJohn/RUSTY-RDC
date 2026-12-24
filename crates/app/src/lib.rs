@@ -6,6 +6,7 @@ mod demo;
 mod desktop;
 mod install;
 mod log_file;
+mod servers;
 mod texts;
 mod updates;
 mod watchdog;

@@ -20,6 +20,7 @@ impl Drop for Host {
     fn drop(&mut self) {
         let _ = delete(Kind::Server, &self.0);
         let _ = delete(Kind::Gateway, &self.0);
+        let _ = delete(Kind::Saved, &self.0);
         // SAFETY: the target is a string that ends with a NUL.
         let _ = unsafe { CredDeleteW(&self.mstsc_target(), CRED_TYPE_DOMAIN_PASSWORD, None) };
     }
@@ -52,6 +53,8 @@ fn server_and_gateway_are_apart_and_the_spelling_does_not_matter() {
     let host = Host::new("kinds");
     save(Kind::Server, &format!("{}:3390", host.0.to_uppercase()), "alice", "one").unwrap();
     save(Kind::Gateway, &host.0, "bob", "two").unwrap();
+    save(Kind::Saved, &host.0, "carol", "three").unwrap();
+    assert_eq!(loaded(Kind::Saved, &host.0), pair("carol", "three"));
     assert_eq!(loaded(Kind::Server, &format!(" {} ", host.0)), pair("alice", "one"));
     assert_eq!(loaded(Kind::Gateway, &format!("{}:443", host.0)), pair("bob", "two"));
     assert_eq!(loaded(Kind::Server, &format!("gateway/{}", host.0)), None);

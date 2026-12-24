@@ -41,6 +41,12 @@ The program has no Authenticode signature yet: Windows may show "Windows protect
 
 ## Features
 
+### Your servers, one click away
+
+![The saved servers, and the window to edit one](docs/images/servers.png)
+
+Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, the settings to an `.rdp` file that `mstsc` can open.
+
 ### Three styles
 
 ![The Mica, Original and Rusty styles](docs/images/styles.png)
@@ -76,7 +82,7 @@ Drag the bar along the edge, or onto another monitor: the session follows. The b
 <details>
 <summary><b>Launcher</b></summary>
 
-- The small window and the full one with its tabs: General, Display, Local Resources, Experience, Advanced
+- The small window and the full one with its tabs: Servers, General, Display, Local Resources, Experience, Advanced
 - Opens and saves `.rdp` files, and keeps the settings it does not know
 - Suggests the computers and user names `mstsc` remembers. It only reads them
 - French or English, following Windows
@@ -106,7 +112,7 @@ Drag the bar along the edge, or onto another monitor: the session follows. The b
 <details>
 <summary><b>Updates</b></summary>
 
-- Installs its own updates from GitHub, never during a session. The GitHub tab turns this off
+- Installs its own updates from GitHub, never during a session. The main window then proposes to restart, and the GitHub tab turns updates off
 
 <img src="docs/images/github-tab.png" alt="The GitHub tab" width="380">
 
@@ -136,7 +142,7 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/lang:fr`, `/lang:en` | Language of the interface |
 | `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
 | `/style:mica`, `/style:original`, `/style:rusty` | Style for this run |
-| `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel |
+| `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel, `--demo:update` a new version |
 | `/edit <file.rdp>` | Open the file in the launcher |
 | `/l` | List the monitors |
 | `/?` | Help |
@@ -202,7 +208,7 @@ The engine writes the remote picture into a framebuffer cut in tiles. The sessio
 | Crate | What it does |
 |---|---|
 | `crates/app` | The program `rusty-rdc.exe`: arguments, windows, `--demo` |
-| `crates/ui/launcher` | The main window and its six tabs |
+| `crates/ui/launcher` | The main window and its seven tabs |
 | `crates/ui/dialogs` | Credentials, certificate, audio, resources, gateway and error windows |
 | `crates/ui/session` | The remote desktop window, connection bar, full screen |
 | `crates/ui/ui-kit` | Theme, widgets and translations |
@@ -229,7 +235,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 ## Your data
 
-RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Windows Credential Manager under `RustyRDC/<computer>`. It imports `Documents\Default.rdp` at the first start, and never changes the settings, history or sign-ins of `mstsc`.
+RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Windows Credential Manager under `RustyRDC/`. Saved servers are in its `servers` folder, without their passwords. It imports `Documents\Default.rdp` at the first start, and never changes the settings, history or sign-ins of `mstsc`.
 
 "Logs" in the GitHub tab opens the folder of `rusty-rdc.log`: starts, connections, errors, crashes and freezes. It holds no password, and the names of computers and users and the addresses are replaced by `***`. It stays on your computer.
 
@@ -249,7 +255,8 @@ RUSTY-RDC connects to the computers you ask for, pings them once a second while 
 
 - **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Pour le garder, cliquez sur « Installer... » dans l'onglet GitHub : menu Démarrer, désinstallation depuis les Paramètres, sans droits d'administrateur. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
 - **Fichiers** : une fois installé, les fichiers `.rrdp` s'ouvrent avec RUSTY-RDC et portent son icône. Leur contenu est celui d'un `.rdp`. Pour les `.rdp`, Windows vous laisse choisir vous-même : bouton « Fichiers .rdp... ».
-- **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. L'onglet GitHub permet de les désactiver.
+- **Serveurs** : enregistrez chaque ordinateur avec un nom, une couleur, un logo ou votre image, et ses identifiants. Un clic connecte. Tapez pour chercher, glissez pour ranger, clic droit pour le reste.
+- **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. La fenêtre principale propose ensuite de redémarrer. L'onglet GitHub permet de les désactiver.
 - **Apparence** : trois styles, « Mica » (par défaut), « Original » comme `mstsc`, et « Rusty » plus grand (Mica, Mica Alt, acrylique ou uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
 - **Stats pour nerds** : `Ctrl+Alt+S` pendant une session, ou un clic sur l'icône de signal. Ping, paquets perdus, débit, images par seconde, transport.
 - **Barre de connexion** : faites-la glisser le long du bord ou vers un autre écran, la session suit. Le bouton à côté de l'épingle met la session sur tous les écrans, puis revient à un seul.

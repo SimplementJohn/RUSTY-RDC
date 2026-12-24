@@ -32,6 +32,8 @@ pub struct Arguments {
     pub uninstall: bool,
     /// `--demo:stats`: the panel of a session instead of the launcher.
     pub demo_stats: bool,
+    /// `--demo:update`: as if a new version were ready.
+    pub demo_update: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,6 +74,10 @@ impl Arguments {
                     parsed.demo = Some(None);
                     parsed.demo_stats = true;
                 }
+                ("demo", Some("update")) => {
+                    parsed.demo = Some(None);
+                    parsed.demo_update = true;
+                }
                 ("demo", tab) => parsed.demo = Some(tab.map(|name| tab_named(name).ok_or_else(unknown)).transpose()?),
                 ("admin" | "console", None) => parsed.admin = true,
                 ("public", None) => parsed.public = true,
@@ -101,6 +107,7 @@ fn option(argument: &str) -> Option<&str> {
 
 fn tab_named(name: &str) -> Option<Tab> {
     Some(match name {
+        "servers" => Tab::Servers,
         "general" => Tab::General,
         "display" => Tab::Display,
         "local" => Tab::LocalResources,
@@ -154,6 +161,7 @@ mod tests {
     fn the_demo_can_open_on_a_tab() {
         assert_eq!(parse("--demo").unwrap().demo, Some(None));
         assert!(!parse("--demo").unwrap().demo_stats && parse("--demo:stats").unwrap().demo_stats);
+        assert!(parse("--demo:update").unwrap().demo_update);
         assert_eq!(parse("--demo:github").unwrap().demo, Some(Some(Tab::GitHub)));
     }
 }

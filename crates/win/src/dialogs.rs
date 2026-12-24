@@ -35,6 +35,11 @@ pub async fn open_rdp(owner: isize, title: &'static str) -> Result<Option<PathBu
     on_its_thread(move || show(owner, title, None, Kind::Open)).await
 }
 
+/// A picture for the logo of a server.
+pub async fn open_image(owner: isize, title: &'static str) -> Result<Option<PathBuf>> {
+    on_its_thread(move || show(owner, title, None, Kind::Image)).await
+}
+
 pub async fn save_rdp(owner: isize, title: &'static str, suggested: Option<PathBuf>) -> Result<Option<PathBuf>> {
     on_its_thread(move || show(owner, title, suggested.as_deref(), Kind::Save)).await
 }
@@ -42,6 +47,7 @@ pub async fn save_rdp(owner: isize, title: &'static str, suggested: Option<PathB
 #[derive(Clone, Copy)]
 enum Kind {
     Open,
+    Image,
     Save,
 }
 
@@ -104,6 +110,11 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
             ),
             every,
         ],
+        Kind::Image => vec![filter(
+            w!("Images (*.png, *.jpg, *.ico)"),
+            w!("Pictures (*.png, *.jpg, *.ico)"),
+            w!("*.png;*.jpg;*.jpeg;*.ico"),
+        )],
         // The same content. Windows opens the second with RUSTY-RDC once it is installed.
         Kind::Save => vec![
             filter(w!("Fichiers RDP (*.rdp)"), w!("RDP files (*.rdp)"), w!("*.rdp")),
@@ -120,7 +131,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
     unsafe {
         let dialog: IFileDialog = CoCreateInstance(
             match kind {
-                Kind::Open => &FileOpenDialog,
+                Kind::Open | Kind::Image => &FileOpenDialog,
                 Kind::Save => &FileSaveDialog,
             },
             None,
@@ -128,7 +139,9 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
         )?;
         dialog.SetOptions(dialog.GetOptions()? | options(kind))?;
         dialog.SetFileTypes(&filters)?;
-        if is_ours && matches!(kind, Kind::Save) {
+        if matches!(kind, Kind::Image) {
+            // Several extensions: none to add.
+        } else if is_ours && matches!(kind, Kind::Save) {
             dialog.SetFileTypeIndex(2)?;
             dialog.SetDefaultExtension(w!("rrdp"))?;
         } else {
@@ -158,7 +171,7 @@ fn options(kind: Kind) -> FILEOPENDIALOGOPTIONS {
         | FOS_NOCHANGEDIR
         | FOS_PATHMUSTEXIST
         | match kind {
-            Kind::Open => FOS_FILEMUSTEXIST,
+            Kind::Open | Kind::Image => FOS_FILEMUSTEXIST,
             Kind::Save => FOS_OVERWRITEPROMPT,
         }
 }
