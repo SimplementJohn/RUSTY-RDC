@@ -9,6 +9,9 @@ fn main() {
         .and_then(|tag| tag.strip_prefix('v').map(str::to_owned));
     let version = tag.unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
     println!("cargo:rustc-env=RUSTY_RDC_VERSION={version}");
+    if std::env::var("CARGO_CFG_WINDOWS").is_err() {
+        return;
+    }
     let numbers = version.split('-').next().unwrap_or_default().replace('.', ",");
     embed_resource::compile(
         "assets/icon/app.rc",

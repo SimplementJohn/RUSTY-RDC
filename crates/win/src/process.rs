@@ -27,8 +27,13 @@ pub fn local_time() -> String {
     )
 }
 
-/// The real version, `10.0.26100`: the usual functions hide it from programs without the right manifest.
-pub fn windows_version() -> String {
+/// `Windows 10.0.26100`.
+pub fn system() -> String {
+    format!("Windows {}", windows_version())
+}
+
+/// The real version: the usual functions hide it from programs without the right manifest.
+fn windows_version() -> String {
     let mut version = OSVERSIONINFOW {
         dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
         ..Default::default()

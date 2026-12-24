@@ -25,6 +25,7 @@ use win::single_instance::{self, Start};
 pub use arguments::{Arguments, BadArgument};
 use client::Client;
 use sessions::Starts;
+pub use updates::version;
 
 /// Of the window that takes the later starts.
 const PROGRAM: &str = "RustyRDC.SingleInstance";
@@ -76,9 +77,9 @@ fn run_with(arguments: Result<Arguments, BadArgument>, store: Option<Store>, sta
     }
 
     log::info!(
-        "RUSTY-RDC {} starts on Windows {}, {:?}",
+        "RUSTY-RDC {} starts on {}, {:?}",
         updates::version_and_architecture(),
-        win::process::windows_version(),
+        win::process::system(),
         theme::appearance()
     );
 
@@ -87,6 +88,11 @@ fn run_with(arguments: Result<Arguments, BadArgument>, store: Option<Store>, sta
         gpui_kit::init(cx);
         theme::init(cx);
         watchdog::start(cx);
+        #[cfg(target_os = "linux")]
+        {
+            engine::set_keyboard_layout(win::keyboard::layout());
+            cx.spawn(async |_| win::events::run().await).detach();
+        }
         Client::start(arguments, problem, store, starts, cx);
     });
 }

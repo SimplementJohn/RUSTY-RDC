@@ -196,7 +196,11 @@ pub fn sign_in(owner: isize, host: &str, username: &str, retry: bool, done: Done
     let (host, username) = (host.to_owned(), username.to_owned());
     open(
         Closer::new(owner, done),
-        tr("Sécurité Windows", "Windows Security"),
+        if cfg!(windows) {
+            tr("Sécurité Windows", "Windows Security")
+        } else {
+            "RUSTY-RDC"
+        },
         sign_in::WIDTH,
         move |closer, window, cx| sign_in::SignInForm::new(host, username, retry, closer, window, cx),
         cx,

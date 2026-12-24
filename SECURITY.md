@@ -24,12 +24,12 @@ Only the latest release gets security fixes. The project is early and hardly ver
 ## What to expect
 
 - Certificates of servers and gateways are always validated. The rules are in [GUARDRAILS.md](GUARDRAILS.md#certificates).
-- Passwords are stored only in the Windows Credential Manager. Any program that runs under your Windows account can read them there: this is how generic credentials work in Windows.
+- Passwords are stored only in the Windows Credential Manager. Any program that runs under your Windows account can read them there: this is how generic credentials work in Windows. On Linux they are in the keyring of the desktop, with the same limit, and nowhere when there is none.
 - A remote computer you share your drives or clipboard with can read them, as with `mstsc`.
 
 ## Updates
 
-RUSTY-RDC installs a new version only when its Ed25519 signature is valid for that version, that architecture and those exact bytes. The key is in a GitHub environment that only version tags can use. The public key is in the source. A build made from source updates itself only once you installed it from the GitHub tab; otherwise it reports new versions and installs none.
+RUSTY-RDC installs a new version only when its Ed25519 signature is valid for that version, that architecture and those exact bytes. The key is in a GitHub environment that only version tags can use. The public key is in the source. The `.deb` belongs to the system: RUSTY-RDC reports new versions there and installs none. A build made from source updates itself only once you installed it from the GitHub tab, and on Linux only as an AppImage; otherwise it reports new versions and installs none.
 
 ## Verify a download
 

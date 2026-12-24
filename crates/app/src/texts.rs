@@ -204,18 +204,33 @@ fn shared_resources(settings: &Settings) -> Vec<&'static str> {
     let drives = &settings.drives;
     [
         (
-            drives.all || drives.dynamic || !drives.letters.is_empty(),
-            tr("lecteurs", "drives"),
+            drives.all
+                || if cfg!(windows) {
+                    drives.dynamic || !drives.letters.is_empty()
+                } else {
+                    drives.letters.contains(&'~')
+                },
+            if cfg!(windows) {
+                tr("lecteurs", "drives")
+            } else {
+                tr("dossier personnel", "home folder")
+            },
         ),
         (settings.clipboard, tr("presse-papiers", "clipboard")),
         (settings.printers, tr("imprimantes", "printers")),
-        (settings.smart_cards, tr("cartes à puce", "smart cards")),
-        (settings.ports, tr("ports série", "serial ports")),
+        (
+            cfg!(windows) && settings.smart_cards,
+            tr("cartes à puce", "smart cards"),
+        ),
+        (cfg!(windows) && settings.ports, tr("ports série", "serial ports")),
         (
             settings.audio_capture == rdpfile::AudioCapture::ThisComputer,
             tr("microphone", "microphone"),
         ),
-        (settings.webauthn, tr("clés de sécurité", "security keys")),
+        (
+            cfg!(windows) && settings.webauthn,
+            tr("clés de sécurité", "security keys"),
+        ),
     ]
     .into_iter()
     .filter_map(|(on, name)| on.then_some(name))
@@ -261,7 +276,12 @@ mod tests {
         };
         settings.authentication = Authentication::ConnectWithoutWarning;
         let text = unknown_file(&settings);
-        for part in ["srv.example", "drives, clipboard", "turns off the warning"] {
+        let shared = if cfg!(windows) {
+            "drives, clipboard"
+        } else {
+            "home folder, clipboard"
+        };
+        for part in ["srv.example", shared, "turns off the warning"] {
             assert!(text.contains(part), "{part} is missing from {text}");
         }
         settings.authentication = Authentication::Warn;

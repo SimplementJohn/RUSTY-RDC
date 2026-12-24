@@ -226,7 +226,7 @@ pub fn draw(
         .bg(theme::stats_ground())
         .text_color(theme::text())
         // The bar has the same, whatever the style.
-        .font_family("Segoe UI")
+        .font_family(ui_kit::fonts::TEXT)
         .text_size(px(12.))
         .line_height(px(16.))
         .child(column)
@@ -253,7 +253,7 @@ fn header(close: Click) -> impl IntoElement {
                 .items_center()
                 .justify_center()
                 .rounded(px(4.))
-                .font_family("Segoe MDL2 Assets")
+                .font_family(ui_kit::fonts::SYMBOLS)
                 .text_size(px(9.))
                 .hover(|style| style.bg(theme::row_hover()))
                 .on_click(close)
@@ -290,8 +290,8 @@ fn ping_block(history: &History, pin: AnyElement, pin_lost: AnyElement) -> Div {
         PingState::Waiting => block(title, "...".into(), pin).child(muted(tr("Mesure en cours...", "Measuring..."))),
         PingState::Unavailable => instead(
             tr(
-                "Pas de ping possible à travers la passerelle.",
-                "No ping is possible through the gateway.",
+                "Ping impossible ici (passerelle ou droits du système).",
+                "No ping is possible here (gateway or system rights).",
             ),
             pin,
         ),

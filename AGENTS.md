@@ -1,6 +1,6 @@
 # AGENTS.md
 
-RUSTY-RDC: a native clone of Windows Remote Desktop Connection (`mstsc`) in Rust, with GPUI and IronRDP. Windows only.
+RUSTY-RDC: a native clone of Windows Remote Desktop Connection (`mstsc`) in Rust, with GPUI and IronRDP. For Windows, and for Linux (X11, `docs/decisions/0018`).
 
 ## Read first
 
@@ -16,6 +16,8 @@ RUSTY-RDC: a native clone of Windows Remote Desktop Connection (`mstsc`) in Rust
 | Lint, as in CI | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Test one crate | `cargo test -p <crate> <filter>` |
 | Test everything | `cargo t` |
+| Test on Linux, with a keyring for the tests | `scripts/test-linux.sh` |
+| Make the `.deb` and the AppImage | `packaging/linux/package.sh target/release/rusty-rdc <version> <folder>` |
 | Dependencies | `cargo deny --locked check licenses sources advisories` |
 | CI scripts | `cd .github/scripts && python -m unittest` |
 | Picture of a window | `powershell -ExecutionPolicy Bypass -File scripts/window-shot.ps1 -Exe <rusty-rdc.exe> -Out <shot.png> -Arguments "--demo" -WaitSeconds 2` |
@@ -50,7 +52,8 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Keys of `.rdp` files, their defaults | `crates/rdpfile`: file format in `document.rs`, typed settings in `settings.rs` |
 | Saved sign-ins | `crates/credentials` |
 | Finding, checking and installing updates | `crates/updater` |
-| Languages, keyboard hook, monitors, icons, registry, file dialogs | `crates/win` |
+| Languages, keyboard, monitors, icons, registry, file dialogs | `crates/win`; for Linux `crates/win/src/linux`, with the same functions |
+| Menu entry, kinds of files and packages of Linux | `packaging/linux` |
 | The server the tests connect to | `crates/test-server` |
 | Workflows, release, PR gate | `.github` |
 

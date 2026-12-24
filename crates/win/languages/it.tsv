@@ -26,6 +26,7 @@
 &Restart now	Ria&vvia ora
 &Save	&Salva
 &Save the password in Windows	&Salva la password in Windows
+&Save the password in the keyring	&Salva la password nel portachiavi
 &Search, or name of a computer:	&Cerca, o nome di un computer:
 &Server name:	&Nome server:
 &Settings...	&Impostazioni...
@@ -41,6 +42,7 @@
 , primary	, principale
 /s	/s
 A Remote Desktop client written in Rust	Client Desktop remoto scritto in Rust
+A double-click on an .rdp file opens another program for now. The .rrdp files open with RUSTY-RDC already.\n\nDo you want the .rdp files to open with it too?	Per ora un doppio clic su un file .rdp apre un altro programma. I file .rrdp si aprono già con RUSTY-RDC.\n\nAprire anche i file .rdp con questo programma?
 A double-click on an .rdp file opens another program for now. You can choose RUSTY-RDC instead. The .rrdp files open with it already.\n\nIn the page of Windows that opens:\n1. Click .rdp.\n2. Choose RUSTY-RDC, then “Set default”.\n\nOpen that page?	Per ora un doppio clic su un file .rdp apre un altro programma. È possibile scegliere RUSTY-RDC al suo posto. I file .rrdp si aprono già con RUSTY-RDC.\n\nNella pagina di Windows che si apre:\n1. Fare clic su .rdp.\n2. Scegliere RUSTY-RDC, quindi “Imposta predefinito”.\n\nAprire la pagina?
 A double-click opens them all in the dock. RUSTY-RDC only.	Un doppio clic li apre tutti nel dock. Solo RUSTY-RDC.
 A free Remote Desktop client written in Rust. Independent project, not affiliated with Microsoft.	Client Desktop remoto gratuito scritto in Rust. Progetto indipendente, non affiliato a Microsoft.
@@ -166,12 +168,13 @@ Keep on screen	Tieni sullo schermo
 Keep this chart on the screen	Tieni il grafico sullo schermo
 Keyboard	Tastiera
 LAN (10 Mbps or higher)	LAN (10 Mbps o superiore)
-Language of the interface, instead of the one of Windows.	Lingua dell’interfaccia, al posto di quella di Windows.
+Language of the interface, instead of the one of the system.	Lingua dell’interfaccia, al posto di quella del sistema.
 Language:	Lingua:
 Large	Grande
 Last 60 seconds	Ultimi 60 secondi
 Later	Più tardi
 Left out, without an address or for another protocol: {}	Esclusi, perché senza indirizzo o per un altro protocollo: {}
+Lists of servers	Elenchi di server
 Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Elenchi di server (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
 Lists the monitors of this computer and their identifiers.	Elenca i monitor di questo computer e i relativi identificatori.
 Local Resources	Risorse locali
@@ -195,7 +198,7 @@ Name in the certificate:	Nome nel certificato:
 New computer	Nuovo computer
 No computer to import.	Nessun computer da importare.
 No log could be created.	Impossibile creare il registro.
-No ping is possible through the gateway.	Nessun ping possibile tramite il gateway.
+No ping is possible here (gateway or system rights).	Qui il ping non è possibile (gateway o permessi).
 No settings folder.	Cartella impostazioni assente.
 No thanks	No, grazie
 None specified	Nessuno specificato
@@ -214,6 +217,7 @@ Opens with RUSTY-RDC only.	Si apre solo con RUSTY-RDC.
 Other computer...	Altro computer...
 Performance	Prestazioni
 Persistent bitm&ap caching	Cac&he permanente delle bitmap
+Pictures	Immagini
 Pictures (*.png, *.jpg, *.ico)	Immagini (*.png, *.jpg, *.ico)
 Pictures shown	Immagini mostrate
 Pin the bar	Blocca la barra
@@ -228,8 +232,10 @@ RUSTY-RDC cannot sign in with a web account yet. Clear this option in the Advanc
 RUSTY-RDC does not support this option: {}	RUSTY-RDC non supporta questa opzione: {}
 RUSTY-RDC does not support this setting: {}	RUSTY-RDC non supporta questa impostazione: {}
 RUSTY-RDC files (*.rrdp)	File RUSTY-RDC (*.rrdp)
+RUSTY-RDC is installed.\n\nDo you want your .rdp files to open with it too?	RUSTY-RDC è installato.\n\nAprire anche i file .rdp con questo programma?
 RUSTY-RDC is installed.\n\nFor your .rdp files to open with it too and get its icon, Windows wants you to choose it yourself. Do you want to open that page of the settings?	RUSTY-RDC è installato.\n\nPerché anche i file .rdp vengano aperti con RUSTY-RDC e ne assumano l’icona, Windows richiede che la scelta sia fatta dall’utente. Aprire la pagina delle Impostazioni?
 RUSTY-RDC is uninstalled.	RUSTY-RDC è stato disinstallato.
+RUSTY-RDC will be copied to your home folder and added to the menu of your applications, without administrator rights. The .rrdp files will open with it.\n\nDo you want to install it?	RUSTY-RDC verrà copiato nella cartella personale e aggiunto al menu delle applicazioni, senza diritti di amministratore. I file .rrdp si apriranno con questo programma.\n\nInstallarlo?
 RUSTY-RDC will be copied to your programs and added to the Start menu, without administrator rights. The .rrdp files will open with it. You can uninstall it from the Windows settings.\n\nDo you want to install it?	RUSTY-RDC verrà copiato nei programmi e aggiunto al menu Start, senza diritti di amministratore. I file .rrdp verranno aperti con RUSTY-RDC. È possibile disinstallarlo dalle Impostazioni di Windows.\n\nInstallarlo?
 Received	Ricevuti
 Recommended	Consigliato
@@ -242,6 +248,7 @@ Remote Desktop Connection Usage	Sintassi di Connessione Desktop remoto
 Remote Desktop Gateway:	Gateway Desktop remoto:
 Remote Desktop can’t connect to the remote computer for one of these reasons:\n\n1) Remote access to the server is not enabled\n2) The remote computer is turned off\n3) The remote computer is not available on the network\n\nMake sure the remote computer is turned on and connected to the network, and that remote access is enabled.	Desktop remoto: impossibile connettersi al computer remoto per uno dei motivi seguenti:\n\n1) L’accesso remoto al server non è abilitato\n2) Il computer remoto è spento\n3) Il computer remoto non è disponibile in rete\n\nVerificare che il computer remoto sia acceso e connesso alla rete e che l’accesso remoto sia abilitato.
 Remote Desktop can’t find the computer “{host}”. This might mean that “{host}” does not belong to the specified network. Verify the computer name and domain that you are trying to connect to.	Desktop remoto: impossibile trovare il computer “{host}”. È possibile che “{host}” non appartenga alla rete specificata. Verificare il nome del computer e il dominio a cui si sta tentando di connettersi.
+Remote Desktop files	File di Desktop remoto
 Remote audio	Audio remoto
 Remote audio playback	Riproduzione audio remoto
 Remote audio recording	Registrazione audio remoto
@@ -295,6 +302,7 @@ Small	Piccolo
 Smart card or Windows Hello for Business	Smart card o Windows Hello for Business
 Solid	Opaco
 Start RUSTY-RDC from the Start menu.	Avviare RUSTY-RDC dal menu Start.
+Start RUSTY-RDC from the menu of your applications.	Avviare RUSTY-RDC dal menu delle applicazioni.
 Starts Remote Desktop in full-screen mode.	Avvia Desktop remoto in modalità schermo intero.
 Stats for nerds	Dati per nerd
 Style of the interface for this run.	Stile dell’interfaccia per questa esecuzione.
@@ -329,13 +337,14 @@ The server could not be saved.	Impossibile salvare il server.
 The settings could not be saved.	Impossibile salvare le impostazioni.
 The uninstallation could not finish.	Impossibile completare la disinstallazione.
 The width of the Remote Desktop window.	Larghezza della finestra di Desktop remoto.
-Theme of the interface, instead of the one of Windows.	Tema dell’interfaccia, al posto di quello di Windows.
+Theme of the interface, instead of the one of the system.	Tema dell’interfaccia, al posto di quello del sistema.
 These credentials will be used to connect to {host}.	Queste credenziali verranno utilizzate per la connessione a {host}.
 This computer, for Windows (.rdp)	Questo computer, per Windows (.rdp)
 This connection file cannot be opened.	Impossibile aprire questo file di connessione.
 This is a demonstration: nothing is saved and no connection is made.	Questa è una dimostrazione: non viene salvato nulla e non viene stabilita alcuna connessione.
 This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	Impossibile utilizzare questa immagine. Scegliere un file PNG, JPG o ICO di 8 MB al massimo.
 This server, with its look (.rrdp)	Questo server, con il suo aspetto (.rrdp)
+This system takes care of the program. To remove it: sudo apt remove rusty-rdc	Il sistema gestisce questo programma. Per rimuoverlo: sudo apt remove rusty-rdc
 Tick the computers to put in the file. The passwords are never in it.	Selezionare i computer da inserire nel file. Le password non vi sono mai incluse.
 Transport	Trasporto
 True Color (24 bit)	Colori reali (24 bit)
@@ -385,6 +394,7 @@ excellent	eccellente
 fair	discreta
 gateway	gateway
 good	buona
+home folder	cartella personale
 it holds too many computers.	contiene troppi computer.
 it is damaged near line {}.	è danneggiato vicino alla riga {}.
 it is too large.	è troppo grande.

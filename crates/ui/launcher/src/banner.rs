@@ -1,5 +1,5 @@
 use gpui_kit::*;
-use ui_kit::{i18n::tr, icon::logo, theme};
+use ui_kit::{fonts, i18n::tr, icon::logo, theme};
 
 /// The banner and the grooved line under it.
 pub const HEIGHT: f32 = 72.;
@@ -33,8 +33,10 @@ pub fn banner(window: &Window) -> impl IntoElement {
         .h(theme::dp(HEIGHT))
         .font_family(if theme::is_rusty() {
             theme::heading_font()
-        } else {
+        } else if cfg!(windows) {
             "Tahoma"
+        } else {
+            fonts::TEXT
         })
         .children(gradient)
         .children(

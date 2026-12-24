@@ -11,7 +11,21 @@ use crate::{Error, PUBLIC_KEY, signature};
 const LATEST: &str = "https://api.github.com/repos/SimplementJohn/RUSTY-RDC/releases/latest";
 const MAX_PROGRAM: u64 = 256 * 1024 * 1024;
 const MAX_TEXT: u64 = 4 * 1024 * 1024;
-const ARCH: &str = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+/// The signature names it: a program for one system is never taken for another.
+const ARCH: &str = match (cfg!(windows), cfg!(target_arch = "aarch64")) {
+    (true, true) => "arm64",
+    (true, false) => "x64",
+    (false, true) => "linux-arm64",
+    (false, false) => "linux-x64",
+};
+
+fn file_name(version: &Version) -> String {
+    if cfg!(windows) {
+        format!("rusty-rdc-{version}-windows-{ARCH}.exe")
+    } else {
+        format!("rusty-rdc-{version}-{ARCH}.AppImage")
+    }
+}
 
 /// A release newer than the running version.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,7 +117,7 @@ fn newer(running: &str, feed: &[u8]) -> Result<Option<Release>, Error> {
     if version <= running {
         return Ok(None);
     }
-    let name = format!("rusty-rdc-{version}-windows-{ARCH}.exe");
+    let name = file_name(&version);
     let url = |name: &str| {
         feed.assets
             .iter()
@@ -143,7 +157,7 @@ mod tests {
     }
 
     fn names(version: &str) -> [String; 2] {
-        let name = format!("rusty-rdc-{version}-windows-{ARCH}.exe");
+        let name = file_name(&Version::parse(version).unwrap());
         [name.clone(), format!("{name}.sig")]
     }
 

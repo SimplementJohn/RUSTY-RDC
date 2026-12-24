@@ -3,22 +3,16 @@
 //! The `Default.rdp` of mstsc is read once, to start with the user's settings, and never written.
 
 use std::{
-    ffi::OsString,
     fs::File,
     io::{self, Read as _, Write as _},
-    os::windows::ffi::OsStringExt as _,
     path::{Path, PathBuf},
 };
 
-use windows::{
-    Win32::{
-        System::Com::CoTaskMemFree,
-        UI::Shell::{FOLDERID_Documents, FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath},
-    },
-    core::GUID,
-};
-
 use crate::{Document, ParseError, document::MAX_BYTES};
+
+#[cfg_attr(windows, path = "store/folders_windows.rs")]
+#[cfg_attr(target_os = "linux", path = "store/folders_linux.rs")]
+mod folders;
 
 const SETTINGS: &str = "Default.rdp";
 const CERTIFICATES: &str = "certificates.txt";
@@ -45,10 +39,8 @@ pub struct Store {
 impl Store {
     /// The current user's folders.
     pub fn for_user() -> io::Result<Self> {
-        let folder = known_folder(&FOLDERID_RoamingAppData)?.join("RustyRDC");
-        // Windows knows where Documents really is: it is often redirected to a server or to OneDrive.
-        let import = known_folder(&FOLDERID_Documents).ok();
-        Ok(Self::new(folder, import.map(|documents| documents.join(SETTINGS))))
+        let (folder, documents) = folders::for_user()?;
+        Ok(Self::new(folder, documents.map(|documents| documents.join(SETTINGS))))
     }
 
     /// Where everything is kept.
@@ -207,16 +199,6 @@ fn is_fingerprint(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn known_folder(id: &GUID) -> io::Result<PathBuf> {
-    // SAFETY: `id` is a valid GUID, and Windows allocates the string it returns.
-    let path = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }?;
-    // SAFETY: on success the string is valid and ends with a NUL.
-    let folder = OsString::from_wide(unsafe { path.as_wide() });
-    // SAFETY: the string is ours to free, and was copied above.
-    unsafe { CoTaskMemFree(Some(path.as_ptr().cast())) };
-    Ok(folder.into())
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -246,8 +228,11 @@ mod tests {
         let original = b"full address:s:first.example\r\npassword 51:b:0102\r\n";
         fs::write(&theirs, original).unwrap();
         // mstsc hides it.
-        let hidden = std::process::Command::new("attrib").arg("+h").arg(&theirs).status();
-        assert!(hidden.unwrap().success());
+        #[cfg(windows)]
+        {
+            let hidden = std::process::Command::new("attrib").arg("+h").arg(&theirs).status();
+            assert!(hidden.unwrap().success());
+        }
 
         assert_eq!(store.load().unwrap(), document("first.example"));
         assert_eq!(fs::read(&theirs).unwrap(), original);
@@ -355,7 +340,8 @@ mod tests {
     #[test]
     fn the_user_folders_are_found() {
         let store = Store::for_user().unwrap();
-        assert!(store.folder.is_absolute() && store.folder.ends_with("RustyRDC"));
-        assert!(store.import.unwrap().ends_with(SETTINGS));
+        let ours = if cfg!(windows) { "RustyRDC" } else { "rusty-rdc" };
+        assert!(store.folder.is_absolute() && store.folder.ends_with(ours));
+        assert_eq!(store.import.is_some_and(|file| file.ends_with(SETTINGS)), cfg!(windows));
     }
 }

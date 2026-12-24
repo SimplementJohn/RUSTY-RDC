@@ -13,18 +13,26 @@ use gpui_kit::{
 };
 use win::window::Backdrop;
 
+use crate::fonts;
+
 /// Body text: in the original layout, what "MS Shell Dlg", the font of the mstsc dialogs, stands for.
 pub fn font() -> &'static str {
-    if is_rusty() { RUSTY_FONT } else { "Microsoft Sans Serif" }
+    if is_rusty() { RUSTY_FONT } else { CLASSIC_FONT }
 }
 
 /// Larger texts.
 pub fn heading_font() -> &'static str {
-    if is_rusty() { RUSTY_FONT } else { "Segoe UI" }
+    if is_rusty() { RUSTY_FONT } else { fonts::TEXT }
 }
 
 /// On every Windows. Its "Variable" successor is missing on Windows 10, where GPUI would fall back to something else.
-const RUSTY_FONT: &str = "Segoe UI";
+const RUSTY_FONT: &str = fonts::TEXT;
+
+const CLASSIC_FONT: &str = if cfg!(windows) {
+    "Microsoft Sans Serif"
+} else {
+    fonts::TEXT
+};
 
 /// Body text: 8 points in the original layout, 13 pixels in the Rusty one.
 pub fn text_size() -> Pixels {
@@ -146,6 +154,9 @@ pub fn has_own_icons() -> bool {
 /// The root view of `gpui-kit` paints a background of its own, over the material of the window. Call it once, after
 /// `gpui_kit::init`.
 pub fn init(cx: &mut App) {
+    fonts::load(cx);
+    #[cfg(not(windows))]
+    crate::icon::use_for_windows();
     gpui_kit::component::Theme::update(cx, |theme| {
         theme.background = gpui_kit::transparent_black();
     });

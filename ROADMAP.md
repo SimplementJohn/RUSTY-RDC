@@ -83,7 +83,7 @@ Released as an early version. The open boxes are written and wait for a check ag
 
 | Feature | Why |
 |---|---|
-| Linux and macOS | The goal is a clone of a Windows program, and much of it is Win32. Other good clients exist there. |
+| macOS | Much of the program talks to the system. Microsoft has a client of its own there. |
 | Remote Desktop server | This is a client. |
 | Folders of servers | Tags do the same, and a server can have several. |
 | SSH, VNC and other protocols | One program that does Remote Desktop well. |

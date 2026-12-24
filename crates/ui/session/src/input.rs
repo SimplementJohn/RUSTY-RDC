@@ -39,6 +39,8 @@ pub struct Input {
     /// The mouse is on the picture, not on the connection bar or beside.
     over: Cell<bool>,
     held: RefCell<Vec<MouseButton>>,
+    #[cfg(target_os = "linux")]
+    scrolled: Cell<(f32, f32)>,
 }
 
 impl Input {
@@ -52,6 +54,8 @@ impl Input {
             live: Cell::new(true),
             over: Cell::new(false),
             held: RefCell::default(),
+            #[cfg(target_os = "linux")]
+            scrolled: Cell::default(),
         }
     }
 
@@ -135,6 +139,29 @@ impl Input {
         held.swap_remove(index);
         let (x, y) = self.placement.get().to_remote(x, y);
         self.session.mouse_button(button, false, x, y);
+    }
+
+    /// GPUI has the wheel here. It counts in lines, three for a notch.
+    #[cfg(target_os = "linux")]
+    pub fn scroll(&self, delta: gpui_kit::ScrollDelta, (x, y): (f32, f32)) {
+        const UNITS_FOR_A_LINE: f32 = 40.;
+        let lines = match delta {
+            gpui_kit::ScrollDelta::Lines(lines) => (lines.x, lines.y),
+            gpui_kit::ScrollDelta::Pixels(pixels) => (pixels.x.as_f32() / 20., pixels.y.as_f32() / 20.),
+        };
+        // Fine movements add up: the protocol only has whole units.
+        let mut rest = self.scrolled.get();
+        rest.0 += lines.0 * UNITS_FOR_A_LINE;
+        rest.1 += lines.1 * UNITS_FOR_A_LINE;
+        let units = (rest.0.trunc(), rest.1.trunc());
+        self.scrolled.set((rest.0 - units.0, rest.1 - units.1));
+        if units.1 != 0. {
+            self.wheel(units.1 as i16, false, x as i32, y as i32);
+        }
+        if units.0 != 0. {
+            // To the right is positive there.
+            self.wheel(-units.0 as i16, true, x as i32, y as i32);
+        }
     }
 
     pub fn is_dragging(&self) -> bool {

@@ -749,7 +749,6 @@ impl Dock {
     }
 
     fn button(&self, index: usize, button: Button, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        // Segoe MDL2 Assets.
         let glyph = match button {
             Button::Add => "\u{e710}",
             Button::Pin if self.place.pinned => "\u{e77a}",
@@ -773,7 +772,7 @@ impl Dock {
             .items_center()
             .justify_center()
             .rounded(px(6.))
-            .font_family("Segoe MDL2 Assets")
+            .font_family(ui_kit::fonts::SYMBOLS)
             .text_size(px(13.))
             .text_color(theme::on_dock())
             .hover(|style| style.bg(theme::dock_hover()))

@@ -48,7 +48,21 @@ impl Resources {
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
-        let mark = checkbox(id, label, ticked, true, on_change, window, cx);
+        Self::row_if(true, id, level, label, ticked, on_change, window, cx)
+    }
+
+    #[expect(clippy::too_many_arguments)]
+    fn row_if(
+        available: bool,
+        id: impl Into<ElementId>,
+        level: f32,
+        label: &str,
+        ticked: bool,
+        on_change: Handler<bool>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
+        let mark = checkbox(id, label, ticked && available, available, on_change, window, cx);
         div()
             .relative()
             .flex_none()
@@ -127,7 +141,10 @@ impl Resources {
                 label
             };
             // An ampersand of a volume is not an access key.
-            let label = format!("{} ({letter}:)", label.replace('&', "&&"));
+            let mut label = label.replace('&', "&&");
+            if letter.is_ascii_alphabetic() {
+                label.push_str(&format!(" ({letter}:)"));
+            }
             let set = handler(cx, move |this: &mut Self, ticked, _, _| {
                 this.drives.present[index].2 = ticked
             });
@@ -160,13 +177,17 @@ impl Resources {
     }
 }
 
+/// Smart cards, ports and security keys only work on Windows so far.
+const HAS_ALL: bool = cfg!(windows);
+
 fn line() -> Div {
     div().absolute().bg(theme::text())
 }
 
 impl Render for Resources {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let smart_cards = Self::row(
+        let smart_cards = Self::row_if(
+            HAS_ALL,
             "smart-cards",
             1.,
             tr(
@@ -178,7 +199,8 @@ impl Render for Resources {
             window,
             cx,
         );
-        let webauthn = Self::row(
+        let webauthn = Self::row_if(
+            HAS_ALL,
             "webauthn",
             1.,
             tr(
@@ -190,7 +212,8 @@ impl Render for Resources {
             window,
             cx,
         );
-        let ports = Self::row(
+        let ports = Self::row_if(
+            HAS_ALL,
             "ports",
             1.,
             tr("&Ports", "&Ports"),

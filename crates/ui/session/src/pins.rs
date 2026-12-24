@@ -100,7 +100,7 @@ pub fn button(graph: Graph, pins: Pins, set: &Handler<Pins>) -> impl IntoElement
         .items_center()
         .justify_center()
         .rounded(px(4.))
-        .font_family("Segoe MDL2 Assets")
+        .font_family(ui_kit::fonts::SYMBOLS)
         .text_size(px(11.))
         .font_weight(FontWeight::NORMAL)
         .text_color(if on {
@@ -196,7 +196,7 @@ fn tile(graph: Graph, history: &History) -> Div {
         .child(
             div()
                 .flex_none()
-                .font_family("Segoe MDL2 Assets")
+                .font_family(ui_kit::fonts::SYMBOLS)
                 .text_size(px(13.))
                 .text_color(if alert {
                     theme::stats_lost()

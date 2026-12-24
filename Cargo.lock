@@ -1578,6 +1578,10 @@ dependencies = [
 name = "credentials"
 version = "0.7.0"
 dependencies = [
+ "async-io",
+ "futures-lite",
+ "log",
+ "oo7",
  "thiserror 2.0.24",
  "windows 0.62.2",
  "zeroize",
@@ -2187,6 +2191,7 @@ dependencies = [
  "ironrdp-propertyset",
  "ironrdp-rdpdr-native",
  "ironrdp-tls",
+ "libc",
  "log",
  "rcgen",
  "rdpfile",
@@ -10069,6 +10074,7 @@ version = "0.7.0"
 dependencies = [
  "gpui-kit",
  "image",
+ "log",
  "smallvec",
  "unicode-segmentation",
  "win",
@@ -10808,11 +10814,14 @@ checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
 name = "win"
 version = "0.7.0"
 dependencies = [
+ "ashpd 0.13.13",
+ "libc",
  "log",
  "raw-window-handle",
  "tempfile",
  "tokio",
  "windows 0.62.2",
+ "x11rb",
 ]
 
 [[package]]

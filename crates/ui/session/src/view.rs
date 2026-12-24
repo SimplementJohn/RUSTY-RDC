@@ -40,14 +40,30 @@ impl SessionView {
         let has_bar = index == 0 && shared.options.settings.connection_bar;
         theme::follow_windows(window, cx);
         native::hook(hwnd, input.clone());
-        let capture = Capture::install(hwnd, {
+        let on_key = {
             let input = input.clone();
             move |key| input.key(key)
-        })
-        .inspect_err(|error| log::error!("the keyboard is not available in the session: {error}"))
-        .ok();
+        };
+        #[cfg(windows)]
+        let capture = Capture::install(hwnd, on_key);
+        // GPUI takes a grab of the keyboard for a loss of it.
+        #[cfg(target_os = "linux")]
+        let capture = Capture::install(hwnd, on_key, {
+            let input = input.clone();
+            move |focused| {
+                if focused {
+                    input.activated()
+                } else {
+                    input.deactivated()
+                }
+            }
+        });
+        let capture = capture
+            .inspect_err(|error| log::error!("the keyboard is not available in the session: {error}"))
+            .ok();
 
         cx.observe(&remote, |view, _, cx| view.remote_changed(cx)).detach();
+        #[cfg(windows)]
         cx.observe_window_activation(window, |view, window, _| {
             if window.is_window_active() {
                 view.input.activated();
@@ -120,6 +136,9 @@ impl SessionView {
         let (x, y) = physical(event.position, window);
         if self.input.mouse_move(x, y, free) {
             let hwnd = self.hwnd;
+            // Before GPUI sets a pointer of its own in place of ours, then after.
+            #[cfg(target_os = "linux")]
+            native::refresh_cursor(hwnd);
             cx.spawn(async move |_, _| native::refresh_cursor(hwnd)).detach();
         }
         let Some(bar) = &mut self.bar else { return };
@@ -180,6 +199,15 @@ impl SessionView {
                         if phase == DispatchPhase::Bubble {
                             let (x, y) = physical(event.position, window);
                             input.mouse_down(button(event.button), x, y, area.is_hovered(window));
+                        }
+                    }
+                });
+                #[cfg(target_os = "linux")]
+                window.on_mouse_event({
+                    let input = input.clone();
+                    move |event: &ScrollEvent, phase, window, _| {
+                        if phase == DispatchPhase::Bubble && area.is_hovered(window) {
+                            input.scroll(event.delta, physical(event.position, window));
                         }
                     }
                 });
@@ -378,10 +406,21 @@ impl Render for SessionView {
         });
         self.input.update(placement, live);
 
-        div()
-            .relative()
-            .size_full()
-            .overflow_hidden()
+        let ground = div().relative().size_full().overflow_hidden();
+        // They are for the session, not for the button that was clicked last.
+        #[cfg(target_os = "linux")]
+        let ground = ground
+            .capture_key_down(move |_, _, cx| {
+                if live {
+                    cx.stop_propagation()
+                }
+            })
+            .capture_key_up(move |_, _, cx| {
+                if live {
+                    cx.stop_propagation()
+                }
+            });
+        ground
             // Around a desktop smaller than the window.
             .bg(theme::surround())
             .child(self.picture(placement, client, window, cx))

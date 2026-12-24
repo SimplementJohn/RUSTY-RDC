@@ -26,6 +26,7 @@
 &Restart now	Nu her&starten
 &Save	Op&slaan
 &Save the password in Windows	Wachtwoord op&slaan in Windows
+&Save the password in the keyring	Wachtwoord in de &sleutelbos opslaan
 &Search, or name of a computer:	&Zoeken, of naam van een computer:
 &Server name:	&Servernaam:
 &Settings...	&Instellingen...
@@ -41,6 +42,7 @@
 , primary	, primair
 /s	/s
 A Remote Desktop client written in Rust	Een client voor extern bureaublad, geschreven in Rust
+A double-click on an .rdp file opens another program for now. The .rrdp files open with RUSTY-RDC already.\n\nDo you want the .rdp files to open with it too?	Een dubbelklik op een .rdp-bestand opent nu een ander programma. De .rrdp-bestanden worden al met RUSTY-RDC geopend.\n\nWilt u dat ook de .rdp-bestanden ermee worden geopend?
 A double-click on an .rdp file opens another program for now. You can choose RUSTY-RDC instead. The .rrdp files open with it already.\n\nIn the page of Windows that opens:\n1. Click .rdp.\n2. Choose RUSTY-RDC, then “Set default”.\n\nOpen that page?	Dubbelklikken op een .rdp-bestand opent nu een ander programma. U kunt in plaats daarvan RUSTY-RDC kiezen. De .rrdp-bestanden worden er al mee geopend.\n\nOp de Windows-pagina die wordt geopend:\n1. Klik op .rdp.\n2. Kies RUSTY-RDC en dan “Als standaard instellen”.\n\nDie pagina openen?
 A double-click opens them all in the dock. RUSTY-RDC only.	Dubbelklikken opent ze allemaal in het dock. Alleen RUSTY-RDC.
 A free Remote Desktop client written in Rust. Independent project, not affiliated with Microsoft.	Een vrije client voor extern bureaublad, geschreven in Rust. Onafhankelijk project, niet verbonden aan Microsoft.
@@ -166,12 +168,13 @@ Keep on screen	Op scherm houden
 Keep this chart on the screen	Deze grafiek vastmaken
 Keyboard	Toetsenbord
 LAN (10 Mbps or higher)	LAN (10 Mbps of hoger)
-Language of the interface, instead of the one of Windows.	Taal van de interface, in plaats van die van Windows.
+Language of the interface, instead of the one of the system.	Taal van de interface in plaats van die van het systeem.
 Language:	Taal:
 Large	Groot
 Last 60 seconds	Laatste 60 seconden
 Later	Later
 Left out, without an address or for another protocol: {}	Overgeslagen, zonder adres of voor een ander protocol: {}
+Lists of servers	Serverlijsten
 Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Serverlijsten (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
 Lists the monitors of this computer and their identifiers.	Geeft de monitors van deze computer en hun id’s weer.
 Local Resources	Lokale bronnen
@@ -195,7 +198,7 @@ Name in the certificate:	Naam in het certificaat:
 New computer	Nieuwe computer
 No computer to import.	Geen computer om te importeren.
 No log could be created.	Er kan geen logboek worden gemaakt.
-No ping is possible through the gateway.	Pingen via de gateway is niet mogelijk.
+No ping is possible here (gateway or system rights).	Pingen is hier niet mogelijk (gateway of systeemrechten).
 No settings folder.	Geen instellingenmap.
 No thanks	Nee, bedankt
 None specified	Niets opgegeven
@@ -214,6 +217,7 @@ Opens with RUSTY-RDC only.	Wordt alleen met RUSTY-RDC geopend.
 Other computer...	Andere computer...
 Performance	Prestaties
 Persistent bitm&ap caching	Permanente bitmap&caching
+Pictures	Afbeeldingen
 Pictures (*.png, *.jpg, *.ico)	Afbeeldingen (*.png, *.jpg, *.ico)
 Pictures shown	Getoonde beelden
 Pin the bar	Balk vastmaken
@@ -228,8 +232,10 @@ RUSTY-RDC cannot sign in with a web account yet. Clear this option in the Advanc
 RUSTY-RDC does not support this option: {}	RUSTY-RDC ondersteunt deze optie niet: {}
 RUSTY-RDC does not support this setting: {}	RUSTY-RDC ondersteunt deze instelling niet: {}
 RUSTY-RDC files (*.rrdp)	RUSTY-RDC-bestanden (*.rrdp)
+RUSTY-RDC is installed.\n\nDo you want your .rdp files to open with it too?	RUSTY-RDC is geïnstalleerd.\n\nWilt u dat uw .rdp-bestanden er ook mee worden geopend?
 RUSTY-RDC is installed.\n\nFor your .rdp files to open with it too and get its icon, Windows wants you to choose it yourself. Do you want to open that page of the settings?	RUSTY-RDC is geïnstalleerd.\n\nOm ook uw .rdp-bestanden ermee te openen en het pictogram te geven, moet u het van Windows zelf kiezen. Wilt u die pagina van de instellingen openen?
 RUSTY-RDC is uninstalled.	RUSTY-RDC is verwijderd.
+RUSTY-RDC will be copied to your home folder and added to the menu of your applications, without administrator rights. The .rrdp files will open with it.\n\nDo you want to install it?	RUSTY-RDC wordt zonder beheerdersrechten naar uw persoonlijke map gekopieerd en aan het toepassingenmenu toegevoegd. De .rrdp-bestanden worden ermee geopend.\n\nWilt u het installeren?
 RUSTY-RDC will be copied to your programs and added to the Start menu, without administrator rights. The .rrdp files will open with it. You can uninstall it from the Windows settings.\n\nDo you want to install it?	RUSTY-RDC wordt naar uw programma’s gekopieerd en aan het menu Start toegevoegd, zonder beheerdersrechten. De .rrdp-bestanden worden ermee geopend. U kunt het verwijderen via de Windows-instellingen.\n\nWilt u het installeren?
 Received	Ontvangen
 Recommended	Aanbevolen
@@ -242,6 +248,7 @@ Remote Desktop Connection Usage	Syntaxis van Verbinding met extern bureaublad
 Remote Desktop Gateway:	Extern-bureaubladgateway:
 Remote Desktop can’t connect to the remote computer for one of these reasons:\n\n1) Remote access to the server is not enabled\n2) The remote computer is turned off\n3) The remote computer is not available on the network\n\nMake sure the remote computer is turned on and connected to the network, and that remote access is enabled.	Extern bureaublad kan om een van de volgende redenen geen verbinding maken met de externe computer:\n\n1) Externe toegang tot de server is niet ingeschakeld\n2) De externe computer is uitgeschakeld\n3) De externe computer is niet beschikbaar op het netwerk\n\nZorg ervoor dat de externe computer is ingeschakeld en met het netwerk is verbonden, en dat externe toegang is ingeschakeld.
 Remote Desktop can’t find the computer “{host}”. This might mean that “{host}” does not belong to the specified network. Verify the computer name and domain that you are trying to connect to.	Extern bureaublad kan de computer “{host}” niet vinden. Dit kan betekenen dat “{host}” niet tot het opgegeven netwerk behoort. Controleer de computernaam en het domein waarmee u verbinding probeert te maken.
+Remote Desktop files	Extern bureaublad-bestanden
 Remote audio	Externe audio
 Remote audio playback	Externe audio afspelen
 Remote audio recording	Externe audio opnemen
@@ -295,6 +302,7 @@ Small	Klein
 Smart card or Windows Hello for Business	Smartcard of Windows Hello voor Bedrijven
 Solid	Dekkend
 Start RUSTY-RDC from the Start menu.	Start RUSTY-RDC via het menu Start.
+Start RUSTY-RDC from the menu of your applications.	Start RUSTY-RDC vanuit het toepassingenmenu.
 Starts Remote Desktop in full-screen mode.	Start Extern bureaublad op volledig scherm.
 Stats for nerds	Nerdstatistieken
 Style of the interface for this run.	Stijl van de interface voor deze keer.
@@ -329,13 +337,14 @@ The server could not be saved.	De server kan niet worden opgeslagen.
 The settings could not be saved.	De instellingen kunnen niet worden opgeslagen.
 The uninstallation could not finish.	Het verwijderen kan niet worden voltooid.
 The width of the Remote Desktop window.	De breedte van het venster van Extern bureaublad.
-Theme of the interface, instead of the one of Windows.	Thema van de interface, in plaats van dat van Windows.
+Theme of the interface, instead of the one of the system.	Thema van de interface in plaats van dat van het systeem.
 These credentials will be used to connect to {host}.	Deze referenties worden gebruikt om verbinding te maken met {host}.
 This computer, for Windows (.rdp)	Deze computer, voor Windows (.rdp)
 This connection file cannot be opened.	Dit verbindingsbestand kan niet worden geopend.
 This is a demonstration: nothing is saved and no connection is made.	Dit is een demonstratie: er wordt niets opgeslagen en geen verbinding gemaakt.
 This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	Deze afbeelding kan niet worden gebruikt. Kies een PNG-, JPG- of ICO-bestand van maximaal 8 MB.
 This server, with its look (.rrdp)	Deze server, met zijn uiterlijk (.rrdp)
+This system takes care of the program. To remove it: sudo apt remove rusty-rdc	Het systeem beheert dit programma. Verwijderen: sudo apt remove rusty-rdc
 Tick the computers to put in the file. The passwords are never in it.	Vink de computers voor het bestand aan. De wachtwoorden staan er nooit in.
 Transport	Transport
 True Color (24 bit)	Ware kleuren (24-bits)
@@ -385,6 +394,7 @@ excellent	uitstekend
 fair	redelijk
 gateway	gateway
 good	goed
+home folder	persoonlijke map
 it holds too many computers.	het bevat te veel computers.
 it is damaged near line {}.	het is beschadigd rond regel {}.
 it is too large.	het is te groot.

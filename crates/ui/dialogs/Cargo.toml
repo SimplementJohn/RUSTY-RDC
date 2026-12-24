@@ -16,8 +16,10 @@ rdpfile.workspace = true
 tokio.workspace = true
 ui-kit.workspace = true
 win.workspace = true
-windows.workspace = true
 zeroize.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

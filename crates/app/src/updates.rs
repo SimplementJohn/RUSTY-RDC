@@ -15,7 +15,7 @@ use ui_kit::{
 };
 use updater::{Paths, Release};
 
-use crate::client::Client;
+use crate::{client::Client, install::program};
 
 const AUTOMATIC: &str = "automatic-updates";
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
@@ -156,7 +156,7 @@ impl Client {
         if !proposes {
             self.set_update_state(UpdateState::Checking, cx);
         }
-        let can_install = updater::is_official() || self.updates.installed;
+        let can_install = program().is_ok() && (updater::is_official() || self.updates.installed);
         cx.spawn(async move |this, cx| {
             let found = cx
                 .background_executor()
@@ -310,7 +310,7 @@ impl Client {
         }
         // The new version would give its start to this one.
         self.receiver = None;
-        match Paths::current().and_then(|paths| updater::restart(&paths)) {
+        match program().and_then(|program| updater::restart(&Paths::beside(&program))) {
             Ok(()) => cx.quit(),
             Err(error) => log::error!("the new version does not start: {error}"),
         }
@@ -342,8 +342,8 @@ async fn show_download(this: &WeakEntity<Client>, version: SharedString, arrived
 }
 
 fn install(release: Release, progress: updater::Progress) -> Found {
-    let installed =
-        updater::download(&release, progress).and_then(|program| Ok(updater::install(&Paths::current()?, &program)?));
+    let installed = updater::download(&release, progress)
+        .and_then(|bytes| Ok(updater::install(&Paths::beside(&program()?), &bytes)?));
     match installed {
         Ok(()) => {
             log::info!("version {} is installed for the next start", release.version);
