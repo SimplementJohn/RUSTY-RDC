@@ -172,16 +172,34 @@ fn the_bar_pulled_down_makes_a_window(cx: &mut TestAppContext) {
     assert_eq!(pull(30, cx), (false, true), "along the top it only slides");
     assert_eq!(pull(60, cx), (true, false));
     assert_eq!(pull(90, cx), (false, false), "once");
+    assert_eq!(places(&handle, cx), [0], "a window is on one monitor");
+    assert_eq!(cx.windows().len(), 1);
 
-    // Maximized, it is full screen on every monitor again. A second time changes nothing.
+    // Maximized, it is full screen again, on that monitor. A second time changes nothing.
     for _ in 0..2 {
         let toggle = handle.remote.read_with(cx, |remote, _| remote.toggle.clone());
         toggle.send(crate::input::Toggle::Maximized).unwrap();
         cx.run_until_parked();
         assert!(handle.remote.read_with(cx, |remote, _| remote.fullscreen));
     }
-    assert_eq!(places(&handle, cx).len(), 2);
+    assert_eq!(places(&handle, cx).len(), 1);
     assert!(ends.borrow().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_window_has_a_desktop_of_its_own_size(cx: &mut TestAppContext) {
+    let (handle, ends) = start(monitors(2), cx);
+    cx.update(|cx| handle.remote.update(cx, |remote, cx| remote.toggle_fullscreen(cx)));
+    cx.run_until_parked();
+    handle.remote.update(cx, |remote, _| {
+        assert!(!remote.fullscreen && !remote.spans());
+        remote.follow_window((700, 500), 100);
+        assert_eq!(remote.asked, Some((700, 500, 100)));
+        remote.follow_window((640, 480), 100);
+        assert_eq!(remote.asked, Some((640, 480, 100)));
+    });
+    assert_eq!(cx.windows().len(), 1);
+    assert!(ends.borrow().is_empty(), "the session goes on");
 }
 
 #[gpui_kit::test]

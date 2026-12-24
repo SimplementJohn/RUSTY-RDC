@@ -41,6 +41,7 @@ fn copy(server: &Server) -> Server {
         color: server.color,
         logo: server.logo.clone(),
         tags: server.tags.clone(),
+        waits: server.waits,
         ..Server::new(server.document.clone())
     }
 }
@@ -96,7 +97,18 @@ impl Client {
                 };
                 self.connect_file(group, cx);
             }
-            LauncherEvent::ConnectFile => self.connect_file(opened.group.clone(), cx),
+            LauncherEvent::ConnectFile => {
+                let mut group = opened.group.clone();
+                // Every one, whatever the file does by itself.
+                group.members.iter_mut().for_each(|member| member.server.waits = false);
+                self.connect_file(group, cx);
+            }
+            LauncherEvent::StartServer(id) => self.change_file(cx, |group| {
+                let mut members = group.members.iter_mut();
+                if let Some(member) = members.find(|member| member.server.id == *id) {
+                    member.server.waits = !member.server.waits;
+                }
+            }),
             LauncherEvent::DuplicateServer(id) => self.change_file(cx, |group| {
                 let Some(at) = group.members.iter().position(|member| member.server.id == *id) else {
                     return;
@@ -300,6 +312,9 @@ mod tests {
             let saved = read();
             assert_eq!(addresses(&saved), ["b.example", "a.example", "a.example"]);
             assert_eq!(saved.members[2].server.document.int("audiomode"), Some(2));
+
+            assert!(client.file_event(&LauncherEvent::StartServer(ids[1].clone()), cx));
+            assert_eq!(read().starting(), [false, true, true]);
 
             assert!(client.cards.is_empty(), "the saved servers are others");
             client.close_file(cx);

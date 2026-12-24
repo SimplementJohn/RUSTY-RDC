@@ -13,7 +13,7 @@ use crate::{
     GroupAnswer, GroupEntry,
     frame::{Closer, handler},
     parts,
-    server::{colors, logos},
+    server::{colors, logos, start_box},
 };
 
 pub const WIDTH: f32 = 460.;
@@ -267,6 +267,9 @@ impl GroupForm {
         };
         let name = field(tr("N&om :", "&Name:"), &self.name);
         let address = field(tr("Or&dinateur :", "&Computer:"), &self.address);
+        let start = start_box(&entry.server, window, cx, |this: &mut Self, waits| {
+            this.entries[this.selected].server.waits = waits;
+        });
         let colors = colors(entry.server.color, window, cx, |this: &mut Self, color| {
             this.entries[this.selected].server.color = color;
         });
@@ -283,6 +286,7 @@ impl GroupForm {
             parts::column(8.)
                 .w_full()
                 .child(div().w_full().flex().gap(theme::dp(12.)).child(name).child(address))
+                .child(start)
                 .child(colors)
                 .child(logos),
         )

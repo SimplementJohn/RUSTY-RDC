@@ -364,9 +364,8 @@ roles! {
     round_bottom: 0xe9efeb, 0x333336; rgba(0xffffff00), rgba(0xffffff00);
     /// The connection bar of a session.
     bar: 0x0063b1, 0x2c2c2f; rgba(0x202020ff), rgba(0x202020ff)
-        => rgb(0xb04a18), rgb(0x2c2c2f);
-    bar_hover: 0x2a7fc9, 0x3f3f42; rgba(0xffffff24), rgba(0xffffff24)
-        => rgb(0xc65f2c), rgb(0x3f3f42);
+        => rgba(0x1f1612ff), rgba(0x1f1612ff);
+    bar_hover: 0x2a7fc9, 0x3f3f42; rgba(0xffffff24), rgba(0xffffff24);
     on_bar: 0xffffff, 0xf4f4f5; rgba(0xffffffff), rgba(0xffffffff);
     close_hover: 0xc42b1c, 0xc42b1c; rgba(0xc42b1cff), rgba(0xc42b1cff);
     /// Tooltips.
@@ -405,6 +404,26 @@ roles! {
     /// The session in front, and the wave at the edge.
     dock_accent: 0x0078d4, 0x4cc2ff; rgb(ACCENT.get().1), rgb(ACCENT.get().1)
         => rgb(0xf0722a), rgb(0xf0722a);
+}
+
+/// The connection bar hangs from the edge of the screen, with a bevel. That of the original style is a plain strip.
+pub fn has_bevelled_bar() -> bool {
+    appearance().style != Style::Original
+}
+
+/// Under the text of the bevelled bar. The remote picture shows through a little.
+pub fn bar_ground() -> Background {
+    let (top, bottom) = if is_rusty() {
+        (rgba(0x3b2a21f0), rgba(0x1a120ef0))
+    } else {
+        (rgba(0x333d4bf0), rgba(0x181c24f0))
+    };
+    linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(bottom, 1.))
+}
+
+/// The bevel: a dark line outside, a light one inside.
+pub fn bar_edges() -> [Rgba; 2] {
+    [rgba(0x00000073), rgba(0xffffff40)]
 }
 
 /// The dot of a session in the dock.

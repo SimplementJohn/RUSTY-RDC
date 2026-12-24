@@ -57,26 +57,38 @@ pub(crate) struct Menu {
 
 type Action = (&'static str, fn(String) -> LauncherEvent);
 
-/// The menu of a card. `in_file`: a file has no favourites.
-fn actions(favorite: bool, in_file: bool) -> Vec<Action> {
-    let mark = if favorite {
-        tr("Retirer des favoris", "Remove from favourites")
-    } else {
-        tr("Ajouter aux favoris", "Add to favourites")
+/// The menu of a card. `in_file`: a file has no favourites, but says who starts with it.
+fn actions(server: Option<&Server>, in_file: bool) -> [Action; 6] {
+    let (favorite, waits) = server.map_or((false, false), |server| (server.favorite, server.waits));
+    let mark: Action = match (in_file, favorite, waits) {
+        (true, _, true) => (
+            tr("Lancer à l’ouverture", "Start with the file"),
+            LauncherEvent::StartServer,
+        ),
+        (true, _, false) => (
+            tr("Ne pas lancer à l’ouverture", "Do not start with the file"),
+            LauncherEvent::StartServer,
+        ),
+        (false, true, _) => (
+            tr("Retirer des favoris", "Remove from favourites"),
+            LauncherEvent::FavoriteServer,
+        ),
+        (false, false, _) => (
+            tr("Ajouter aux favoris", "Add to favourites"),
+            LauncherEvent::FavoriteServer,
+        ),
     };
-    let all: [Action; 6] = [
+    [
         (tr("Connexion", "Connect"), LauncherEvent::ConnectServer),
         (tr("Modifier...", "Edit..."), LauncherEvent::EditServer),
-        (mark, LauncherEvent::FavoriteServer),
+        mark,
         (tr("Dupliquer", "Duplicate"), LauncherEvent::DuplicateServer),
         (
             tr("Enregistrer en fichier...", "Save as a file..."),
             LauncherEvent::ExportServer,
         ),
         (tr("Supprimer...", "Delete..."), LauncherEvent::DeleteServer),
-    ];
-    let kept = all.into_iter().filter(|(name, _)| !in_file || *name != mark);
-    kept.collect()
+    ]
 }
 
 /// What the mouse carries, and its picture.
@@ -215,9 +227,9 @@ impl Launcher {
         cx.notify();
     }
 
-    fn actions(&self, id: &str) -> Vec<Action> {
-        let favorite = |card: &Card| card.server.id == id && card.server.favorite;
-        actions(self.servers.iter().any(favorite), self.file.is_some())
+    fn actions(&self, id: &str) -> [Action; 6] {
+        let mut servers = self.servers.iter().map(|card| &card.server);
+        actions(servers.find(|server| server.id == id), self.file.is_some())
     }
 
     fn open_menu(&mut self, id: String, at: Point<Pixels>, highlighted: Option<usize>, cx: &mut Context<Self>) {
@@ -242,7 +254,7 @@ impl Launcher {
 
     /// The keys of the open menu.
     fn menu_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let last = actions(false, self.file.is_some()).len() - 1;
+        let last = actions(None, self.file.is_some()).len() - 1;
         let Some(menu) = &mut self.menu else { return };
         match (event.keystroke.key.as_str(), menu.highlighted) {
             ("down", at) => menu.highlighted = Some(at.map_or(0, |at| if at == last { 0 } else { at + 1 })),
@@ -358,8 +370,8 @@ impl Launcher {
                 (41, 11, 200, 16),
                 if self.file.is_some() {
                     tr(
-                        "Ces serveurs sont ceux du fichier .rrdp ouvert. Chaque changement y est enregistré aussitôt.",
-                        "These are the servers of the open .rrdp file. Each change is saved in it at once.",
+                        "Allumez ceux à lancer à l’ouverture du .rrdp. Les autres attendent un clic dans le dock.",
+                        "Turn on those that start with the .rrdp. The others wait for a click in the dock.",
                     )
                 } else {
                     tr(
@@ -431,6 +443,7 @@ impl Launcher {
                 .on_click(clicked)
                 .child(line("···", theme::text()))
         };
+        let start = self.file.is_some().then(|| start_switch(&id, !server.waits, cx));
         let content = face(highlighted)
             .group(group)
             .child(card.tile(f32::from(theme::dp(30.)), window))
@@ -439,8 +452,12 @@ impl Launcher {
                     .flex_1()
                     .min_w_0()
                     .child(line(title, theme::text()).pr(theme::dp(16.)))
-                    .child(line(detail.to_owned(), theme::disabled_text())),
+                    .child(
+                        line(detail.to_owned(), theme::disabled_text())
+                            .when(start.is_some(), |line| line.pr(theme::dp(26.))),
+                    ),
             )
+            .children(start)
             .child(more);
         let (connect, menu, keys, target) = (id.clone(), id.clone(), id.clone(), id);
         let note = SharedString::from(server.note.clone());
@@ -480,6 +497,52 @@ impl Launcher {
             }))
             .into_any_element()
     }
+}
+
+/// Whether a computer starts with its file. The menu of the card does the same for the keyboard.
+fn start_switch(id: &str, on: bool, cx: &mut Context<Launcher>) -> impl IntoElement + use<> {
+    let hint = if on {
+        tr("Se lance à l’ouverture du fichier", "Starts when the file opens")
+    } else {
+        tr(
+            "Attend un clic dans le dock à l’ouverture du fichier",
+            "Waits for a click in the dock when the file opens",
+        )
+    };
+    let server = id.to_owned();
+    let knob = div()
+        .size(theme::dp(8.))
+        .rounded_full()
+        .bg(if on { theme::on_accent() } else { theme::mark_border() });
+    div()
+        .id("start")
+        .absolute()
+        .bottom(theme::dp(5.))
+        .right(theme::dp(5.))
+        .p(theme::dp(2.))
+        .tooltip(move |_, cx| hint_view(hint, cx))
+        .on_click(cx.listener(move |_, _, _, cx| {
+            cx.emit(LauncherEvent::StartServer(server.clone()));
+            cx.stop_propagation();
+        }))
+        .child(
+            div()
+                .w(theme::dp(24.))
+                .h(theme::dp(14.))
+                .px(theme::dp(2.))
+                .flex()
+                .items_center()
+                .rounded_full()
+                .border_1()
+                .map(|switch| {
+                    if on {
+                        switch.justify_end().bg(theme::accent()).border_color(theme::accent())
+                    } else {
+                        switch.bg(theme::mark()).border_color(theme::mark_border())
+                    }
+                })
+                .child(knob),
+        )
 }
 
 /// The box every card has.

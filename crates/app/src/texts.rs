@@ -156,13 +156,19 @@ pub fn unknown_group(group: &Group) -> String {
         tr("Ordinateurs distants :", "Remote computers:").to_owned(),
     ];
     let mut shared: Vec<&str> = Vec::new();
-    for (member, settings) in group.members.iter().zip(&settings) {
+    for ((member, settings), starts) in group.members.iter().zip(&settings).zip(group.starting()) {
         let mut line = settings.address.clone();
         if !member.server.name.is_empty() {
             line = format!("{line} ({})", member.server.name);
         }
         if matches!(settings.gateway.usage, GatewayUsage::Use { .. }) {
             line = format!("{line}, {} {}", tr("passerelle", "gateway"), settings.gateway.host);
+        }
+        if !starts {
+            line = format!(
+                "{line}, {}",
+                tr("après un clic dans le dock", "after a click in the dock")
+            );
         }
         lines.push(format!("- {line}"));
         for resource in shared_resources(settings) {

@@ -19,6 +19,7 @@ const TAGS: &str = "rusty tags";
 const NOTE: &str = "rusty note";
 const FAVORITE: &str = "rusty favorite";
 const ORDER: &str = "rusty order";
+const START: &str = "rusty start";
 /// The value of [`LOGO`] for a picture of the user. No drawing has this name.
 const PICTURE: &str = "picture";
 /// A picture of ours is far smaller.
@@ -39,6 +40,8 @@ pub struct Server {
     pub note: String,
     /// Shown before the others.
     pub favorite: bool,
+    /// In a group: it waits in the dock for a click, instead of starting with the others.
+    pub waits: bool,
     /// Every setting of the connection.
     pub document: Document,
 }
@@ -101,6 +104,7 @@ impl Server {
             tags: tags(document.str(TAGS).unwrap_or_default()),
             note: document.str(NOTE).unwrap_or_default().to_owned(),
             favorite: document.int(FAVORITE) == Some(1),
+            waits: document.int(START) == Some(0),
             document,
         }
     }
@@ -129,6 +133,11 @@ impl Server {
         } else {
             document.remove(FAVORITE);
         }
+        if self.waits {
+            document.set(START, Value::Int(0));
+        } else {
+            document.remove(START);
+        }
         document
     }
 }
@@ -147,7 +156,7 @@ pub fn tags(text: &str) -> Vec<String> {
 /// The settings alone, for a file to give away.
 pub fn without_our_keys(document: &Document) -> Document {
     let mut document = document.clone();
-    for key in [NAME, COLOR, LOGO, TAGS, NOTE, FAVORITE, ORDER] {
+    for key in [NAME, COLOR, LOGO, TAGS, NOTE, FAVORITE, ORDER, START] {
         document.remove(key);
     }
     document

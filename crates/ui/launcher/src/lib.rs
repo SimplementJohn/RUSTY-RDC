@@ -118,6 +118,8 @@ pub enum LauncherEvent {
     KeepServer,
     /// To every computer of the file of [`Launcher::set_file`].
     ConnectFile,
+    /// This computer of the file starts with it, or no longer does.
+    StartServer(String),
     /// Some of the saved ones, to that file.
     AddSavedServers,
     /// Back to the saved servers.

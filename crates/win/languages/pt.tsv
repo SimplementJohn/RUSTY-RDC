@@ -32,6 +32,7 @@
 &Settings...	&Configurações...
 &Show window contents while dragging	&Mostrar conteúdo da janela ao arrastar
 &Smart cards or Windows Hello for Business	&Cartões intel. ou Windows Hello Empresas
+&Start when the file opens	&Iniciar ao abrir o arquivo
 &Tags, with commas between:	&Marcas, separadas por vírgulas:
 &Use all my monitors for the remote session	&Usar todos os meus monitores para a sessão remota
 &Use these RD Gateway server settings:	&Usar estas configurações de servidor de Gateway de RD:
@@ -120,6 +121,7 @@ Display the connection &bar when I use the full screen	Exibir a &barra de conex�
 Do &not play	&Não reproduzir
 Do &not use an RD Gateway server	&Não usar um servidor de Gateway de RD
 Do not connect	Não conectar
+Do not start with the file	Não iniciar com o arquivo
 Do you want to connect to all of them?	Deseja se conectar a todos?
 Do you want to connect?	Deseja se conectar?
 Do you want to delete the credentials saved for this computer?	Deseja excluir as credenciais salvas para este computador?
@@ -310,7 +312,9 @@ Smart card or Windows Hello for Business	Cartão intel. ou Windows Hello Empresa
 Solid	Sólido
 Start RUSTY-RDC from the Start menu.	Inicie o RUSTY-RDC pelo menu Iniciar.
 Start RUSTY-RDC from the menu of your applications.	Inicie o RUSTY-RDC pelo menu de aplicativos.
+Start with the file	Iniciar com o arquivo
 Starts Remote Desktop in full-screen mode.	Inicia a Área de Trabalho Remota no modo de tela inteira.
+Starts when the file opens	Inicia ao abrir o arquivo
 Stats for nerds	Dados para nerds
 Style of the interface for this run.	Estilo da interface para esta execução.
 Style:	Estilo:
@@ -346,7 +350,6 @@ The uninstallation could not finish.	Não foi possível concluir a desinstalaç�
 The width of the Remote Desktop window.	Largura da janela da Área de Trabalho Remota.
 Theme of the interface, instead of the one of the system.	Tema da interface, em vez do tema do sistema.
 There is no other saved server to add to this file.	Não há outro servidor salvo para adicionar a este arquivo.
-These are the servers of the open .rrdp file. Each change is saved in it at once.	Estes são os servidores do arquivo .rrdp aberto. Cada alteração é salva nele na hora.
 These credentials will be used to connect to {host}.	Estas credenciais serão usadas para a conexão com {host}.
 This computer, for Windows (.rdp)	Este computador, para Windows (.rdp)
 This connection file cannot be opened.	Não é possível abrir este arquivo de conexão.
@@ -357,6 +360,7 @@ This system takes care of the program. To remove it: sudo apt remove rusty-rdc	O
 Tick the computers to put in the file. The passwords are never in it.	Marque os computadores a incluir no arquivo. As senhas nunca são incluídas.
 Transport	Transporte
 True Color (24 bit)	True Color (24 bits)
+Turn on those that start with the .rrdp. The others wait for a click in the dock.	Ative os que iniciam com o .rrdp. Os outros esperam um clique no dock.
 Unknown or incomplete option: {}	Opção desconhecida ou incompleta: {}
 Unpin the bar	Desafixar a barra
 Up to {} servers in one file (.rrdp)	Até {} servidores em um arquivo (.rrdp)
@@ -374,6 +378,7 @@ Version {} is installed. It will run at the next start.	A versão {} está insta
 Version {} is ready.	A versão {} está pronta.
 Version {} is ready: restart	Versão {} pronta: reiniciar
 WAN (10 Mbps or higher with high latency)	WAN (10 Mbps ou mais com alta latência)
+Waits for a click in the dock when the file opens	Espera um clique no dock ao abrir o arquivo
 Warehouse	Depósito
 Warn me	Avisar-me
 Warning: this file turns off the warning shown when the identity of a remote computer cannot be verified.	Aviso: este arquivo desativa o alerta exibido quando não é possível verificar a identidade de um computador remoto.
@@ -392,6 +397,7 @@ Your credentials did not work	Suas credenciais não funcionaram
 Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	Suas credenciais não funcionaram.\n\nAs credenciais usadas para se conectar a {host} não funcionaram. Digite novas credenciais.
 Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	Não é possível ler suas configurações salvas. O RUSTY-RDC será iniciado com as configurações padrão.
 [Code]  -  [Report a problem]  -  [Logs]	[Código]  -  [Relatar um problema]  -  [Logs]
+after a click in the dock	após um clique no dock
 already saved	já salvo
 avg	méd
 by	por

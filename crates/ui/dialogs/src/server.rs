@@ -171,6 +171,25 @@ impl ServerForm {
     }
 }
 
+/// For a computer of a file.
+pub(crate) fn start_box<V: 'static>(
+    server: &Server,
+    window: &mut Window,
+    cx: &mut Context<V>,
+    set_waits: impl Fn(&mut V, bool) + 'static,
+) -> AnyElement {
+    checkbox(
+        "start",
+        tr("&Lancer à l’ouverture du fichier", "&Start when the file opens"),
+        !server.waits,
+        true,
+        handler(cx, move |this, starts: bool, _, _| set_waits(this, !starts)),
+        window,
+        cx,
+    )
+    .into_any_element()
+}
+
 /// The palette, with the chosen colour marked.
 pub(crate) fn colors<V: 'static>(
     chosen: u8,
@@ -274,6 +293,9 @@ impl Render for ServerForm {
             window,
             cx,
         );
+        let start = start_box(&self.server, window, cx, |this: &mut Self, waits| {
+            this.server.waits = waits;
+        });
         let drawing = match &self.server.logo {
             Logo::Drawn(name) => name.as_str(),
             Logo::Picture => "",
@@ -338,7 +360,7 @@ impl Render for ServerForm {
                     )
                     .child(address)
                     .children(if self.in_file {
-                        vec![halves(username, tags)]
+                        vec![halves(username, tags), div().w_full().child(start)]
                     } else {
                         vec![
                             halves(username, password),

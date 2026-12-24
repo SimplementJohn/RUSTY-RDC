@@ -41,6 +41,7 @@ fn record(launcher: &Entity<Launcher>, cx: &mut VisualTestContext) -> Rc<RefCell
                 LauncherEvent::OrderServers(ids) => format!("order {}", ids.join(" ")),
                 LauncherEvent::AddServer => "add".into(),
                 LauncherEvent::FavoriteServer(id) => format!("favorite {id}"),
+                LauncherEvent::StartServer(id) => format!("start {id}"),
                 LauncherEvent::Restart => "restart".into(),
                 _ => "other".into(),
             });
@@ -255,6 +256,16 @@ fn cards_work_with_the_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("shift-f10 escape");
     launcher.read_with(cx, |launcher, _| assert!(launcher.menu.is_none()));
     assert_eq!(events.borrow().len(), 2);
+}
+
+#[gpui_kit::test]
+fn a_server_of_a_file_has_a_switch_and_no_favourite(cx: &mut TestAppContext) {
+    let (launcher, cx) = open(false, cx);
+    let events = record(&launcher, cx);
+    show_servers(&launcher, cx);
+    launcher.update(cx, |launcher, cx| launcher.set_file(Some("a.rrdp".into()), cx));
+    cx.simulate_keystrokes("tab shift-f10 down down enter");
+    assert_eq!(*events.borrow(), ["start a"]);
 }
 
 #[gpui_kit::test]

@@ -632,7 +632,10 @@ impl Client {
             LauncherEvent::CheckForUpdates => self.check_for_updates(cx),
             LauncherEvent::Restart => self.restart(cx),
             // Only with a file.
-            LauncherEvent::ConnectFile | LauncherEvent::AddSavedServers | LauncherEvent::CloseFile => {}
+            LauncherEvent::ConnectFile
+            | LauncherEvent::StartServer(_)
+            | LauncherEvent::AddSavedServers
+            | LauncherEvent::CloseFile => {}
         }
     }
 
