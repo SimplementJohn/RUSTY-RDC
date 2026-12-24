@@ -78,7 +78,8 @@ impl Launcher {
 
     fn appearance_group(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
         let current = theme::appearance();
-        let rusty = current.style == Style::Rusty;
+        // Only Windows draws something behind a window.
+        let has_material = cfg!(windows) && current.style == Style::Rusty;
         let style = dropdown(
             "style",
             vec!["Mica".into(), "Original (Windows)".into(), "Rusty".into()],
@@ -88,7 +89,14 @@ impl Launcher {
             window,
             cx,
         );
-        let mut languages: Vec<SharedString> = vec![format!("Windows ({})", i18n::of_windows().name()).into()];
+        let mut languages: Vec<SharedString> = vec![
+            format!(
+                "{} ({})",
+                if cfg!(windows) { "Windows" } else { "Linux" },
+                i18n::of_windows().name()
+            )
+            .into(),
+        ];
         languages.extend(Language::all().map(|language| language.name().into()));
         let current_language = Language::all().position(|language| Some(language) == i18n::chosen());
         let language = dropdown(
@@ -119,13 +127,13 @@ impl Launcher {
                 .iter()
                 .position(|known| *known == current.material)
                 .unwrap_or(0),
-            rusty,
+            has_material,
             Self::change_look(cx, |look, index| look.material = MATERIALS[index]),
             window,
             cx,
         );
         // Nothing shows through a solid window.
-        let has_opacity = rusty && current.material != Material::Solid;
+        let has_opacity = has_material && current.material != Material::Solid;
         let opacity = slider(
             "opacity",
             10,
@@ -143,7 +151,10 @@ impl Launcher {
             place((38, 131, 84, 14), style),
             place((129, 134, 34, 8), text(tr("Langue :", "Language:"), theme::text())),
             place((164, 131, 82, 14), language),
-            place((10, 152, 45, 8), text(tr("Matière :", "Material:"), color(rusty))),
+            place(
+                (10, 152, 45, 8),
+                text(tr("Matière :", "Material:"), color(has_material)),
+            ),
             place((58, 149, 100, 14), material),
             place((10, 171, 45, 8), text(tr("Opacité :", "Opacity:"), color(has_opacity))),
             place((54, 167, 150, 19), opacity),

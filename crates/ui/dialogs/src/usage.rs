@@ -135,15 +135,15 @@ fn options() -> [(&'static str, &'static str); 20] {
         (
             "/lang:de|en|es|fr|it|nl|pl|pt",
             tr(
-                "Langue de l’interface, à la place de celle de Windows.",
-                "Language of the interface, instead of the one of Windows.",
+                "Langue de l’interface, à la place de celle du système.",
+                "Language of the interface, instead of the one of the system.",
             ),
         ),
         (
             "/theme:light|dark",
             tr(
-                "Thème de l’interface, à la place de celui de Windows.",
-                "Theme of the interface, instead of the one of Windows.",
+                "Thème de l’interface, à la place de celui du système.",
+                "Theme of the interface, instead of the one of the system.",
             ),
         ),
         (

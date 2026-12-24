@@ -1,0 +1,38 @@
+.TH RUSTY-RDC 1 "" "" "User Commands"
+.SH NAME
+rusty\-rdc \- Remote Desktop client for Windows computers
+.SH SYNOPSIS
+.B rusty\-rdc
+.RI [ file ]
+.RI [ options ]
+.SH DESCRIPTION
+Opens the connection window, or connects with an
+.I .rdp
+or
+.I .rrdp
+file.
+The options are those of
+.B mstsc
+in Windows.
+.SH OPTIONS
+.TP
+.BI /v: server [: port ]
+Connects to this computer.
+.TP
+.B /f
+Full screen.
+.TP
+.BI /w: width\  /h: height
+The size of the window.
+.TP
+.B /multimon
+Uses every monitor.
+.TP
+.B /?
+Shows every option.
+.SH FILES
+.TP
+.I ~/.config/rusty\-rdc
+Settings, servers and the log. Passwords are in the keyring of the desktop.
+.SH SEE ALSO
+https://github.com/SimplementJohn/RUSTY\-RDC

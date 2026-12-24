@@ -120,6 +120,13 @@ impl Arguments {
 
 /// `None` for a file name.
 fn option(argument: &str) -> Option<&str> {
+    // Elsewhere than in Windows, a path starts as an option of mstsc does: `/home/alice/a.rdp`, but `/v:srv.example`.
+    if cfg!(not(windows)) && argument.starts_with('/') {
+        let name = argument[1..].split(':').next()?;
+        if name.contains(['/', '.']) {
+            return None;
+        }
+    }
     ["--", "-", "/"].iter().find_map(|prefix| argument.strip_prefix(prefix))
 }
 
@@ -156,6 +163,18 @@ mod tests {
         assert!(parsed.edit);
         assert_eq!(parsed.file, Some("office.rdp".into()));
         assert!(parse("office.rdp /span").unwrap().all_monitors);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_path_is_not_an_option() {
+        for path in ["/home/alice/a.rdp", "/a.rrdp", "/home/alice/a:b.rdp"] {
+            assert_eq!(parse(path).unwrap().file, Some(path.into()));
+        }
+        assert_eq!(
+            parse("/v:srv.example/a").unwrap().server.as_deref(),
+            Some("srv.example/a")
+        );
     }
 
     #[test]

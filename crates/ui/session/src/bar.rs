@@ -215,7 +215,7 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
             .items_center()
             .justify_center()
             // Windows 10 and 11 both have it.
-            .font_family("Segoe MDL2 Assets")
+            .font_family(ui_kit::fonts::SYMBOLS)
             .text_size(px(10.))
             .hover(move |style| {
                 style.bg(if danger {
@@ -265,7 +265,7 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
                 .overflow_hidden()
                 .bg(theme::bar())
                 .text_color(theme::on_bar())
-                .font_family("Segoe UI")
+                .font_family(ui_kit::fonts::TEXT)
                 .text_size(px(12.))
                 .child(pin)
                 .children(

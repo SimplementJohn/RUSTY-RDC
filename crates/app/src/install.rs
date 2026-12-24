@@ -14,16 +14,33 @@ pub fn is_installed() -> bool {
     Installation::for_user().is_ok_and(|installation| installation.is_running())
 }
 
+/// The file of this program, for updates. An error when the system takes care of them.
+pub fn program() -> std::io::Result<std::path::PathBuf> {
+    #[cfg(target_os = "linux")]
+    return win::install::app_image().ok_or_else(|| std::io::ErrorKind::Unsupported.into());
+    #[cfg(windows)]
+    std::env::current_exe()
+}
+
 impl Client {
     pub(crate) fn ask_to_install(&mut self, cx: &mut Context<Self>) {
-        let question = tr(
-            "RUSTY-RDC va être copié dans vos programmes et ajouté au menu Démarrer, sans droits d’administrateur. Les \
-             fichiers .rrdp s’ouvriront avec lui. Vous pourrez le désinstaller depuis les Paramètres de Windows.\n\n\
-             Voulez-vous l’installer ?",
-            "RUSTY-RDC will be copied to your programs and added to the Start menu, without administrator rights. The \
-             .rrdp files will open with it. You can uninstall it from the Windows settings.\n\nDo you want to install \
-             it?",
-        );
+        let question = if cfg!(windows) {
+            tr(
+                "RUSTY-RDC va être copié dans vos programmes et ajouté au menu Démarrer, sans droits d’administrateur. Les \
+                 fichiers .rrdp s’ouvriront avec lui. Vous pourrez le désinstaller depuis les Paramètres de Windows.\n\n\
+                 Voulez-vous l’installer ?",
+                "RUSTY-RDC will be copied to your programs and added to the Start menu, without administrator rights. The \
+                 .rrdp files will open with it. You can uninstall it from the Windows settings.\n\nDo you want to install \
+                 it?",
+            )
+        } else {
+            tr(
+                "RUSTY-RDC va être copié dans votre dossier personnel et ajouté au menu de vos applications, sans droits \
+                 d’administrateur. Les fichiers .rrdp s’ouvriront avec lui.\n\nVoulez-vous l’installer ?",
+                "RUSTY-RDC will be copied to your home folder and added to the menu of your applications, without administrator \
+                 rights. The .rrdp files will open with it.\n\nDo you want to install it?",
+            )
+        };
         let done = answer(cx, |this: &mut Self, yes: Option<()>, cx| {
             if yes.is_some() {
                 this.install(cx);
@@ -56,12 +73,19 @@ impl Client {
     }
 
     fn installed(&mut self, installation: Installation, cx: &mut Context<Self>) {
-        let question = tr(
-            "RUSTY-RDC est installé.\n\nPour que vos fichiers .rdp s’ouvrent aussi avec lui et prennent son icône, \
-             Windows demande que vous le choisissiez vous-même. Voulez-vous ouvrir cette page des Paramètres ?",
-            "RUSTY-RDC is installed.\n\nFor your .rdp files to open with it too and get its icon, Windows wants you to \
-             choose it yourself. Do you want to open that page of the settings?",
-        );
+        let question = if cfg!(windows) {
+            tr(
+                "RUSTY-RDC est installé.\n\nPour que vos fichiers .rdp s’ouvrent aussi avec lui et prennent son icône, \
+                 Windows demande que vous le choisissiez vous-même. Voulez-vous ouvrir cette page des Paramètres ?",
+                "RUSTY-RDC is installed.\n\nFor your .rdp files to open with it too and get its icon, Windows wants you to \
+                 choose it yourself. Do you want to open that page of the settings?",
+            )
+        } else {
+            tr(
+                "RUSTY-RDC est installé.\n\nVoulez-vous que vos fichiers .rdp s’ouvrent aussi avec lui ?",
+                "RUSTY-RDC is installed.\n\nDo you want your .rdp files to open with it too?",
+            )
+        };
         let done = answer(cx, move |_: &mut Self, yes: Option<()>, cx| {
             let page = yes.map(|()| choose_default_program());
             cx.spawn(async move |this, cx| {
@@ -87,13 +111,18 @@ impl Client {
             Ok(_) => cx.quit(),
             Err(error) => {
                 log::error!("the installed program does not start: {:?}", error.kind());
-                self.tell(
+                let text = if cfg!(windows) {
                     tr(
                         "Lancez RUSTY-RDC depuis le menu Démarrer.",
                         "Start RUSTY-RDC from the Start menu.",
-                    ),
-                    cx,
-                );
+                    )
+                } else {
+                    tr(
+                        "Lancez RUSTY-RDC depuis le menu de vos applications.",
+                        "Start RUSTY-RDC from the menu of your applications.",
+                    )
+                };
+                self.tell(text, cx);
             }
         }
     }
@@ -107,15 +136,24 @@ impl Client {
             );
             return self.tell(text, cx);
         }
-        let question = tr(
-            "Un double-clic sur un fichier .rdp ouvre pour l’instant un autre programme. Vous pouvez choisir \
+        let question = if cfg!(windows) {
+            tr(
+                "Un double-clic sur un fichier .rdp ouvre pour l’instant un autre programme. Vous pouvez choisir \
              RUSTY-RDC à la place. Les fichiers .rrdp s’ouvrent déjà avec lui.\n\nDans la page de Windows qui \
              s’ouvre :\n1. Cliquez sur .rdp.\n2. Choisissez RUSTY-RDC, puis « Définir par défaut ».\n\nOuvrir cette \
              page ?",
-            "A double-click on an .rdp file opens another program for now. You can choose RUSTY-RDC instead. The \
-             .rrdp files open with it already.\n\nIn the page of Windows that opens:\n1. Click .rdp.\n2. Choose \
+                "A double-click on an .rdp file opens another program for now. You can choose RUSTY-RDC instead. The \
+                 .rrdp files open with it already.\n\nIn the page of Windows that opens:\n1. Click .rdp.\n2. Choose \
              RUSTY-RDC, then “Set default”.\n\nOpen that page?",
-        );
+            )
+        } else {
+            tr(
+                "Un double-clic sur un fichier .rdp ouvre pour l’instant un autre programme. Les fichiers .rrdp s’ouvrent déjà \
+                 avec RUSTY-RDC.\n\nVoulez-vous que les fichiers .rdp s’ouvrent aussi avec lui ?",
+                "A double-click on an .rdp file opens another program for now. The .rrdp files open with RUSTY-RDC already.\n\nDo \
+                 you want the .rdp files to open with it too?",
+            )
+        };
         let done = answer(cx, |_: &mut Self, yes: Option<()>, _| {
             if yes.is_some() {
                 drop(choose_default_program());
@@ -155,6 +193,14 @@ impl Client {
     }
 
     pub(crate) fn ask_to_uninstall(&mut self, cx: &mut Context<Self>) {
+        #[cfg(target_os = "linux")]
+        if win::install::is_packaged() {
+            let text = tr(
+                "Le système gère ce programme. Pour le retirer : sudo apt remove rusty-rdc",
+                "This system takes care of the program. To remove it: sudo apt remove rusty-rdc",
+            );
+            return dialogs::message(0, texts::title(), text, Box::new(|_, _| {}), cx);
+        }
         let question = tr(
             "Voulez-vous désinstaller RUSTY-RDC ? Vos réglages, vos fichiers de connexion et vos informations \
              d’identification enregistrées sont conservés.",

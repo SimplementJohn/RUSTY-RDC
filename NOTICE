@@ -2,7 +2,7 @@ RUSTY-RDC
 Copyright (c) 2026 RUSTY-RDC contributors, MIT license (see LICENSE)
 
 This file names the projects that parts of this repository come from. The licenses of the
-crates inside a released .exe are in the THIRD_PARTY_LICENSES file of that release.
+crates inside a released program are in the THIRD_PARTY_LICENSES file of that release.
 
 
 rusty-teams
@@ -73,6 +73,9 @@ The drawings in crates/ui/ui-kit/assets/logos/*.svg are icons of Lucide, drawn i
 program. These derive from Feather, under the same terms: code, database, monitor, server,
 terminal.
 
+crates/ui/ui-kit/assets/fonts/symbols.ttf is a part of the Lucide font, with other character
+numbers. Its notice is beside it.
+
 ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors
@@ -89,8 +92,16 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
+
+Selawik
+=======
+
+crates/ui/ui-kit/assets/fonts/selawk*.ttf are the Selawik fonts of Microsoft, unchanged, under
+the SIL Open Font License 1.1. Its text is beside them. Only the Linux programs contain them.
+
+
 Microsoft
 =========
 
 RUSTY-RDC is not affiliated with, endorsed by or supported by Microsoft. This repository and
-its releases contain no file, icon or code from Windows. Windows is a trademark of Microsoft.
+its releases contain no file, icon or code from Windows. Selawik is not a part of Windows. Windows is a trademark of Microsoft.

@@ -27,10 +27,23 @@ pub fn logo(size: f32, window: &Window) -> AnyElement {
     }
 }
 
-fn draw_logo(physical: u32) -> Option<Arc<RenderImage>> {
+fn scaled_logo(physical: u32) -> Option<RgbaImage> {
     const LOGO: &[u8] = include_bytes!("../../../app/assets/icon/rusty-rdc-512.png");
     let logo = image::load_from_memory(LOGO).ok()?;
-    let mut pixels = logo.resize(physical, physical, FilterType::Lanczos3).into_rgba8();
+    Some(logo.resize(physical, physical, FilterType::Lanczos3).into_rgba8())
+}
+
+/// Windows takes it from the program.
+#[cfg(not(windows))]
+pub(crate) fn use_for_windows() {
+    const SIDE: u32 = 128;
+    if let Some(logo) = scaled_logo(SIDE) {
+        win::window::use_icon(SIDE, &logo);
+    }
+}
+
+fn draw_logo(physical: u32) -> Option<Arc<RenderImage>> {
+    let mut pixels = scaled_logo(physical)?;
     // GPUI wants BGRA.
     for pixel in pixels.pixels_mut() {
         pixel.0.swap(0, 2);

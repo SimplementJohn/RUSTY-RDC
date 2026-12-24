@@ -9,6 +9,7 @@ use std::{
     },
 };
 
+#[cfg(windows)]
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +31,7 @@ struct About {
     /// As its speakers write it.
     name: &'static str,
     /// What Windows calls it, whatever the country.
+    #[cfg_attr(not(windows), expect(dead_code))]
     primary: u16,
     /// Lines of an English text, a tab, and its translation. `\n` stands for a new line.
     texts: &'static str,
@@ -135,14 +137,37 @@ fn read(file: &str) -> Texts {
 /// English when nothing is closer.
 pub fn of_windows() -> Language {
     static LANGUAGE: OnceLock<Language> = OnceLock::new();
+    *LANGUAGE.get_or_init(of_system)
+}
+
+#[cfg(windows)]
+fn of_system() -> Language {
     // SAFETY: no argument, no failure.
-    *LANGUAGE.get_or_init(|| from_id(unsafe { GetUserDefaultUILanguage() }))
+    from_id(unsafe { GetUserDefaultUILanguage() })
 }
 
 /// The low ten bits are the language, the others the country.
+#[cfg(windows)]
 fn from_id(id: u16) -> Language {
     let known = KNOWN.iter().find(|about| about.primary == id & 0x3FF);
     known.map_or(Language::English, |about| about.language)
+}
+
+/// Of the variables every program gets: `fr_FR.UTF-8`.
+#[cfg(target_os = "linux")]
+fn of_system() -> Language {
+    let given = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+    // A list, by preference, that only counts with another language than C.
+    let locale = given("LC_ALL")
+        .or_else(|| given("LC_MESSAGES"))
+        .or_else(|| given("LANG"));
+    let locale = locale.unwrap_or_default();
+    let list = given("LANGUAGE").filter(|_| !matches!(locale.as_str(), "" | "C" | "POSIX"));
+    let codes = list.as_deref().unwrap_or(&locale).split(':');
+    codes
+        .filter_map(|code| Language::from_code(code.split(['_', '.', '@']).next()?))
+        .next()
+        .unwrap_or(Language::English)
 }
 
 /// `None` follows Windows.
@@ -175,6 +200,7 @@ pub fn tr(french: &'static str, english: &'static str) -> &'static str {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn every_country_gets_its_language() {
         for (id, language) in [

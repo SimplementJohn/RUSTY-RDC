@@ -21,7 +21,7 @@ impl Render for Hint {
             .border_color(theme::hint_border())
             .bg(theme::hint())
             .text_color(theme::hint_text())
-            .font_family("Segoe UI")
+            .font_family(crate::fonts::TEXT)
             .text_size(px(12.))
             .child(self.0.clone())
     }

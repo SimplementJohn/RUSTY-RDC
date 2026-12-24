@@ -96,7 +96,7 @@ fn row(id: impl Into<ElementId>, icon: impl IntoElement, text: impl Into<SharedS
 }
 
 fn glyph(code: &'static str) -> Div {
-    div().font_family("Segoe MDL2 Assets").text_size(px(13.)).child(code)
+    div().font_family(ui_kit::fonts::SYMBOLS).text_size(px(13.)).child(code)
 }
 
 impl Dock {

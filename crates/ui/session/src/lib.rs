@@ -3,6 +3,7 @@
 mod actions;
 mod bar;
 mod input;
+#[cfg_attr(target_os = "linux", path = "native_linux.rs")]
 mod native;
 mod picture;
 mod pins;

@@ -4,7 +4,7 @@
     python3 .github/scripts/third_party_licenses.py FILE     write the notices to FILE
     python3 .github/scripts/third_party_licenses.py --check  only check that they are complete
 
-The release job of build.yml writes it, so it is not in git, and publishes it beside the exe files.
+The release job of build.yml writes it, so it is not in git, and publishes it beside the programs.
 It holds:
 
 - every crate the app links on a platform we release for, with the license and notice files
@@ -33,7 +33,7 @@ TEXTS = ROOT / ".github" / "licenses"
 APP = "app"
 
 # The platforms build.yml releases.
-TARGETS = ("x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc")
+TARGETS = ("x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "x86_64-unknown-linux-gnu")
 
 # What is in the binary without being a crate: name, SPDX license, files with the notice.
 ASSETS = (
@@ -42,6 +42,9 @@ ASSETS = (
         "Apache-2.0 OR MIT, and others",
         [".github/licenses/rust-std.txt", ".github/licenses/Apache-2.0.txt"],
     ),
+    # Only in the Linux programs.
+    ("Selawik fonts", "OFL-1.1", ["crates/ui/ui-kit/assets/fonts/selawik-LICENSE.txt"]),
+    ("Lucide icons, as a font", "ISC AND MIT", ["crates/ui/ui-kit/assets/fonts/symbols-LICENSE.txt"]),
 )
 
 # This crate's files have only the notice of the icons in it, so it gets the text of its license too.

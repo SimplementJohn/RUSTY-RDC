@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-rrdp">
+    <comment>RUSTY-RDC connection</comment>
+    <comment xml:lang="fr">Connexion RUSTY-RDC</comment>
+    <icon name="application-x-rrdp"/>
+    <glob pattern="*.rrdp"/>
+  </mime-type>
+  <mime-type type="application/x-rdp">
+    <comment>Remote Desktop connection</comment>
+    <comment xml:lang="fr">Connexion Bureau à distance</comment>
+    <glob pattern="*.rdp"/>
+  </mime-type>
+</mime-info>

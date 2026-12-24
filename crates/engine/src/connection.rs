@@ -18,7 +18,6 @@ use ironrdp_tls::{CertificateValidation, CertificateValidationCallback};
 use rdpfile::{
     AudioCapture, AudioPlayback, AudioQuality, ColorDepth, ConnectionSpeed, Document, Drives, Experience, Value,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayoutNameW;
 
 use crate::route::Route;
 use crate::{Desktop, DesktopMonitor, Request, RequestError};
@@ -142,7 +141,7 @@ pub(crate) fn config(
         // Client.
         .with_client_build(CLIENT_BUILD)
         .with_client_dir("C:\\")
-        .with_client_name(std::env::var("COMPUTERNAME").unwrap_or_else(|_| "RUSTY-RDC".into()))
+        .with_client_name(computer_name().unwrap_or_else(|| "RUSTY-RDC".into()))
         .with_platform(MajorPlatformType::WINDOWS)
         .with_keyboard_layout(keyboard_layout())
         // Display.
@@ -252,16 +251,61 @@ pub(crate) fn drives(drives: &Drives) -> DriveRedirection {
     if drives.all {
         return DriveRedirection::all();
     }
-    let letters: Vec<_> = drives.letters.iter().map(|letter| format!("{letter}:")).collect();
+    let letters: Vec<_> = drives
+        .letters
+        .iter()
+        .filter(|letter| letter.is_ascii_alphabetic())
+        .map(|letter| format!("{letter}:"))
+        .collect();
     DriveRedirection::parse(&letters.join(";")).with_dynamic(drives.dynamic)
 }
 
+#[cfg(target_os = "linux")]
+fn bitmap_cache() -> Option<PathBuf> {
+    let absolute = |name: &str| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    let cache = absolute("XDG_CACHE_HOME").or_else(|| Some(absolute("HOME")?.join(".cache")))?;
+    Some(cache.join("rusty-rdc").join("bitmap-cache.bin"))
+}
+
+fn computer_name() -> Option<String> {
+    #[cfg(windows)]
+    return std::env::var("COMPUTERNAME").ok();
+    #[cfg(target_os = "linux")]
+    {
+        // Without its domain, as Windows gives it.
+        let name = std::fs::read_to_string("/proc/sys/kernel/hostname").ok()?;
+        let name = name.trim().split('.').next()?.to_owned();
+        (!name.is_empty()).then_some(name)
+    }
+}
+
+#[cfg(windows)]
 fn bitmap_cache() -> Option<PathBuf> {
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
     Some(local.join("RustyRDC").join("bitmap-cache.bin"))
 }
 
+#[cfg(target_os = "linux")]
+static KEYBOARD_LAYOUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x0409);
+
+/// With the number Windows gives it. For the connections to come: only the program can ask the X server.
+#[cfg(target_os = "linux")]
+pub fn set_keyboard_layout(layout: u32) {
+    KEYBOARD_LAYOUT.store(layout, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[cfg(target_os = "linux")]
 fn keyboard_layout() -> u32 {
+    KEYBOARD_LAYOUT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(windows)]
+fn keyboard_layout() -> u32 {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayoutNameW;
     let mut name = [0; 9];
     // SAFETY: the buffer has the KL_NAMELENGTH characters the function writes, terminator included.
     if unsafe { GetKeyboardLayoutNameW(&mut name) }.is_err() {

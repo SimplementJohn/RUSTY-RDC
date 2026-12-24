@@ -177,8 +177,8 @@ impl Client {
         if self.arguments.demo.is_none() {
             self.refresh_installation(cx);
             // What an update left behind. The old program may still be closing: then the next start does it.
-            if let Ok(paths) = updater::Paths::current() {
-                updater::clean_up(&paths);
+            if let Ok(program) = crate::install::program() {
+                updater::clean_up(&updater::Paths::beside(&program));
             }
             self.follow_updates(cx);
         }

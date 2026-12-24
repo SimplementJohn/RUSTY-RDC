@@ -3,64 +3,16 @@ use std::{cell::RefCell, rc::Rc};
 use engine::{CertificateInfo, CertificateReply};
 use gpui_kit::{AnyWindowHandle, App, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
 use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, GatewayLogon, GatewayUsage};
-use windows::{
-    Win32::{
-        Foundation::HWND,
-        UI::{
-            Input::KeyboardAndMouse::IsWindowEnabled,
-            WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP},
-        },
-    },
-    core::w,
-};
+#[cfg_attr(windows, path = "tests/owner_windows.rs")]
+#[cfg_attr(target_os = "linux", path = "tests/owner_linux.rs")]
+mod owner;
+
+use owner::Owner;
 
 use super::{
     AudioChoice, Done, GroupEntry, ImportEntry, PasswordChange, ResourceChoice, audio, certificate, confirm, gateway,
     group, import, message, progress, resources, server, sign_in,
 };
-
-/// A real, invisible window: the dialogs disable it.
-struct Owner(HWND);
-
-impl Owner {
-    fn new() -> Self {
-        let style = (WINDOW_EX_STYLE::default(), WS_POPUP);
-        // SAFETY: a plain system class, without parameter.
-        let window = unsafe {
-            CreateWindowExW(
-                style.0,
-                w!("STATIC"),
-                None,
-                style.1,
-                0,
-                0,
-                10,
-                10,
-                None,
-                None,
-                None,
-                None,
-            )
-        };
-        Self(window.unwrap())
-    }
-
-    fn hwnd(&self) -> isize {
-        self.0.0 as isize
-    }
-
-    fn enabled(&self) -> bool {
-        // SAFETY: the window lives as long as `self`.
-        unsafe { IsWindowEnabled(self.0) }.as_bool()
-    }
-}
-
-impl Drop for Owner {
-    fn drop(&mut self) {
-        // SAFETY: created by this thread, and not used any more.
-        _ = unsafe { DestroyWindow(self.0) };
-    }
-}
 
 type Answers<T> = Rc<RefCell<Vec<Option<T>>>>;
 
@@ -239,7 +191,8 @@ fn resources_tick_one_drive(cx: &mut TestAppContext) {
     let expected = ResourceChoice {
         smart_cards: true,
         webauthn: true,
-        ports: true,
+        // Off elsewhere: the box does not answer.
+        ports: cfg!(windows),
         drives: Drives {
             all: false,
             dynamic: true,

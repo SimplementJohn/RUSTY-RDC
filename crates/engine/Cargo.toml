@@ -25,9 +25,14 @@ sha2.workspace = true
 smallvec.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-windows.workspace = true
 x509-cert.workspace = true
 zeroize.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
 
 [dev-dependencies]
 rcgen.workspace = true

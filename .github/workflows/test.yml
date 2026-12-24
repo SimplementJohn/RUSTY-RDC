@@ -1,4 +1,4 @@
-# Format, clippy and tests on Windows, the only platform this app runs on, and the tests of .github/scripts.
+# Format, clippy and tests on Windows and Linux, and the tests of .github/scripts.
 name: Test
 
 on:
@@ -120,3 +120,40 @@ jobs:
 
       - name: Tests
         run: cargo test --workspace --locked
+
+  linux:
+    name: Linux
+    needs: changes
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
+    # As in build.yml.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install packages
+        run: |
+          sudo apt-get update -q
+          xargs sudo apt-get install -yq --no-install-recommends < packaging/linux/build-packages.txt
+          sudo apt-get install -yq --no-install-recommends dbus gnome-keyring
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: The program on its own
+        run: cargo clippy -p app --locked -- -D warnings
+
+      # The engine pings this computer in its tests.
+      - name: Tests
+        run: |
+          sudo sysctl -q net.ipv4.ping_group_range='0 2147483647'
+          bash scripts/test-linux.sh

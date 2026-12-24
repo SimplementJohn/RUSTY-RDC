@@ -252,10 +252,17 @@ impl Render for ServerForm {
         let note = field(tr("No&te :", "N&ote:"), &self.note);
         let keep = checkbox(
             "keep-password",
-            tr(
-                "&Enregistrer le mot de passe dans Windows",
-                "&Save the password in Windows",
-            ),
+            if cfg!(windows) {
+                tr(
+                    "&Enregistrer le mot de passe dans Windows",
+                    "&Save the password in Windows",
+                )
+            } else {
+                tr(
+                    "&Enregistrer le mot de passe dans le trousseau",
+                    "&Save the password in the keyring",
+                )
+            },
             self.keep_password,
             true,
             handler(cx, |this, keep, _, _| this.keep_password = keep),

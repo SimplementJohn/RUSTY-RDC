@@ -82,9 +82,12 @@ impl Client {
         let Some(known) = self.card(&server.id) else {
             return Ok(());
         };
-        let username = server.document.str("username").unwrap_or_default();
-        let saved = credentials::load(Kind::Saved, &server.id)?;
-        let other_user = saved.is_some_and(|saved| !saved.username.eq_ignore_ascii_case(username));
+        let username = |server: &Server| server.document.str("username").unwrap_or_default().to_lowercase();
+        let other_user = match credentials::load(Kind::Saved, &server.id) {
+            Ok(saved) => saved.is_some_and(|saved| saved.username.to_lowercase() != username(server)),
+            // It cannot be read now, a closed keyring for one: what was known decides.
+            Err(_) => username(&known.server) != username(server),
+        };
         if other_user || !same_address(known.server.address(), server.address()) {
             credentials::delete(Kind::Saved, &server.id)?;
         }
@@ -154,6 +157,14 @@ impl Client {
             password,
             more,
         } = given;
+        // The old password first: should it stay, the file must not name the new computer.
+        let forgotten = match password {
+            PasswordChange::Delete => credentials::delete(Kind::Saved, &server.id),
+            PasswordChange::Keep | PasswordChange::Replace(_) => self.forget_other_password(&server),
+        };
+        if !self.succeeded(forgotten, cx) {
+            return;
+        }
         let mut saved = store.save_server(&server);
         if let (Ok(()), Some(png)) = (&saved, picture) {
             saved = store.set_server_picture(&server.id, &png);
@@ -161,13 +172,10 @@ impl Client {
         if !self.succeeded(saved, cx) {
             return;
         }
-        let username = server.document.str("username").unwrap_or_default();
-        let saved = match password {
-            PasswordChange::Keep => self.forget_other_password(&server),
-            PasswordChange::Replace(password) => credentials::save(Kind::Saved, &server.id, username, &password),
-            PasswordChange::Delete => credentials::delete(Kind::Saved, &server.id),
-        };
-        self.succeeded(saved, cx);
+        if let PasswordChange::Replace(password) = password {
+            let username = server.document.str("username").unwrap_or_default();
+            self.succeeded(credentials::save(Kind::Saved, &server.id, username, &password), cx);
+        }
         // The tabs would write the old state back.
         if self.is_editing(&server.id) {
             self.leave_server(cx);
@@ -204,9 +212,8 @@ impl Client {
             document,
             ..editing.server.clone()
         };
-        let saved = store.save_server(&server);
-        if self.succeeded(saved, cx) {
-            self.succeeded(self.forget_other_password(&server), cx);
+        // The old password first: should it stay, the file must not name the new computer.
+        if self.succeeded(self.forget_other_password(&server), cx) && self.succeeded(store.save_server(&server), cx) {
             self.leave_server(cx);
             self.reload_servers(cx);
         }

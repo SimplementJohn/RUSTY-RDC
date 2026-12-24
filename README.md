@@ -4,14 +4,14 @@
 
 # RUSTY-RDC
 
-**Windows Remote Desktop Connection, rebuilt in Rust. Same windows, same options, same `.rdp` files.**
+**Windows Remote Desktop Connection, rebuilt in Rust. Same windows, same options, same `.rdp` files. For Windows, Linux and the Steam Deck.**
 
 [![Test](https://github.com/SimplementJohn/RUSTY-RDC/actions/workflows/test.yml/badge.svg)](https://github.com/SimplementJohn/RUSTY-RDC/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/SimplementJohn/RUSTY-RDC?color=ff7a00)](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-2024-dea584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![GPUI](https://img.shields.io/badge/UI-GPUI-c4642d)](https://www.gpui.rs/)
 [![IronRDP](https://img.shields.io/badge/protocol-IronRDP-8a4a2b)](https://github.com/Devolutions/IronRDP)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-3b3b3b)](#install)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Steam%20Deck-3b3b3b)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 
 [Install](#install) · [Features](#features) · [Languages](#eight-languages) · [How it works](#how-it-works) · [Limitations](#limitations) · [Roadmap](ROADMAP.md)
@@ -28,7 +28,17 @@
 
 ## Install
 
-Download the `.exe` from the [latest release](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest), `x64` for most computers, and start it. It runs as it is.
+Everything is in the [latest release](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest):
+
+| System | File |
+|---|---|
+| Windows 10 and 11 | `windows-x64.exe`, or `windows-arm64.exe` |
+| Ubuntu 22.04, Debian 12 and newer | `linux-x64.deb` |
+| [Steam Deck](#steam-deck), other Linux systems | `linux-x64.AppImage` |
+
+### Windows
+
+Start the `.exe`. It runs as it is.
 
 To keep it, press **Install...** in the GitHub tab. It needs no administrator rights. RUSTY-RDC then is in the Start menu and in the settings of Windows, where you can uninstall it, and saved connections get an icon of their own:
 
@@ -38,6 +48,24 @@ To keep it, press **Install...** in the GitHub tab. It needs no administrator ri
 - `.rdp` files stay with `mstsc` until you choose otherwise. Windows lets only you do that: **Open .rdp files...** in the GitHub tab, once installed, says what to choose and opens the right page.
 
 The program has no Authenticode signature yet: Windows may show "Windows protected your PC" at the first start. [SECURITY.md](SECURITY.md#verify-a-download) explains how to verify a download.
+
+### Ubuntu and Debian
+
+Open the `.deb` with the software centre, or run `sudo apt install ./rusty-rdc-*-linux-x64.deb`. RUSTY-RDC then is in the menu of your applications and opens `.rrdp` and `.rdp` files. The GitHub tab tells you about a new version: install its `.deb` the same way.
+
+### Steam Deck
+
+1. Go to desktop mode and download the `.AppImage`.
+2. Right-click the file, **Properties**, **Permissions**, and allow it to run. Start it.
+3. Press **Install...** in the GitHub tab. It needs no password, and RUSTY-RDC then updates itself. To remove it: `~/.local/share/rusty-rdc/RUSTY-RDC.AppImage --uninstall`.
+4. For the game mode, find RUSTY-RDC in the menu, right-click it and choose **Add to Steam**.
+
+In the game mode everything is larger and a session fills the screen. `Steam` + `X` opens the keyboard on the screen. Save the passwords in desktop mode: the game mode cannot ask for the one of your keyring.
+
+> [!IMPORTANT]
+> The Linux version is new. It was tested on a virtual screen with the test server, **not yet on a real Steam Deck** nor on a real desktop. [What is missing on Linux](#limitations).
+
+![RUSTY-RDC on Linux](docs/images/linux.png)
 
 ## Features
 
@@ -54,7 +82,7 @@ The program has no Authenticode signature yet: Windows may show "Windows protect
 
 ![The saved servers, and the window to edit one](docs/images/servers.png)
 
-Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, the settings to an `.rdp` file that `mstsc` can open.
+Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, or the keyring of your Linux desktop, the settings to an `.rdp` file that `mstsc` can open.
 
 Right-click a server and choose **Save as a file...** to take it with you, or **Save As...** in the Servers or the General tab to put all your servers in one file. Two kinds of file:
 
@@ -166,7 +194,7 @@ French and English use the words of `mstsc`. The six others were translated with
 <summary><b>Security</b></summary>
 
 - Server certificates are always checked. If one cannot be verified, the Advanced tab decides: warn, refuse or connect
-- Passwords are saved only in the Windows Credential Manager, never in an `.rdp` file, a log or a command line
+- Passwords are saved only in the Windows Credential Manager or the keyring of the Linux desktop, never in an `.rdp` file, a log or a command line
 - Every release is signed, and the program checks it before it updates itself
 
 </details>
@@ -215,7 +243,7 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 
 ## Build from source
 
-You need Windows 10 or 11 and:
+On Windows 10 or 11 you need:
 
 - [rustup](https://rustup.rs/). It installs the Rust version pinned in [rust-toolchain.toml](rust-toolchain.toml) by itself
 - [Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++", which includes the Windows SDK
@@ -228,7 +256,9 @@ cargo run -p app -- --demo    # with made-up data, for screenshots
 cargo build -p app --release  # target/release/rusty-rdc.exe
 ```
 
-NASM is not needed: on x64 the build uses the assembled objects that `aws-lc-sys` ships (`.cargo/config.toml`). Building **on an ARM64 computer** may also need CMake and clang (LLVM).
+On Ubuntu or Debian you need rustup and `xargs sudo apt install -y < packaging/linux/build-packages.txt`. `scripts/test-linux.sh` runs the tests, and `packaging/linux/package.sh` makes the `.deb` and the AppImage.
+
+NASM is not needed on Windows: on x64 the build uses the assembled objects that `aws-lc-sys` ships (`.cargo/config.toml`). Building **on an ARM64 computer** may also need CMake and clang (LLVM).
 
 If the repository is on a network drive, point `CARGO_TARGET_DIR` at a local folder. The build is very slow otherwise.
 
@@ -247,7 +277,7 @@ flowchart TD
     engine["engine: one RDP session"]
     rdpfile["rdpfile: .rdp files, settings"]
     credentials["credentials"]
-    win["win: Win32"]
+    win["win: Win32, X11"]
     ironrdp["IronRDP"]
     host[("Remote computer")]
 
@@ -281,9 +311,9 @@ The engine writes the remote picture into a framebuffer cut in tiles. The sessio
 | `crates/ui/ui-kit` | Theme and widgets |
 | `crates/engine` | One session over IronRDP: configuration, events, certificates, reconnection |
 | `crates/rdpfile` | Reads and writes `.rdp` and `.rrdp` files, typed settings, saved servers, imports |
-| `crates/credentials` | Saved sign-ins in the Windows Credential Manager |
+| `crates/credentials` | Saved sign-ins in the Windows Credential Manager, or the keyring of Linux |
 | `crates/updater` | Finds, checks and installs new versions from GitHub |
-| `crates/win` | The languages, and the Win32 calls: keyboard hook, monitors, icons, registry, file dialogs |
+| `crates/win` | The languages, and what Win32 or X11 does: keyboard, monitors, icons, registry, file dialogs |
 | `crates/test-server` | A local RDP server, for tests only |
 
 </details>
@@ -297,12 +327,14 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 - `/shadow` and `/control` are not supported. They answer with a message.
 - Mica and acrylic need Windows 11 22H2 or newer. Before that, the windows have a plain colour.
 - UDP and H.264 are on, but no test covers them yet: the test server has neither.
-- Windows only. No Linux, no macOS.
+- On Linux there are no smart cards, ports, WebAuthn, H.264 or Mica, and the settings of `mstsc` are not imported. Without a keyring no password is saved. Under Wayland it runs through XWayland.
+- On Linux without a graphics card, as in a virtual machine, Ubuntu 22.04 shows black windows: its Mesa has a flaw. Use a newer system there.
+- No macOS.
 - The `mstsc` icons of the original style are read from your own Windows. If they are not there, RUSTY-RDC draws its own.
 
 ## Your data
 
-RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Windows Credential Manager under `RustyRDC/`. Saved servers are in its `servers` folder, without their passwords. It imports `Documents\Default.rdp` at the first start, and never changes the settings, history or sign-ins of `mstsc`.
+RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Windows Credential Manager under `RustyRDC/`. On Linux that is `~/.config/rusty-rdc` and the keyring. Saved servers are in its `servers` folder, without their passwords. It imports `Documents\Default.rdp` at the first start, and never changes the settings, history or sign-ins of `mstsc`.
 
 "Logs" in the GitHub tab opens the folder of `rusty-rdc.log`: starts, connections, errors, crashes and freezes. It holds no password, and the names of computers and users and the addresses are replaced by `***`. It stays on your computer.
 
