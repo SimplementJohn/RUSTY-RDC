@@ -2,17 +2,19 @@
 
 use std::sync::OnceLock;
 
+use tokio::sync::oneshot;
 use windows::{
     Wdk::System::SystemServices::RtlGetVersion,
     Win32::{
         System::{
+            Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize},
             Diagnostics::Debug::{EXCEPTION_POINTERS, SetUnhandledExceptionFilter},
             LibraryLoader::GetModuleHandleW,
             SystemInformation::{GetLocalTime, OSVERSIONINFOW},
         },
         UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
     },
-    core::{HSTRING, w},
+    core::{HSTRING, PCWSTR, w},
 };
 
 /// `2026-12-24 07:34:02.120`, in the user's time zone.
@@ -42,9 +44,39 @@ pub fn windows_version() -> String {
 /// Opens a folder in the file manager of the user.
 pub fn open_folder(folder: &std::path::Path) {
     if folder.is_dir() {
-        // SAFETY: every string is null-terminated. "explore" only opens folders: it never runs a program.
-        unsafe { ShellExecuteW(None, w!("explore"), &HSTRING::from(folder), None, None, SW_SHOWNORMAL) };
+        // "explore" only opens folders: it never runs a program.
+        drop(shell(w!("explore"), HSTRING::from(folder)));
     }
+}
+
+/// On a thread of its own: Windows handles messages meanwhile. On the thread of the windows, they would come back into
+/// GPUI in the middle of an update, which ends the program.
+///
+/// The answer comes once Windows took it. The end of the program before that would stop it.
+pub(crate) fn shell(verb: PCWSTR, target: HSTRING) -> oneshot::Receiver<()> {
+    let (done, taken) = oneshot::channel();
+    // A thread cannot take the pointer. SAFETY: a null-terminated constant.
+    let verb = HSTRING::from_wide(unsafe { verb.as_wide() });
+    let started = std::thread::Builder::new().name("shell".into()).spawn(move || {
+        // SAFETY: balanced below, on the same thread. Every string is null-terminated.
+        unsafe {
+            let entered = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok();
+            let result = ShellExecuteW(None, &verb, &target, None, None, SW_SHOWNORMAL);
+            // Windows says so.
+            if result.0 as usize <= 32 {
+                log::warn!("Windows does not open it: {}", result.0 as usize);
+            }
+            if entered {
+                CoUninitialize();
+            }
+        }
+        // Fails when nobody waits.
+        _ = done.send(());
+    });
+    if let Err(error) = started {
+        log::warn!("no thread to open it: {error}");
+    }
+    taken
 }
 
 type OnCrash = fn(code: u32, offset: usize);

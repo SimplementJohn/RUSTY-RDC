@@ -19,15 +19,12 @@ use windows::{
             },
             Registry::{HKEY_CURRENT_USER, REG_DWORD, REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW, RegSetKeyValueW},
         },
-        UI::{
-            Shell::{
-                FOLDERID_Programs, FOLDERID_UserProgramFiles, IShellLinkW, KF_FLAG_CREATE, SHCNE_ASSOCCHANGED,
-                SHCNF_IDLIST, SHChangeNotify, SHGetKnownFolderPath, ShellExecuteW, ShellLink,
-            },
-            WindowsAndMessaging::SW_SHOWNORMAL,
+        UI::Shell::{
+            ASSOCF_NONE, ASSOCSTR_PROGID, AssocQueryStringW, FOLDERID_Programs, FOLDERID_UserProgramFiles, IShellLinkW,
+            KF_FLAG_CREATE, SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, SHGetKnownFolderPath, ShellLink,
         },
     },
-    core::{GUID, HSTRING, Interface, w},
+    core::{GUID, HSTRING, Interface, PWSTR, w},
 };
 
 use crate::registry;
@@ -209,10 +206,29 @@ impl Installation {
 }
 
 /// The page of the Windows settings where the user chooses what opens `.rdp` files.
-pub fn choose_default_program() {
-    let page = HSTRING::from(format!("ms-settings:defaultapps?registeredAppUser={NAME}"));
-    // SAFETY: every string is null-terminated.
-    unsafe { ShellExecuteW(None, w!("open"), &page, None, None, SW_SHOWNORMAL) };
+/// It opens at once; the answer comes when the program may end.
+pub fn choose_default_program() -> tokio::sync::oneshot::Receiver<()> {
+    let page = format!("ms-settings:defaultapps?registeredAppUser={NAME}");
+    crate::process::shell(w!("open"), HSTRING::from(page))
+}
+
+/// Whether `.rdp` files open with this program already.
+pub fn opens_rdp_files() -> bool {
+    let mut kind = [0u16; 128];
+    let mut length = kind.len() as u32;
+    // SAFETY: the buffer has the length given.
+    let found = unsafe {
+        AssocQueryStringW(
+            ASSOCF_NONE,
+            ASSOCSTR_PROGID,
+            w!(".rdp"),
+            None,
+            Some(PWSTR(kind.as_mut_ptr())),
+            &mut length,
+        )
+    };
+    let end = kind.iter().position(|unit| *unit == 0).unwrap_or(kind.len());
+    found.is_ok() && String::from_utf16_lossy(&kind[..end]) == FILE_KIND
 }
 
 fn known_folder(id: &GUID) -> io::Result<PathBuf> {

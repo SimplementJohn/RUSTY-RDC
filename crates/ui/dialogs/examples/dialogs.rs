@@ -108,6 +108,7 @@ fn open(name: &str, hwnd: isize, owner: AnyWindowHandle, cx: &mut App) -> Option
         }
         "progress" => return Some(progress(hwnd, HOST, Box::new(|cx| cx.quit()), cx)),
         "usage" => usage(hwnd, cx),
+        "format" => format(hwnd, done(owner), cx),
         _ => message(
             hwnd,
             "RUSTY-RDC",

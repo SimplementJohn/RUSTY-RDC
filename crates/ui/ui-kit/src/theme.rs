@@ -395,6 +395,11 @@ pub fn stats_ground() -> Rgba {
     Rgba { a: 0.95, ..popup() }
 }
 
+/// Behind a chart that stays on the screen: what is under it can still be guessed.
+pub fn pinned_ground() -> Rgba {
+    Rgba { a: 0.78, ..popup() }
+}
+
 /// The lines across a chart.
 pub fn stats_grid() -> Rgba {
     if is_dark() { rgba(0xffffff1c) } else { rgba(0x00000018) }

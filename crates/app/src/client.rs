@@ -588,7 +588,7 @@ impl Client {
                 None => self.tell(tr("Aucun journal n’a pu être créé.", "No log could be created."), cx),
             },
             LauncherEvent::Install => self.ask_to_install(cx),
-            LauncherEvent::ChooseDefault => win::install::choose_default_program(),
+            LauncherEvent::ChooseDefault => self.ask_to_open_rdp_files(cx),
             LauncherEvent::Connect => self.connect(cx),
             LauncherEvent::EditSignIn => self.edit_sign_in(cx),
             LauncherEvent::DeleteSignIn => self.delete_sign_in(cx),
@@ -744,17 +744,17 @@ impl Client {
     }
 
     fn save_as(&mut self, cx: &mut Context<Self>) {
+        if let Some(editing) = &self.editing {
+            // A copy: "Save" goes on writing to the saved server.
+            let server = rdpfile::Server {
+                document: self.current_document(&self.settings(cx)),
+                ..editing.server.clone()
+            };
+            return self.write_server_file(server, cx);
+        }
         let title = tr("Enregistrer sous", "Save As");
         let chosen = win::dialogs::save_rdp(self.owner(), title, self.file.clone());
         self.with_chosen_file(chosen, cx, |this, path, cx| {
-            if this.editing.is_some() {
-                // A copy: "Save" goes on writing to the saved server.
-                let document = rdpfile::without_our_keys(&this.current_document(&this.settings(cx)));
-                if let Err(error) = std::fs::write(path, document.to_bytes()) {
-                    this.tell(&cannot_save(&error), cx);
-                }
-                return;
-            }
             this.file = Some(path);
             this.save(cx);
         });

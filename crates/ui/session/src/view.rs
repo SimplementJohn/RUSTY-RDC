@@ -10,7 +10,7 @@ use win::keyboard::Capture;
 use crate::{
     bar::{self, Bar},
     input::Input,
-    native,
+    native, pins,
     placement::Placement,
     remote::Remote,
     stats,
@@ -270,8 +270,23 @@ impl SessionView {
         let set_udp = Rc::new(move |on, _: &mut Window, cx: &mut App| {
             _ = remote.update(cx, |remote, cx| remote.set_udp(on, cx));
         });
-        let panel = stats::draw(&history.borrow(), facts, close, set_udp, window, cx);
+        let remote = self.remote.downgrade();
+        let set_pins = Rc::new(move |pins, _: &mut Window, cx: &mut App| {
+            _ = remote.update(cx, |remote, cx| remote.set_pins(pins, cx));
+        });
+        let actions = stats::Actions {
+            close,
+            set_udp,
+            set_pins,
+        };
+        let panel = stats::draw(&history.borrow(), facts, actions, window, cx);
         Some(panel)
+    }
+
+    /// In the main window too.
+    fn pinned(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        let (history, pins) = self.remote.read(cx).pinned().filter(|_| self.index == 0)?;
+        pins::draw(&history.borrow(), pins)
     }
 
     /// Above the last picture, while the connection is lost.
@@ -371,6 +386,7 @@ impl Render for SessionView {
             .bg(theme::surround())
             .child(self.picture(placement, client, window, cx))
             .children(self.reconnecting(window, cx))
+            .children(self.pinned(cx))
             .children(self.stats(window, cx))
             .children(self.connection_bar(window, cx))
     }

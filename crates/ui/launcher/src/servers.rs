@@ -71,7 +71,7 @@ fn action_names(favorite: bool) -> [SharedString; ACTIONS.len()] {
         }
         .into(),
         tr("Dupliquer", "Duplicate").into(),
-        tr("Exporter en .rdp...", "Export as .rdp...").into(),
+        tr("Enregistrer en fichier...", "Save as a file...").into(),
         tr("Supprimer...", "Delete...").into(),
     ]
 }

@@ -17,6 +17,7 @@ use crate::{
     input::Toggle,
     native::{self, Cursor, CursorImage},
     picture::Picture,
+    pins::Pins,
     placement::{Placement, desktop_over, extent},
     stats::{Facts, History},
     switch::Slide,
@@ -53,7 +54,9 @@ pub struct Remote {
     started: Instant,
     /// This computer has several monitors.
     several_monitors: bool,
-    /// While the panel is open.
+    /// The panel is open.
+    stats_open: bool,
+    /// While something shows them: the panel, or a chart that stays.
     stats: Option<OpenStats>,
     /// The first is the main one. The others exist with several monitors only.
     windows: Vec<OpenWindow>,
@@ -111,6 +114,7 @@ impl Remote {
             reconnections: 0,
             started: Instant::now(),
             several_monitors: (options.all_monitors)().len() > 1,
+            stats_open: false,
             stats: None,
             windows: Vec::new(),
             main_hwnd,
@@ -159,6 +163,8 @@ impl Remote {
         // The main one is there already when the user adds the other monitors.
         let there = self.windows.len();
         self.placed = false;
+        // For the charts that stay on the screen.
+        self.measure(cx);
         let remote = cx.entity();
         self._opening = Some(cx.spawn(async move |_, cx| {
             for (index, monitor) in monitors.into_iter().enumerate().skip(there) {
@@ -476,8 +482,16 @@ impl Remote {
     }
 
     pub fn toggle_stats(&mut self, cx: &mut Context<Self>) {
+        self.stats_open = !self.stats_open;
+        self.measure(cx);
+    }
+
+    /// Nothing is measured that nothing shows.
+    pub fn measure(&mut self, cx: &mut Context<Self>) {
+        let wanted = self.ended.is_some() && (self.stats_open || self.options.pins.any());
         self.stats = match self.stats.take() {
-            Some(_) => None,
+            _ if !wanted => None,
+            Some(running) => Some(running),
             None => {
                 let history = Rc::new(RefCell::new(History::default()));
                 let mut measures = self.session.measure();
@@ -497,8 +511,9 @@ impl Remote {
         cx.notify();
     }
 
+    /// For the panel, while it is open.
     pub fn stats(&self) -> Option<(Rc<RefCell<History>>, Facts)> {
-        let stats = self.stats.as_ref()?;
+        let stats = self.stats.as_ref().filter(|_| self.stats_open)?;
         let facts = Facts {
             desktop: self.picture.size(),
             round_trip: self.round_trip,
@@ -506,8 +521,21 @@ impl Remote {
             lasted: self.started.elapsed(),
             reconnections: self.reconnections,
             udp: self.options.udp,
+            pins: self.options.pins,
         };
         Some((stats.history.clone(), facts))
+    }
+
+    /// For the charts that stay on the screen.
+    pub fn pinned(&self) -> Option<(Rc<RefCell<History>>, Pins)> {
+        let stats = self.stats.as_ref()?;
+        Some((stats.history.clone(), self.options.pins))
+    }
+
+    pub fn set_pins(&mut self, pins: Pins, cx: &mut Context<Self>) {
+        self.options.pins = pins;
+        (self.options.set_pins.clone())(pins, cx);
+        self.measure(cx);
     }
 
     pub fn set_udp(&mut self, on: bool, cx: &mut Context<Self>) {

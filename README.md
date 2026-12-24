@@ -35,7 +35,7 @@ To keep it, press **Install...** in the GitHub tab. It needs no administrator ri
 <img src="docs/images/file-icon.png" alt="The icon of a saved connection, in its sizes" width="420">
 
 - `.rrdp` files open with RUSTY-RDC at once. They hold one computer, as `.rdp` files do (choose the type in "Save As"), or a group of them.
-- `.rdp` files stay with `mstsc` until you choose otherwise. Windows lets only you do that: **Open .rdp files...** in the GitHub tab opens the right page.
+- `.rdp` files stay with `mstsc` until you choose otherwise. Windows lets only you do that: **Open .rdp files...** in the GitHub tab, once installed, says what to choose and opens the right page.
 
 The program has no Authenticode signature yet: Windows may show "Windows protected your PC" at the first start. [SECURITY.md](SECURITY.md#verify-a-download) explains how to verify a download.
 
@@ -46,6 +46,18 @@ The program has no Authenticode signature yet: Windows may show "Windows protect
 ![The saved servers, and the window to edit one](docs/images/servers.png)
 
 Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, the settings to an `.rdp` file that `mstsc` can open.
+
+Right-click a server and choose **Save as a file...** to take it with you. Two kinds of file:
+
+![The choice between the two kinds of file](docs/images/format.png)
+
+| | `.rrdp` | `.rdp` |
+|---|---|---|
+| Connection settings | yes | yes |
+| Name, colour, logo, tags | yes | no |
+| Several servers | yes | no |
+| Note, password | no | no |
+| Opens with `mstsc` | no | yes |
 
 ### Every session, one dock
 
@@ -93,9 +105,15 @@ Press `Ctrl+Alt+S` in a session, or click the signal icon of the connection bar.
 - **Pictures per second**, and the time to draw them
 - **Transport**, delay and bandwidth, duration, reconnections
 
-Nothing is measured while the panel is closed. A computer that does not answer pings is shown as such, not as "100 % lost".
+**Pin a chart** and it stays on the screen when you close the panel: only the curve, no text, in the corner you choose. The mouse goes through it.
+
+**UDP** runs beside TCP. With TCP, a lost packet holds up all that follow; UDP can shorten these hitches. Untick it if the connection becomes unstable: it counts from the next connection on.
+
+Nothing is measured while the panel is closed and no chart is pinned. A computer that does not answer pings is shown as such, not as "100 % lost".
 
 <br clear="both">
+
+![Three pinned charts in a corner, and the panel](docs/images/stats.png)
 
 ### One bar, every monitor
 
@@ -267,7 +285,7 @@ RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Win
 
 ### Network
 
-RUSTY-RDC connects to the computers you ask for, pings them once a second while "Stats for nerds" is open, and connects to `api.github.com` and `github.com` to look for updates while the box in the GitHub tab is ticked, or when you press "Check now". It sends no telemetry.
+RUSTY-RDC connects to the computers you ask for, pings them once a second while "Stats for nerds" is open or one of its charts is pinned, and connects to `api.github.com` and `github.com` to look for updates while the box in the GitHub tab is ticked, or when you press "Check now". It sends no telemetry.
 
 ## Français
 
@@ -280,14 +298,14 @@ RUSTY-RDC connects to the computers you ask for, pings them once a second while 
 > **État : tout début.** Le logiciel n'est testé pour l'instant qu'avec son propre petit serveur RDP local. Il n'a **pas encore été vérifié avec de vrais ordinateurs Windows**. Gardez `mstsc` sous la main.
 
 - **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Pour le garder, cliquez sur « Installer... » dans l'onglet GitHub : menu Démarrer, désinstallation depuis les Paramètres, sans droits d'administrateur. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
-- **Fichiers** : une fois installé, les fichiers `.rrdp` s'ouvrent avec RUSTY-RDC et portent son icône. Ils contiennent un ordinateur, comme un `.rdp`, ou un groupe. Pour les `.rdp`, Windows vous laisse choisir vous-même : bouton « Fichiers .rdp... ».
+- **Fichiers** : une fois installé, les fichiers `.rrdp` s'ouvrent avec RUSTY-RDC et portent son icône. Ils contiennent un ordinateur, comme un `.rdp`, ou un groupe. Pour les `.rdp`, Windows vous laisse choisir vous-même : bouton « Associer les .rdp... » dans l'onglet GitHub, qui explique quoi choisir. Clic droit sur un serveur, « Enregistrer en fichier... » : `.rrdp` garde nom, couleur, logo et étiquettes, `.rdp` reste lisible par Windows.
 - **Serveurs** : enregistrez chaque ordinateur avec un nom, une couleur, un logo ou votre image, et ses identifiants. Un clic connecte. Tapez pour chercher, glissez pour ranger, clic droit pour le reste.
 - **Groupes** : « Créer un groupe... » met plusieurs serveurs dans un seul fichier `.rrdp`, avec leurs couleurs et leurs logos. Un double-clic les connecte tous et remplit le dock. Jamais de mot de passe dans le fichier. Pour le modifier : clic droit sur le fichier, « Configurer avec RUSTY-RDC » (sous Windows 11, dans « Afficher plus d'options »).
 - **Importer** : les listes de RDCMan et mRemoteNG, et vos fichiers `.rdp`, avec un aperçu avant d'enregistrer. Les dossiers deviennent des étiquettes. Les mots de passe ne sont jamais lus.
 - **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. L'application redémarre seule quand personne ne s'en sert, ou d'un clic sur « Redémarrer ». L'onglet GitHub permet de les désactiver.
 - **Apparence** : trois styles, « Mica » (par défaut), « Original » comme `mstsc`, et « Rusty » plus grand (Mica, Mica Alt, acrylique ou uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
 - **Dock** : plusieurs sessions dans un seul programme. Une petite vague au bord de l'écran principal montre où passer la souris. Clic pour changer de session, glisser pour le mettre à gauche ou à droite, `Ctrl+Alt+Gauche` / `Droite` au clavier. Clic droit : gestionnaire des tâches, verrouiller, redémarrer ou éteindre le PC distant, passer à 60 images/s.
-- **Stats pour nerds** : `Ctrl+Alt+S` pendant une session, ou un clic sur l'icône de signal. Ping, paquets perdus, débit, images par seconde, transport.
+- **Stats pour nerds** : `Ctrl+Alt+S` pendant une session, ou un clic sur l'icône de signal. Ping, paquets perdus, débit, images par seconde, transport. Épinglez un graphique : il reste à l'écran sans texte, dans le coin choisi, et laisse passer la souris.
 - **Barre de connexion** : faites-la glisser le long du bord ou vers un autre écran, la session suit. Le bouton à côté de l'épingle met la session sur tous les écrans, puis revient à un seul.
 - **Compiler** : installez [rustup](https://rustup.rs/) et les Build Tools de Visual Studio (« Développement Desktop en C++ »), puis lancez `cargo run -p app`. Avec `-- --demo`, l'application affiche des données fictives.
 - **Mots de passe** : Windows ne donne pas aux autres applications ceux que `mstsc` a enregistrés. Saisissez-les une fois dans RUSTY-RDC, qui les garde uniquement dans le Gestionnaire d'identifiants Windows.

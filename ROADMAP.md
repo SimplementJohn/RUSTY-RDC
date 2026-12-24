@@ -43,6 +43,8 @@ Released as an early version. The open boxes are written and wait for a check ag
 - [x] Import from RDCMan, mRemoteNG and `.rdp` files
 - [x] Tags, notes and favourites
 - [x] A right-click on a `.rrdp` file configures it
+- [x] A server saved as a file keeps its look, or stays readable by `mstsc`
+- [x] Charts of the stats that stay on the screen
 - [x] Restart, shut down, lock and 60 fps from the dock
 
 ## 0.8: which servers answer

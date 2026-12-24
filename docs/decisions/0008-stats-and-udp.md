@@ -12,7 +12,7 @@ Users want to see how good their connection is, and `mstsc` uses UDP beside TCP.
 ## Decision
 
 - UDP is offered on direct connections, with the same certificate check as TCP. The library goes on over TCP where it fails. The user can turn it off in the panel, for the next connection.
-- The ping uses the ICMP functions of Windows, which need no administrator rights. It runs once a second, only while the panel is open, and only to the computer the user asked for.
+- The ping uses the ICMP functions of Windows, which need no administrator rights. It runs once a second, only while the panel is open or a chart is pinned (ADR 0016), and only to the computer the user asked for.
 - The traffic comes from `SIO_TCP_INFO`. We find the socket among the handles of our own process, by the address it is connected to.
 - A computer that never answered is "does not answer pings". A packet counts as lost only after a first answer.
 - A missing value says "not available". We never estimate one.

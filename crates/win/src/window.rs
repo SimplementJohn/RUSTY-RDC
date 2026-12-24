@@ -20,7 +20,6 @@ use windows::{
             Controls::MARGINS,
             HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
             Input::KeyboardAndMouse::{EnableWindow, GetKeyState, ReleaseCapture, VK_LBUTTON},
-            Shell::ShellExecuteW,
             WindowsAndMessaging::{
                 CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetClientRect, GetPropW,
                 GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, HTCAPTION, ICON_BIG, ICON_SMALL, IsIconic,
@@ -496,8 +495,7 @@ pub fn has_animations() -> bool {
 /// Opens an https address in the default browser. Ignores anything else: the shell would run it.
 pub fn open_url(url: &str) {
     if is_web_address(url) {
-        // SAFETY: every string is null-terminated.
-        unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(url), None, None, SW_SHOWNORMAL) };
+        drop(crate::process::shell(w!("open"), HSTRING::from(url)));
     }
 }
 

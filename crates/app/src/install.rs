@@ -2,7 +2,7 @@
 
 use gpui_kit::*;
 use ui_kit::i18n::tr;
-use win::install::{Installation, choose_default_program};
+use win::install::{Installation, choose_default_program, opens_rdp_files};
 
 use crate::{
     client::{Client, answer},
@@ -62,28 +62,63 @@ impl Client {
             "RUSTY-RDC is installed.\n\nFor your .rdp files to open with it too and get its icon, Windows wants you to \
              choose it yourself. Do you want to open that page of the settings?",
         );
-        let done = answer(cx, move |this: &mut Self, yes: Option<()>, cx| {
-            if yes.is_some() {
-                choose_default_program();
-            }
-            // It would end them. The installed one is there for the next start.
-            if this.working || !this.sessions.are_over() {
-                return;
-            }
-            // The installed one goes on, so that the updates go to it. It must not give its start to this one.
-            this.receiver = None;
-            match std::process::Command::new(installation.program()).spawn() {
-                Ok(_) => cx.quit(),
-                Err(error) => {
-                    log::error!("the installed program does not start: {:?}", error.kind());
-                    this.tell(
-                        tr(
-                            "Lancez RUSTY-RDC depuis le menu Démarrer.",
-                            "Start RUSTY-RDC from the Start menu.",
-                        ),
-                        cx,
-                    );
+        let done = answer(cx, move |_: &mut Self, yes: Option<()>, cx| {
+            let page = yes.map(|()| choose_default_program());
+            cx.spawn(async move |this, cx| {
+                // The end of this program would stop it.
+                if let Some(page) = page {
+                    _ = page.await;
                 }
+                _ = this.update(cx, |this, cx| this.start_installed(&installation, cx));
+            })
+            .detach();
+        });
+        dialogs::confirm(self.owner(), texts::title(), question, done, cx);
+    }
+
+    fn start_installed(&mut self, installation: &Installation, cx: &mut Context<Self>) {
+        // It would end them. The installed one is there for the next start.
+        if self.working || !self.sessions.are_over() {
+            return;
+        }
+        // The installed one goes on, so that the updates go to it. It must not give its start to this one.
+        self.receiver = None;
+        match std::process::Command::new(installation.program()).spawn() {
+            Ok(_) => cx.quit(),
+            Err(error) => {
+                log::error!("the installed program does not start: {:?}", error.kind());
+                self.tell(
+                    tr(
+                        "Lancez RUSTY-RDC depuis le menu Démarrer.",
+                        "Start RUSTY-RDC from the Start menu.",
+                    ),
+                    cx,
+                );
+            }
+        }
+    }
+
+    /// What the button is for, before the page of Windows, which does not say it.
+    pub(crate) fn ask_to_open_rdp_files(&mut self, cx: &mut Context<Self>) {
+        if opens_rdp_files() {
+            let text = tr(
+                "Vos fichiers .rdp s’ouvrent déjà avec RUSTY-RDC : un double-clic suffit.",
+                "Your .rdp files open with RUSTY-RDC already: double-click one.",
+            );
+            return self.tell(text, cx);
+        }
+        let question = tr(
+            "Un double-clic sur un fichier .rdp ouvre pour l’instant un autre programme. Vous pouvez choisir \
+             RUSTY-RDC à la place. Les fichiers .rrdp s’ouvrent déjà avec lui.\n\nDans la page de Windows qui \
+             s’ouvre :\n1. Cliquez sur .rdp.\n2. Choisissez RUSTY-RDC, puis « Définir par défaut ».\n\nOuvrir cette \
+             page ?",
+            "A double-click on an .rdp file opens another program for now. You can choose RUSTY-RDC instead. The \
+             .rrdp files open with it already.\n\nIn the page of Windows that opens:\n1. Click .rdp.\n2. Choose \
+             RUSTY-RDC, then “Set default”.\n\nOpen that page?",
+        );
+        let done = answer(cx, |_: &mut Self, yes: Option<()>, _| {
+            if yes.is_some() {
+                drop(choose_default_program());
             }
         });
         dialogs::confirm(self.owner(), texts::title(), question, done, cx);
