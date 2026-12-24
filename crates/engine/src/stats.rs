@@ -145,7 +145,7 @@ fn measure(target: &Target, counters: &Counters, sender: &mpsc::UnboundedSender<
         way.look(target);
         let ping = match (&pinger, way.pinged()) {
             (Some(pinger), Some(address)) => pinger
-                .ping(address.ip(), PING_TIMEOUT)
+                .ping(address, PING_TIMEOUT)
                 .map_or(Ping::Lost, |time| Ping::Answer(time.as_secs_f32() * 1000.)),
             _ => Ping::Unavailable,
         };

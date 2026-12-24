@@ -2,9 +2,10 @@
 //! rights are needed.
 
 use std::ffi::c_void;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV6};
 use std::time::{Duration, Instant};
 
+use windows::Wdk::Foundation::{NtQueryObject, ObjectBasicInformation};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::NetworkManagement::IpHelper::{
     ICMP_ECHO_REPLY, ICMPV6_ECHO_REPLY_LH, IP_SUCCESS, Icmp6CreateFile, Icmp6SendEcho2, IcmpCloseHandle,
@@ -38,7 +39,7 @@ impl Pinger {
     }
 
     /// `None`: no answer in time, or a router says that it cannot be reached.
-    pub(crate) fn ping(&self, address: IpAddr, timeout: Duration) -> Option<Duration> {
+    pub(crate) fn ping(&self, address: SocketAddr, timeout: Duration) -> Option<Duration> {
         let mut reply: Reply = [0; 32];
         let (out, size) = (reply.as_mut_ptr().cast::<c_void>(), size_of::<Reply>() as u32);
         let timeout = timeout.as_millis() as u32;
@@ -46,15 +47,15 @@ impl Pinger {
         // The answer counts whole milliseconds, and most local ones take less than one.
         let start = Instant::now();
         let status = match address {
-            IpAddr::V4(address) => {
-                let address = u32::from_ne_bytes(address.octets());
+            SocketAddr::V4(address) => {
+                let address = u32::from_ne_bytes(address.ip().octets());
                 // SAFETY: the data and the reply buffer have the sizes given, and outlive the call, which waits.
                 let answers = unsafe { IcmpSendEcho(self.v4, address, data, length, None, out, size, timeout) };
                 // SAFETY: with an answer, the buffer starts with this structure.
                 (answers > 0).then(|| unsafe { out.cast::<ICMP_ECHO_REPLY>().read() }.Status)
             }
-            IpAddr::V6(address) => {
-                let any = socket_address_v6(Ipv6Addr::UNSPECIFIED);
+            SocketAddr::V6(address) => {
+                let any = socket_address_v6(SocketAddrV6::new(Ipv6Addr::UNSPECIFIED, 0, 0, 0));
                 let address = socket_address_v6(address);
                 // SAFETY: as above. Without event and routine, the call waits.
                 let answers = unsafe {
@@ -81,12 +82,14 @@ impl Drop for Pinger {
     }
 }
 
-fn socket_address_v6(address: Ipv6Addr) -> SOCKADDR_IN6 {
+/// Without the port, which a ping has not. The scope says which network a link-local address is on.
+fn socket_address_v6(address: SocketAddrV6) -> SOCKADDR_IN6 {
     let mut target = SOCKADDR_IN6 {
         sin6_family: AF_INET6,
         ..Default::default()
     };
-    target.sin6_addr = IN6_ADDR::from(address);
+    target.sin6_addr = IN6_ADDR::from(*address.ip());
+    target.Anonymous.sin6_scope_id = address.scope_id();
     target
 }
 
@@ -179,7 +182,32 @@ fn kind(socket: SOCKET) -> Option<i32> {
     (unsafe { getsockopt(socket, SOL_SOCKET, SO_TYPE, out, &mut length) } == 0).then_some(kind)
 }
 
+/// Asked of the handle table alone. `getpeername` waits when another thread reads from a pipe or a file with the same
+/// handle, and every other network call of the process waits with it. So only what Windows opens like a socket gets there.
+fn may_be_socket(handle: usize) -> bool {
+    /// PUBLIC_OBJECT_BASIC_INFORMATION: attributes, access, two counts, ten reserved.
+    type Basic = [u32; 14];
+    const SOCKET_ACCESS: u32 = 0x0016_019f;
+    let mut basic: Basic = [0; 14];
+    let size = size_of::<Basic>() as u32;
+    let handle = HANDLE(handle as *mut c_void);
+    // SAFETY: the buffer has the size given. A number that is no handle is an error.
+    let status = unsafe {
+        NtQueryObject(
+            Some(handle),
+            ObjectBasicInformation,
+            Some((&raw mut basic).cast()),
+            size,
+            None,
+        )
+    };
+    status.is_ok() && basic[1] == SOCKET_ACCESS
+}
+
 fn peer(socket: SOCKET) -> Option<SocketAddr> {
+    if !may_be_socket(socket.0) {
+        return None;
+    }
     let mut storage = SOCKADDR_STORAGE::default();
     let mut length = size_of::<SOCKADDR_STORAGE>() as i32;
     let out = (&raw mut storage).cast::<SOCKADDR>();
@@ -198,7 +226,8 @@ fn peer(socket: SOCKET) -> Option<SocketAddr> {
         AF_INET6 => unsafe {
             let address = (&raw const storage).cast::<SOCKADDR_IN6>().read();
             let ip = Ipv6Addr::from(address.sin6_addr);
-            Some(SocketAddr::from((ip, u16::from_be(address.sin6_port))))
+            let port = u16::from_be(address.sin6_port);
+            Some(SocketAddrV6::new(ip, port, 0, address.Anonymous.sin6_scope_id).into())
         },
         _ => None,
     }
@@ -215,10 +244,10 @@ mod tests {
     fn this_computer_answers_a_ping() {
         let pinger = Pinger::new().unwrap();
         let timeout = Duration::from_secs(1);
-        let answer = pinger.ping(Ipv4Addr::LOCALHOST.into(), timeout).unwrap();
+        let answer = pinger.ping((Ipv4Addr::LOCALHOST, 0).into(), timeout).unwrap();
         assert!(answer < timeout);
         // Not every computer has IPv6: then nothing answers.
-        if let Some(answer) = pinger.ping(Ipv6Addr::LOCALHOST.into(), timeout) {
+        if let Some(answer) = pinger.ping((Ipv6Addr::LOCALHOST, 0).into(), timeout) {
             assert!(answer < timeout);
         }
     }
@@ -242,6 +271,23 @@ mod tests {
         assert_eq!(after.sent - before.sent, 300);
         drop(client);
         assert_eq!(tcp.tcp_counters(), None);
+    }
+
+    #[test]
+    fn a_pipe_someone_reads_does_not_block_the_search() {
+        let (mut reader, mut writer) = std::io::pipe().unwrap();
+        let reading = std::thread::spawn(move || reader.read(&mut [0; 1]).unwrap());
+        // Until it waits.
+        std::thread::sleep(Duration::from_millis(100));
+        let (done, finished) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            sockets_to(&[]);
+            _ = done.send(());
+        });
+        let result = finished.recv_timeout(Duration::from_secs(5));
+        writer.write_all(&[1]).unwrap();
+        reading.join().unwrap();
+        result.unwrap();
     }
 
     #[test]
