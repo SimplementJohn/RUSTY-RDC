@@ -1,0 +1,83 @@
+//! Facts about Windows and this process, for the log.
+
+use std::sync::OnceLock;
+
+use windows::{
+    Wdk::System::SystemServices::RtlGetVersion,
+    Win32::{
+        System::{
+            Diagnostics::Debug::{EXCEPTION_POINTERS, SetUnhandledExceptionFilter},
+            LibraryLoader::GetModuleHandleW,
+            SystemInformation::{GetLocalTime, OSVERSIONINFOW},
+        },
+        UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+    },
+    core::{HSTRING, w},
+};
+
+/// `2026-12-24 07:34:02.120`, in the user's time zone.
+pub fn local_time() -> String {
+    // SAFETY: no argument, no failure.
+    let now = unsafe { GetLocalTime() };
+    format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}",
+        now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond, now.wMilliseconds
+    )
+}
+
+/// The real version, `10.0.26100`: the usual functions hide it from programs without the right manifest.
+pub fn windows_version() -> String {
+    let mut version = OSVERSIONINFOW {
+        dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: the structure has its size.
+    _ = unsafe { RtlGetVersion(&mut version) };
+    format!(
+        "{}.{}.{}",
+        version.dwMajorVersion, version.dwMinorVersion, version.dwBuildNumber
+    )
+}
+
+/// Opens a folder in the file manager of the user.
+pub fn open_folder(folder: &std::path::Path) {
+    if folder.is_dir() {
+        // SAFETY: every string is null-terminated. "explore" only opens folders: it never runs a program.
+        unsafe { ShellExecuteW(None, w!("explore"), &HSTRING::from(folder), None, None, SW_SHOWNORMAL) };
+    }
+}
+
+type OnCrash = fn(code: u32, offset: usize);
+static ON_CRASH: OnceLock<OnCrash> = OnceLock::new();
+
+/// Calls `tell` when the process is about to end on a fault, such as an invalid memory access, with the code of
+/// Windows and the place in the program. Windows then goes on as usual. Only the first call counts.
+pub fn on_crash(tell: OnCrash) {
+    unsafe extern "system" fn filter(fault: *const EXCEPTION_POINTERS) -> i32 {
+        const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
+        // SAFETY: Windows passes valid pointers, checked all the same.
+        let record = unsafe { fault.as_ref().and_then(|fault| fault.ExceptionRecord.as_ref()) };
+        if let (Some(record), Some(tell)) = (record, ON_CRASH.get()) {
+            // SAFETY: a query about this program.
+            let start = unsafe { GetModuleHandleW(None) }.map_or(0, |module| module.0 as usize);
+            let place = record.ExceptionAddress as usize;
+            tell(record.ExceptionCode.0 as u32, place.wrapping_sub(start));
+        }
+        EXCEPTION_CONTINUE_SEARCH
+    }
+    if ON_CRASH.set(tell).is_ok() {
+        // SAFETY: the filter lives as long as the process.
+        unsafe { SetUnhandledExceptionFilter(Some(filter)) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn time_and_version_are_readable() {
+        let time = super::local_time();
+        assert_eq!(time.len(), "2026-12-24 07:34:02.120".len());
+        assert!(time.starts_with("20"));
+        assert!(super::windows_version().starts_with("10.0."));
+    }
+}

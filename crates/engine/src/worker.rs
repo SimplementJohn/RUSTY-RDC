@@ -239,6 +239,7 @@ impl Pump {
             RdpOutputEvent::Connected | RdpOutputEvent::AutoReconnected => {
                 self.shared.set_connected(true);
                 let first = !std::mem::replace(&mut self.was_connected, true);
+                log::info!("{}", if first { "connected" } else { "connected again" });
                 self.send(if first { Event::Connected } else { Event::Reconnected });
             }
             RdpOutputEvent::AutoReconnecting {
@@ -248,6 +249,7 @@ impl Pump {
                 ..
             } => {
                 self.shared.set_connected(false);
+                log::warn!("the connection is lost, attempt {attempt} of {maximum_attempts}");
                 self.send(Event::Reconnecting {
                     attempt,
                     maximum: maximum_attempts,
@@ -288,6 +290,7 @@ impl Pump {
         if frame.size() != (width, height) {
             frame.resize(width, height);
             drop(frame);
+            log::info!("the desktop is {width}x{height}");
             self.send(Event::Resized { width, height });
         }
     }

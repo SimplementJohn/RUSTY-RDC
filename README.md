@@ -150,6 +150,8 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Windows Credential Manager under `RustyRDC/<computer>`. It imports `Documents\Default.rdp` at the first start, and never changes the settings, history or sign-ins of `mstsc`.
 
+"Logs" in the GitHub tab opens the folder of `rusty-rdc.log`: starts, connections, errors, crashes and freezes. It holds no password, and the names of computers and users and the addresses are replaced by `***`. It stays on your computer.
+
 ### Network
 
 RUSTY-RDC connects to the computers you ask for, and to `api.github.com` and `github.com` to look for updates while the box in the GitHub tab is ticked, or when you press "Check now". It sends no telemetry.
@@ -169,6 +171,7 @@ RUSTY-RDC connects to the computers you ask for, and to `api.github.com` and `gi
 - **Apparence** : style original ou style « Rusty » (Mica, Mica Alt, acrylique, uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
 - **Compiler** : installez [rustup](https://rustup.rs/) et les Build Tools de Visual Studio (« Développement Desktop en C++ »), puis lancez `cargo run -p app`. Avec `-- --demo`, l'application affiche des données fictives.
 - **Mots de passe** : Windows ne donne pas aux autres applications ceux que `mstsc` a enregistrés. Saisissez-les une fois dans RUSTY-RDC, qui les garde uniquement dans le Gestionnaire d'identifiants Windows.
+- **Journaux** : « Journaux » dans l'onglet GitHub ouvre leur dossier. Sans mot de passe, noms et adresses remplacés par `***`, et rien n'est envoyé.
 - **Certificats** : toujours vérifiés. L'onglet Avancé décide quoi faire en cas d'échec : avertir, refuser ou connecter.
 - **Vos réglages `mstsc` ne sont jamais modifiés.** Ceux de RUSTY-RDC sont dans `%APPDATA%\RustyRDC`.
 - **Limites** : pas de connexion par compte web (Entra ID), pas de `/shadow` ni de `/control`, Windows seulement.
