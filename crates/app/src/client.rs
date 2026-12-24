@@ -213,7 +213,12 @@ impl Client {
             }
         }
         if let Some(path) = self.arguments.file.clone() {
-            match read_file(&path) {
+            let read = if self.arguments.edit {
+                read_file_to_edit(&path)
+            } else {
+                read_file(&path)
+            };
+            match read {
                 Ok(File::Group(group)) if !self.arguments.edit => {
                     return self.ask_about_group(group, self.flags, cx);
                 }
@@ -843,6 +848,21 @@ pub(crate) fn read_file(path: &std::path::Path) -> Result<File, String> {
         Document::from_bytes(&bytes).map(File::One)
     };
     read.map_err(|error| error.to_string())
+}
+
+/// `/edit`: a `.rrdp` file with one computer is a group to add others to. An `.rdp` file has room for one only.
+pub(crate) fn read_file_to_edit(path: &std::path::Path) -> Result<File, String> {
+    let is_ours = path.extension().is_some_and(|end| end.eq_ignore_ascii_case("rrdp"));
+    Ok(match read_file(path)? {
+        File::One(document) if is_ours => File::Group(Group {
+            name: path.file_stem().unwrap_or_default().to_string_lossy().into_owned(),
+            members: vec![rdpfile::Member {
+                server: rdpfile::Server::new(document),
+                picture: None,
+            }],
+        }),
+        file => file,
+    })
 }
 
 pub(crate) fn cannot_open(error: &dyn std::fmt::Display) -> String {

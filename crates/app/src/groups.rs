@@ -182,7 +182,10 @@ mod tests {
     use rdpfile::{Document, Group, Member, Server, Value};
 
     use super::{Client, Flags};
-    use crate::arguments::Arguments;
+    use crate::{
+        arguments::Arguments,
+        client::{File, read_file_to_edit},
+    };
 
     fn server(address: &str) -> Server {
         let mut server = Server::new(Document::default());
@@ -248,5 +251,21 @@ mod tests {
                 assert_eq!(client.saved_server(&other), None, "{key}");
             }
         });
+    }
+
+    #[test]
+    fn a_file_with_one_computer_can_get_others() {
+        let folder = tempfile::tempdir().unwrap();
+        let write = |name: &str| {
+            let path = folder.path().join(name);
+            std::fs::write(&path, "full address:s:a.example\r\naudiomode:i:2\r\n").unwrap();
+            path
+        };
+        let Ok(File::Group(group)) = read_file_to_edit(&write("Paie.rrdp")) else {
+            panic!("not a group");
+        };
+        assert_eq!((group.name.as_str(), group.members.len()), ("Paie", 1));
+        assert_eq!(group.members[0].server.document.int("audiomode"), Some(2));
+        assert!(matches!(read_file_to_edit(&write("Paie.rdp")), Ok(File::One(_))));
     }
 }

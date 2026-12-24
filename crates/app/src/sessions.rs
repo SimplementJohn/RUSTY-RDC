@@ -14,7 +14,7 @@ use win::{foreground, single_instance::Receiver};
 
 use crate::{
     arguments::Arguments,
-    client::{Client, File, answer, cannot_open, read_file},
+    client::{Client, File, answer, cannot_open, read_file, read_file_to_edit},
     connection::{Attempt, Flags},
     demo, texts,
 };
@@ -464,7 +464,14 @@ impl Client {
         // The file may be on a server that does not answer, and sessions are open.
         let read = cx.background_executor().spawn({
             let path = path.clone();
-            async move { read_file(&path) }
+            let edit = arguments.edit;
+            async move {
+                if edit {
+                    read_file_to_edit(&path)
+                } else {
+                    read_file(&path)
+                }
+            }
         });
         cx.spawn(async move |this, cx| {
             let read = read.await;

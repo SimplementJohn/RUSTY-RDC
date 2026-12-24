@@ -64,6 +64,8 @@ Open as many sessions as you like. A small **wave** at the edge of the main scre
 
 **Make a group...** in the Servers tab puts several computers in one `.rrdp` file. Tick them, sort them, and give each a colour and a logo before you save. A double-click on the file shows the list, connects to all of them and fills the dock. A session you closed stays there in grey: a click connects again. Passwords are never in the file.
 
+To change a `.rrdp` file later, right-click it and choose **Configure with RUSTY-RDC** (on Windows 11, under "Show more options"). A file with one computer can get others there too.
+
 ### Three styles
 
 ![The Mica, Original and Rusty styles](docs/images/styles.png)
@@ -273,7 +275,7 @@ RUSTY-RDC connects to the computers you ask for, pings them once a second while 
 - **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Pour le garder, cliquez sur « Installer... » dans l'onglet GitHub : menu Démarrer, désinstallation depuis les Paramètres, sans droits d'administrateur. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
 - **Fichiers** : une fois installé, les fichiers `.rrdp` s'ouvrent avec RUSTY-RDC et portent son icône. Ils contiennent un ordinateur, comme un `.rdp`, ou un groupe. Pour les `.rdp`, Windows vous laisse choisir vous-même : bouton « Fichiers .rdp... ».
 - **Serveurs** : enregistrez chaque ordinateur avec un nom, une couleur, un logo ou votre image, et ses identifiants. Un clic connecte. Tapez pour chercher, glissez pour ranger, clic droit pour le reste.
-- **Groupes** : « Créer un groupe... » met plusieurs serveurs dans un seul fichier `.rrdp`, avec leurs couleurs et leurs logos. Un double-clic les connecte tous et remplit le dock. Jamais de mot de passe dans le fichier.
+- **Groupes** : « Créer un groupe... » met plusieurs serveurs dans un seul fichier `.rrdp`, avec leurs couleurs et leurs logos. Un double-clic les connecte tous et remplit le dock. Jamais de mot de passe dans le fichier. Pour le modifier : clic droit sur le fichier, « Configurer avec RUSTY-RDC » (sous Windows 11, dans « Afficher plus d'options »).
 - **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. L'application redémarre seule quand personne ne s'en sert, ou d'un clic sur « Redémarrer ». L'onglet GitHub permet de les désactiver.
 - **Apparence** : trois styles, « Mica » (par défaut), « Original » comme `mstsc`, et « Rusty » plus grand (Mica, Mica Alt, acrylique ou uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
 - **Dock** : plusieurs sessions dans un seul programme. Une petite vague au bord de l'écran principal montre où passer la souris. Clic pour changer de session, glisser pour le mettre à gauche ou à droite, `Ctrl+Alt+Gauche` / `Droite` au clavier.
