@@ -14,7 +14,7 @@ use win::monitors::Monitor;
 
 use crate::{
     arguments::{Arguments, BadArgument},
-    demo, desktop, texts, updates,
+    demo, desktop, log_file, texts, updates,
 };
 
 pub struct Client {
@@ -378,6 +378,10 @@ impl Client {
                 ),
                 cx,
             ),
+            LauncherEvent::OpenLogs => match log_file::folder() {
+                Some(folder) => win::process::open_folder(folder),
+                None => self.tell(tr("Aucun journal n’a pu être créé.", "No log could be created."), cx),
+            },
             LauncherEvent::Connect => self.connect(cx),
             LauncherEvent::EditSignIn => self.edit_sign_in(cx),
             LauncherEvent::DeleteSignIn => self.delete_sign_in(cx),
@@ -522,41 +526,61 @@ impl Client {
     }
 
     fn save_as(&mut self, cx: &mut Context<Self>) {
-        let (owner, suggested) = (self.owner(), self.file.clone());
+        let title = tr("Enregistrer sous", "Save As");
+        let chosen = win::dialogs::save_rdp(self.owner(), title, self.file.clone());
+        self.with_chosen_file(chosen, cx, |this, path, cx| {
+            this.file = Some(path);
+            this.save(cx);
+        });
+    }
+
+    /// `working` meanwhile: no second dialog, no connection, and the program outlives its window until the answer.
+    fn with_chosen_file(
+        &mut self,
+        chosen: impl Future<Output = win::Result<Option<PathBuf>>> + 'static,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
+    ) {
+        if self.working {
+            return;
+        }
+        self.working = true;
         cx.spawn(async move |this, cx| {
-            // It has its own message loop: no update may be running.
-            let title = tr("Enregistrer sous", "Save As");
-            let Some(path) = win::dialogs::save_rdp(owner, title, suggested.as_deref()) else {
-                return;
-            };
+            let chosen = chosen.await;
             _ = this.update(cx, |this, cx| {
-                this.file = Some(path);
-                this.save(cx);
+                this.working = false;
+                match chosen {
+                    Ok(Some(path)) => then(this, path, cx),
+                    Ok(None) => {}
+                    Err(error) => {
+                        log::error!("the file dialog does not open: {error}");
+                        let text = texts::error(
+                            "La fenêtre de choix de fichier ne peut pas s’ouvrir.",
+                            "The file dialog cannot open.",
+                            &error,
+                        );
+                        this.tell(&text, cx);
+                    }
+                }
+                this.quit_when_done(cx);
             });
         })
         .detach();
     }
 
     fn open_file(&mut self, cx: &mut Context<Self>) {
-        let owner = self.owner();
-        cx.spawn(async move |this, cx| {
-            let Some(path) = win::dialogs::open_rdp(owner, tr("Ouvrir", "Open")) else {
-                return;
-            };
-            let read = read_file(&path);
-            _ = this.update(cx, |this, cx| match read {
-                Ok(document) => {
-                    let settings = Settings::from_document(&document);
-                    this.document = document;
-                    this.file = Some(path);
-                    this.suggested_username.clear();
-                    this.set_settings(settings, cx);
-                    this.refresh_environment(cx);
-                }
-                Err(error) => this.tell(&cannot_open(&error), cx),
-            });
-        })
-        .detach();
+        let chosen = win::dialogs::open_rdp(self.owner(), tr("Ouvrir", "Open"));
+        self.with_chosen_file(chosen, cx, |this, path, cx| match read_file(&path) {
+            Ok(document) => {
+                let settings = Settings::from_document(&document);
+                this.document = document;
+                this.file = Some(path);
+                this.suggested_username.clear();
+                this.set_settings(settings, cx);
+                this.refresh_environment(cx);
+            }
+            Err(error) => this.tell(&cannot_open(&error), cx),
+        });
     }
 
     // Connecting.
@@ -578,6 +602,9 @@ impl Client {
         let settings = self.settings(cx);
         if settings.address.trim().is_empty() {
             return self.tell(&texts::request_error(&engine::RequestError::NoAddress), cx);
+        }
+        for name in [&settings.address, &settings.username, &settings.gateway.host] {
+            log_file::hide(name);
         }
         self.working = true;
         self.set_busy(true, cx);
@@ -680,6 +707,12 @@ impl Client {
         }
         let (desktop, monitors) = desktop::choose(&attempt.settings, &attempt.document, &all, current);
         let username = sign_in.username.clone();
+        log_file::hide(&username);
+        log::info!(
+            "connecting: {} monitor(s), gateway: {}",
+            monitors.len().max(1),
+            matches!(attempt.settings.gateway.usage, GatewayUsage::Use { .. })
+        );
         let started = Session::start(Request {
             settings: attempt.settings.clone(),
             document: attempt.document.clone(),
@@ -752,6 +785,7 @@ impl Client {
 
     fn connected(&mut self, connection: &mut Connection, cx: &mut Context<Self>) -> SessionHandle {
         self.gateway_refused = false;
+        log::info!("the session opens");
         self.remember(connection, cx);
         if let Some(hwnd) = self.launcher.as_ref().map(|launcher| launcher.hwnd) {
             cx.spawn(async move |_, _| win::window::set_visible(hwnd, false))
@@ -820,7 +854,10 @@ impl Client {
     /// Before the session window opened.
     fn not_connected(&mut self, attempt: Rc<Attempt>, failure: Option<Failure>, cx: &mut Context<Self>) {
         match failure {
-            Some(failure) if failure.kind == FailureKind::SignIn => self.find_sign_in(attempt, true, cx),
+            Some(failure) if failure.kind == FailureKind::SignIn => {
+                log::warn!("the sign-in is refused: {}", failure.detail);
+                self.find_sign_in(attempt, true, cx);
+            }
             failure => {
                 self.gateway_refused = failure
                     .as_ref()
@@ -832,8 +869,10 @@ impl Client {
 
     fn finish(&mut self, host: &str, failure: Option<Failure>, cx: &mut Context<Self>) {
         let Some(failure) = failure else {
+            log::info!("the session is over");
             return self.stop_working(cx);
         };
+        log::error!("the session failed, {:?}: {}", failure.kind, failure.detail);
         let done = answer(cx, |this: &mut Self, _: Option<()>, cx| this.stop_working(cx));
         dialogs::failure(self.owner(), host, &failure, done, cx);
     }

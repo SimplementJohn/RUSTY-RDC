@@ -163,7 +163,10 @@ impl Client {
 fn install(release: Release) -> Found {
     let installed = updater::download(&release).and_then(|program| Ok(updater::install(&Paths::current()?, &program)?));
     match installed {
-        Ok(()) => Found::Installed(release),
+        Ok(()) => {
+            log::info!("version {} is installed for the next start", release.version);
+            Found::Installed(release)
+        }
         Err(error) => {
             log::error!("version {} is not installed: {error}", release.version);
             Found::NotInstalled(release)

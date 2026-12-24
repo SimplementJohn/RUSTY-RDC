@@ -11,6 +11,7 @@ doctest = false
 [dependencies]
 log.workspace = true
 raw-window-handle.workspace = true
+tokio.workspace = true
 windows.workspace = true
 
 [lints]

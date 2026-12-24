@@ -146,15 +146,15 @@ impl Launcher {
         text_with_links(
             "project-links",
             tr(
-                "[Code source]   -   [Signaler un problème]",
-                "[Source code]   -   [Report a problem]",
+                "[Code]  -  [Signaler un problème]  -  [Journaux]",
+                "[Code]  -  [Report a problem]  -  [Logs]",
             ),
             Rc::new(move |link, _, cx| {
                 this.update(cx, |_, cx| {
-                    cx.emit(if link == 0 {
-                        LauncherEvent::OpenProject
-                    } else {
-                        LauncherEvent::ReportProblem
+                    cx.emit(match link {
+                        0 => LauncherEvent::OpenProject,
+                        1 => LauncherEvent::ReportProblem,
+                        _ => LauncherEvent::OpenLogs,
                     });
                 });
             }),

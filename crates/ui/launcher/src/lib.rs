@@ -70,6 +70,8 @@ pub enum LauncherEvent {
     Help,
     OpenProject,
     ReportProblem,
+    /// The folder of the log files.
+    OpenLogs,
     Donate,
     AutomaticUpdates(bool),
     /// Already applied: `app` saves it.

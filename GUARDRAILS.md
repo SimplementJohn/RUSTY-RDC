@@ -51,6 +51,8 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 - Add an icon, picture or other file from Windows to the repository.
 - Add a control that does nothing. A feature we do not have yet says so when it is used.
 - Send telemetry, or connect to anything but what the user asked for and the update check they can turn off.
+- Block the thread of the windows, above all while a system dialog is open: both wait for each other.
+- Write a name or an address to the log around `log_file`: it hides them, and leaves libraries out.
 - Put real data in code, tests, logs or screenshots: no host name, address, user name or real `.rdp` file. Use `--demo`, `*.example` names and the addresses `192.0.2.x`.
 
 ## Testing

@@ -7,6 +7,7 @@ mod desktop;
 mod log_file;
 mod texts;
 mod updates;
+mod watchdog;
 
 use gpui_kit::*;
 use rdpfile::Store;
@@ -42,10 +43,18 @@ pub fn run(arguments: Result<Arguments, BadArgument>, store: Option<Store>) {
         });
     }
 
+    log::info!(
+        "RUSTY-RDC {} starts on Windows {}, {:?}",
+        updates::version_and_architecture(),
+        win::process::windows_version(),
+        theme::appearance()
+    );
+
     let application = gpui_kit::application().with_quit_mode(QuitMode::Explicit);
     application.run(move |cx| {
         gpui_kit::init(cx);
         theme::init(cx);
+        watchdog::start(cx);
         Client::start(arguments, problem, store, cx);
     });
 }

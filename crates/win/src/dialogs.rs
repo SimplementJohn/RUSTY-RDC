@@ -1,4 +1,7 @@
-//! Common file dialogs. They block: call them off the UI thread, with the owner's handle.
+//! Common file dialogs, each on a thread of its own.
+//!
+//! The thread of the owner window must go on handling its messages meanwhile: the dialog disables its owner, and
+//! Windows waits for the owner to take note. Never block that thread until the answer: await it.
 
 use std::{
     os::windows::ffi::OsStringExt,
@@ -6,9 +9,11 @@ use std::{
     thread,
 };
 
+use tokio::sync::oneshot;
+
 use windows::{
     Win32::{
-        Foundation::HWND,
+        Foundation::{ERROR_CANCELLED, HWND},
         System::Com::{
             CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
             CoTaskMemFree, CoUninitialize,
@@ -20,18 +25,18 @@ use windows::{
             SHGetKnownFolderItem, SIGDN_FILESYSPATH,
         },
     },
-    core::{HSTRING, PCWSTR, Result, w},
+    core::{Error, HRESULT, HSTRING, PCWSTR, Result, w},
 };
 
 use crate::locale;
 
 /// `None` when cancelled.
-pub fn open_rdp(owner: isize, title: &str) -> Option<PathBuf> {
-    run(owner, title, None, Kind::Open)
+pub async fn open_rdp(owner: isize, title: &'static str) -> Result<Option<PathBuf>> {
+    on_its_thread(move || show(owner, title, None, Kind::Open)).await
 }
 
-pub fn save_rdp(owner: isize, title: &str, suggested: Option<&Path>) -> Option<PathBuf> {
-    run(owner, title, suggested, Kind::Save)
+pub async fn save_rdp(owner: isize, title: &'static str, suggested: Option<PathBuf>) -> Result<Option<PathBuf>> {
+    on_its_thread(move || show(owner, title, suggested.as_deref(), Kind::Save)).await
 }
 
 #[derive(Clone, Copy)]
@@ -40,21 +45,30 @@ enum Kind {
     Save,
 }
 
-/// A thread of its own: the dialog needs a single-threaded apartment, and the caller's pool threads are not.
-fn run(owner: isize, title: &str, suggested: Option<&Path>, kind: Kind) -> Option<PathBuf> {
-    thread::scope(|scope| {
-        scope
-            .spawn(|| {
-                let _apartment = Apartment::enter().ok()?;
-                let dialog = create(title, suggested, kind).ok()?;
-                // SAFETY: a null owner is allowed. Fails when cancelled.
-                unsafe { dialog.Show(Some(HWND(owner as *mut _))) }.ok()?;
-                // SAFETY: the dialog was accepted, so it has a result.
-                path(&unsafe { dialog.GetResult() }.ok()?).ok()
-            })
-            .join()
-            .ok()?
-    })
+/// The dialog needs a single-threaded apartment and runs its own message loop.
+async fn on_its_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    let (answer, answered) = oneshot::channel();
+    thread::Builder::new()
+        .name("file-dialog".into())
+        // Fails when nobody waits any more.
+        .spawn(move || _ = answer.send(work()))
+        .map_err(|_| Error::from_thread())?;
+    // The thread only leaves without an answer when it panicked.
+    answered
+        .await
+        .unwrap_or_else(|_| Err(Error::from_hresult(windows::Win32::Foundation::E_UNEXPECTED)))
+}
+
+fn show(owner: isize, title: &str, suggested: Option<&Path>, kind: Kind) -> Result<Option<PathBuf>> {
+    let _apartment = Apartment::enter()?;
+    let dialog = create(title, suggested, kind)?;
+    // SAFETY: a null owner is allowed.
+    match unsafe { dialog.Show(Some(HWND(owner as *mut _))) } {
+        Err(error) if error.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => Ok(None),
+        Err(error) => Err(error),
+        // SAFETY: the dialog was accepted, so it has a result.
+        Ok(()) => path(&unsafe { dialog.GetResult() }?).map(Some),
+    }
 }
 
 struct Apartment;
@@ -145,6 +159,40 @@ fn path(item: &IShellItem) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What froze version 0.1.0: the dialog disables its owner, whose thread was waiting for the dialog.
+    #[test]
+    fn a_dialog_can_disable_its_owner() {
+        use std::{
+            future::Future,
+            pin::pin,
+            task::{Context, Poll, Waker},
+            time::{Duration, Instant},
+        };
+
+        use windows::Win32::UI::WindowsAndMessaging::WS_OVERLAPPEDWINDOW;
+
+        let window = crate::test_window::TestWindow::new(WS_OVERLAPPEDWINDOW);
+        let owner = window.hwnd();
+        let mut answer = pin!(on_its_thread(move || {
+            crate::window::set_enabled(owner, false);
+            crate::window::set_enabled(owner, true);
+            Ok(5)
+        }));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            if let Poll::Ready(answer) = answer.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+                assert_eq!(answer.unwrap(), 5);
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the dialog and its owner wait for each other"
+            );
+            window.pump();
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
 
     #[test]
     fn save_dialog_suggests_the_name_and_asks_before_overwriting() {

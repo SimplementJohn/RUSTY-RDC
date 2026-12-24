@@ -6,8 +6,11 @@ pub mod icons;
 pub mod keyboard;
 pub mod locale;
 pub mod monitors;
+pub mod process;
 pub mod registry;
 pub mod window;
+
+pub use windows::core::Result;
 
 #[cfg(test)]
 mod test_window;
