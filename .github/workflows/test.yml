@@ -96,6 +96,10 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # As build.yml builds it: in the whole workspace, test-server turns on features that the program then lacks.
+      - name: The program on its own
+        run: cargo clippy -p app --locked -- -D warnings
+
   test:
     name: Tests
     needs: changes
