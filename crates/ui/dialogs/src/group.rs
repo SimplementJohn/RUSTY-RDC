@@ -6,7 +6,7 @@ use ui_kit::{
     i18n::tr,
     theme,
     tile::tile,
-    widgets::{TextField, button, checkbox, label, pressable, text},
+    widgets::{TextField, button, checkbox, label, pressable, scroll_list, text},
 };
 
 use crate::{
@@ -361,24 +361,13 @@ impl Render for GroupForm {
             "Cochez les ordinateurs à mettre dans le fichier. Les mots de passe n’y sont jamais.",
             "Tick the computers to put in the file. The passwords are never in it.",
         );
+        let list = scroll_list("computers", &self.scroll, rows, window, cx).h(theme::dp(LIST));
         parts::column(0.)
             .child(
                 parts::message_body(10.)
                     .child(parts::column(3.).w_full().child(caption).child(self.title.clone()))
                     .child(text(intro, theme::text()))
-                    .child(
-                        div()
-                            .id("computers")
-                            .w_full()
-                            .h(theme::dp(LIST))
-                            .p(theme::dp(4.))
-                            .rounded(theme::dp(4.))
-                            .border_1()
-                            .border_color(theme::control_border())
-                            .overflow_y_scroll()
-                            .track_scroll(&self.scroll)
-                            .children(rows),
-                    )
+                    .child(list)
                     .child(div().flex().gap(theme::dp(8.)).children([up, down, add]))
                     .children(details)
                     .when(too_many, |body| body.child(text(limit, theme::text()))),

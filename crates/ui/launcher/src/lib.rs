@@ -179,6 +179,8 @@ pub struct Launcher {
     /// Of a card.
     menu: Option<servers::Menu>,
     editing: Option<SharedString>,
+    /// Where the list of servers is.
+    list: ScrollHandle,
     /// The servers are those of this file.
     file: Option<SharedString>,
     offer: Option<SharedString>,
@@ -256,6 +258,7 @@ impl Launcher {
             tag: None,
             menu: None,
             editing: None,
+            list: ScrollHandle::new(),
             file: None,
             offer: None,
             postponed: None,

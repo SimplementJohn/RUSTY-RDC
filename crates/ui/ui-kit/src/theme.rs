@@ -59,6 +59,20 @@ pub fn radius(classic: f32) -> Pixels {
     if is_rusty() { px(5.) } else { px(classic) }
 }
 
+/// Of lists that scroll. Those of Windows are square.
+pub fn list_radius() -> Pixels {
+    if appearance().style == Style::Original {
+        px(0.)
+    } else {
+        dp(6.)
+    }
+}
+
+/// The scroll bars of Windows have an arrow at each end.
+pub fn has_scroll_arrows() -> bool {
+    appearance().style == Style::Original
+}
+
 /// Progress bars are square in Windows.
 pub fn progress_radius() -> Pixels {
     if appearance().style == Style::Original {
@@ -339,6 +353,14 @@ roles! {
     disabled_mark: 0xf9f9f9, 0x1c1c1e; rgba(0x00000005), rgba(0xffffff05);
     /// Also fills a ticked one.
     disabled_mark_border: 0xc5c5c5, 0x4a4a4e; rgba(0x00000038), rgba(0xffffff38);
+    /// Lists that scroll, and their bar.
+    list: 0xffffff, 0x161617; rgba(0xffffff60), rgba(0x00000024)
+        => rgba(0xffffff70), rgba(0x00000030);
+    scroll_track: 0xf0f0f0, 0x232325; rgba(0xffffff00), rgba(0xffffff00);
+    scroll_thumb: 0xcdcdcd, 0x5a5a5f; rgba(0x00000060), rgba(0xffffff60)
+        => rgb(0xce6a3b), rgb(0xa84f27);
+    scroll_thumb_lit: 0xa6a6a6, 0x8e8e93; rgba(0x00000090), rgba(0xffffff98)
+        => rgb(0xb04a18), rgb(0xe08a5c);
     /// Sliders.
     track: 0xe7eaea, 0x2c2c2f; rgba(0x00000050), rgba(0xffffff50);
     track_border: 0xd6d6d6, 0x3f3f42; rgba(0xffffff00), rgba(0xffffff00);

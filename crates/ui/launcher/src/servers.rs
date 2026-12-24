@@ -8,7 +8,7 @@ use ui_kit::{
     i18n::tr,
     theme,
     tile::{Picture, tile},
-    widgets::{Popup, button, file_kinds, hint_view, label, popup, pressable},
+    widgets::{Popup, button, file_kinds, hint_view, label, popup, pressable, scroll_list},
 };
 use win::icons::Icon;
 
@@ -103,7 +103,8 @@ impl Render for Dragged {
 
 const WIDTH: f32 = 384.;
 const HEIGHT: f32 = 310.;
-const CARD: (f32, f32) = (179., 46.);
+const CARD: (f32, f32) = (168., 46.);
+const GAP: f32 = 6.;
 
 impl Launcher {
     pub fn set_servers(&mut self, servers: Vec<Card>, cx: &mut Context<Self>) {
@@ -334,25 +335,17 @@ impl Launcher {
         if self.menu.is_some() {
             page = page.capture_key_down(cx.listener(Self::menu_key));
         }
+        let cards = div()
+            .flex()
+            .flex_wrap()
+            .gap(theme::dp(GAP))
+            .children(cards)
+            .into_any_element();
+        let list = scroll_list("servers", &self.list, [cards], window, cx);
         page.child(div().flex_none().child(label(caption, !self.busy, window, cx)))
             .child(div().flex_none().h(theme::dp(23.)).child(self.search.clone()))
             .children(tags)
-            .child(
-                div()
-                    .id("servers")
-                    .flex_1()
-                    .min_h_0()
-                    .mt(theme::dp(4.))
-                    .overflow_y_scroll()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(theme::dp(8.))
-                            .pb(theme::dp(4.))
-                            .children(cards),
-                    ),
-            )
+            .child(list.flex_1().min_h_0().mt(theme::dp(4.)))
             .child(self.files(window, cx))
             .children(menu)
     }
@@ -572,11 +565,15 @@ fn line_about_files(text: &'static str) -> Div {
     let bold = file_kinds(text)
         .into_iter()
         .map(|range| (range, FontWeight::BOLD.into()));
-    line("", theme::disabled_text()).child(StyledText::new(text).with_highlights(bold))
+    one_line(theme::disabled_text()).child(StyledText::new(text).with_highlights(bold))
 }
 
 /// One line, cut with an ellipsis.
 fn line(text: impl Into<SharedString>, color: Rgba) -> Div {
+    one_line(color).child(text.into())
+}
+
+fn one_line(color: Rgba) -> Div {
     div()
         .w_full()
         .truncate()
@@ -584,7 +581,6 @@ fn line(text: impl Into<SharedString>, color: Rgba) -> Div {
         .text_size(theme::text_size())
         .line_height(theme::line_height())
         .text_color(color)
-        .child(text.into())
 }
 
 fn sign(text: &'static str) -> Div {

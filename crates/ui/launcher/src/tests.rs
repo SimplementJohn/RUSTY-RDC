@@ -269,6 +269,40 @@ fn a_server_of_a_file_has_a_switch_and_no_favourite(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn many_servers_scroll_in_their_list(cx: &mut TestAppContext) {
+    let (launcher, cx) = open(false, cx);
+    show_servers(&launcher, cx);
+    let cards = (0..12)
+        .map(|index| card(&index.to_string(), "", "srv.example"))
+        .collect();
+    launcher.update(cx, |launcher, cx| launcher.set_servers(cards, cx));
+    // One frame to measure the list, one with its bar.
+    for _ in 0..2 {
+        launcher.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+    }
+    let above = |cx: &mut VisualTestContext| launcher.read_with(cx, |launcher, _| -launcher.list.offset().y);
+    assert_eq!(above(cx), px(0.));
+    let list = launcher.read_with(cx, |launcher, _| launcher.list.bounds());
+    let bar = |y| point(list.right() - px(7.), y);
+    // Under the thumb: one page down.
+    cx.simulate_click(bar(list.bottom() - px(24.)), Modifiers::default());
+    let page = above(cx);
+    assert!(page > px(40.), "{page:?}");
+    let hidden = launcher.read_with(cx, |launcher, _| launcher.list.max_offset().y.abs());
+    // The thumb held and pulled past the end.
+    let middle = bar(list.top() + list.size.height / 2.);
+    cx.simulate_mouse_down(middle, gpui_kit::MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(
+        bar(list.bottom() + px(300.)),
+        gpui_kit::MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.simulate_mouse_up(middle, gpui_kit::MouseButton::Left, Modifiers::default());
+    assert_eq!(above(cx), hidden);
+}
+
+#[gpui_kit::test]
 fn the_menu_opened_with_the_mouse_takes_the_keys(cx: &mut TestAppContext) {
     let (launcher, cx) = open(false, cx);
     let events = record(&launcher, cx);
