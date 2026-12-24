@@ -1,6 +1,18 @@
-use std::cell::RefCell;
+// Not everything: GPUI has a `test` macro of its own.
+use std::{cell::RefCell, rc::Rc};
 
-use super::*;
+use gpui_kit::{
+    AppContext, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px, size,
+};
+use ui_kit::tile::Face;
+use win::monitors::Monitor;
+
+use crate::{
+    Dock, DockEvent, Item, Place, Server,
+    geometry::{BUTTON, DOCK, WINDOW},
+    motion::Motion,
+    panel::Panel,
+};
 
 type Events = Rc<RefCell<Vec<String>>>;
 

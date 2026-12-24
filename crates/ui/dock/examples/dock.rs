@@ -3,7 +3,6 @@
 use std::rc::Rc;
 
 use dock::{Dock, DockEvent, Item, Place, Server};
-use gpui_kit::*;
 use ui_kit::{
     theme::{self, Appearance, Style},
     tile::{Face, LOGOS},
