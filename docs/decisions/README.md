@@ -22,3 +22,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0006](0006-dark-theme-and-github-tab.md) | A dark theme, a GitHub tab and automatic updates |
 | [0007](0007-rusty-style.md) | Three styles |
 | [0008](0008-stats-and-udp.md) | Measuring the connection, and UDP |
+| [0009](0009-installs-itself.md) | The program installs itself, and `.rrdp` files |

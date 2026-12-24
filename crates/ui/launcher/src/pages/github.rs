@@ -49,6 +49,7 @@ impl Launcher {
                     cx,
                 ),
             ))
+            .child(place((165, 11, 80, 14), self.install_button(window, cx)))
             .child(group((2, 65, 250, 52), tr("Mises à jour", "Updates")))
             .child(place(
                 (10, 77, 235, 9),
@@ -196,6 +197,17 @@ impl Launcher {
                 version,
             ),
         }
+    }
+
+    fn install_button(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let (label, event): (_, fn() -> LauncherEvent) = if self.updates.installed {
+            (tr("&Fichiers .rdp...", "Open .rdp &files..."), || {
+                LauncherEvent::ChooseDefault
+            })
+        } else {
+            (tr("&Installer...", "&Install..."), || LauncherEvent::Install)
+        };
+        button("install", label, false, true, Self::send(cx, event), window, cx)
     }
 
     fn update_button(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

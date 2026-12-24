@@ -4,6 +4,7 @@ mod arguments;
 mod client;
 mod demo;
 mod desktop;
+mod install;
 mod log_file;
 mod texts;
 mod updates;

@@ -48,7 +48,8 @@ fn without_port(host: &str) -> Option<&str> {
     (is_port && is_whole_name).then_some(name)
 }
 
-fn string(key: &str, value: &str) -> Option<String> {
+/// A text of the current user.
+pub(crate) fn string(key: &str, value: &str) -> Option<String> {
     let bytes = read(key, value, RRF_RT_REG_SZ)?;
     let units: Vec<u16> = bytes
         .as_chunks::<2>()

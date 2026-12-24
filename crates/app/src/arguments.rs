@@ -28,6 +28,8 @@ pub struct Arguments {
     pub style: Option<Style>,
     /// Made-up data. With the tab to open on, for screenshots.
     pub demo: Option<Option<Tab>>,
+    /// From the settings of Windows, for an installed program.
+    pub uninstall: bool,
     /// `--demo:stats`: the panel of a session instead of the launcher.
     pub demo_stats: bool,
 }
@@ -73,6 +75,7 @@ impl Arguments {
                 ("demo", tab) => parsed.demo = Some(tab.map(|name| tab_named(name).ok_or_else(unknown)).transpose()?),
                 ("admin" | "console", None) => parsed.admin = true,
                 ("public", None) => parsed.public = true,
+                ("uninstall", None) => parsed.uninstall = true,
                 ("prompt", None) => parsed.prompt = true,
                 ("restrictedadmin", None) => parsed.restricted_admin = true,
                 ("remoteguard", None) => parsed.remote_guard = true,
