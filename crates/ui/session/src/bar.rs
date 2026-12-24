@@ -122,13 +122,18 @@ fn quality_text(round_trip: u32) -> String {
         "The quality of the connection to the remote computer is",
     );
     let delay = tr("Temps aller-retour :", "Round-trip time:");
-    format!("{sentence} {quality}. {delay} {round_trip} ms")
+    let more = tr(
+        "Cliquez pour les stats (Ctrl+Alt+S).",
+        "Click for the stats (Ctrl+Alt+S).",
+    );
+    format!("{sentence} {quality}. {delay} {round_trip} ms. {more}")
 }
 
 type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 pub struct Actions {
     pub pin: Click,
+    pub stats: Click,
     pub minimize: Click,
     pub restore: Click,
     pub close: Click,
@@ -207,7 +212,7 @@ pub fn draw(
                 .font_family("Segoe UI")
                 .text_size(px(12.))
                 .child(pin)
-                .children(round_trip.map(signal))
+                .children(round_trip.map(|round_trip| signal(round_trip, actions.stats)))
                 .child(
                     div()
                         .flex_1()
@@ -235,7 +240,7 @@ pub fn draw(
         )
 }
 
-fn signal(round_trip: u32) -> impl IntoElement {
+fn signal(round_trip: u32, on_click: Click) -> impl IntoElement {
     let lit = quality(round_trip);
     div()
         .id("signal")
@@ -254,6 +259,8 @@ fn signal(round_trip: u32) -> impl IntoElement {
                 .bg(theme::on_bar())
                 .when(index >= lit, |bar| bar.opacity(0.35))
         }))
+        .hover(|style| style.bg(theme::bar_hover()))
+        .on_click(on_click)
         .tooltip(move |_, cx| hint_view(quality_text(round_trip), cx))
 }
 

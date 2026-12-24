@@ -28,6 +28,8 @@ pub struct Arguments {
     pub style: Option<Style>,
     /// Made-up data. With the tab to open on, for screenshots.
     pub demo: Option<Option<Tab>>,
+    /// `--demo:stats`: the panel of a session instead of the launcher.
+    pub demo_stats: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,6 +66,10 @@ impl Arguments {
                 ("style", Some("mica")) => parsed.style = Some(Style::Mica),
                 ("style", Some("original")) => parsed.style = Some(Style::Original),
                 ("style", Some("rusty")) => parsed.style = Some(Style::Rusty),
+                ("demo", Some("stats")) => {
+                    parsed.demo = Some(None);
+                    parsed.demo_stats = true;
+                }
                 ("demo", tab) => parsed.demo = Some(tab.map(|name| tab_named(name).ok_or_else(unknown)).transpose()?),
                 ("admin" | "console", None) => parsed.admin = true,
                 ("public", None) => parsed.public = true,
@@ -144,6 +150,7 @@ mod tests {
     #[test]
     fn the_demo_can_open_on_a_tab() {
         assert_eq!(parse("--demo").unwrap().demo, Some(None));
+        assert!(!parse("--demo").unwrap().demo_stats && parse("--demo:stats").unwrap().demo_stats);
         assert_eq!(parse("--demo:github").unwrap().demo, Some(Some(Tab::GitHub)));
     }
 }

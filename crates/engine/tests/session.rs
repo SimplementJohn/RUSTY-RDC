@@ -391,3 +391,33 @@ fn every_redirection_can_be_on() {
     client.wait(|event| matches!(event, Event::Connected));
     client.wait(|event| matches!(event, Event::Frame));
 }
+
+#[test]
+fn a_running_session_is_measured() {
+    let server = TestServer::start(800, 600, 30).unwrap();
+    let mut client = Client::connected(&server);
+    let mut measures = client.session.measure();
+    let start = Instant::now();
+    loop {
+        // The pictures count only when they are drawn.
+        client.wait(|event| matches!(event, Event::Frame));
+        client.session.take_frame_signal();
+        let ready = client
+            .runtime
+            .block_on(async { tokio::time::timeout(Duration::from_millis(1), measures.next()).await });
+        if let Ok(sample) = ready {
+            let sample = sample.unwrap();
+            assert!(matches!(sample.ping, engine::Ping::Answer(_)), "{sample:?}");
+            // The server has no UDP.
+            assert!(!sample.udp);
+            if let Some(traffic) = sample.traffic
+                && traffic.received > 0.
+                && sample.video.pictures > 1.
+            {
+                assert!(sample.video.updates > 1. && sample.video.pixels > 0. && sample.video.delay.is_some());
+                return;
+            }
+        }
+        assert!(start.elapsed() < PATIENCE, "nothing is measured");
+    }
+}

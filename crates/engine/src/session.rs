@@ -9,6 +9,7 @@ use crate::devices::Clipboard;
 use crate::input::Input;
 use crate::link::Link;
 use crate::route::Route;
+use crate::stats::{Measures, Target};
 use crate::worker::{Shared, Size, Worker};
 use crate::{Desktop, Framebuffer, Request, RequestError};
 
@@ -114,6 +115,7 @@ pub enum MouseButton {
 pub struct Session {
     shared: Arc<Shared>,
     link: Arc<Link>,
+    target: Target,
     /// Kept for its hidden window.
     _clipboard: Option<Clipboard>,
 }
@@ -147,6 +149,7 @@ impl Session {
             Arc::new(move |der, endpoint, reason| trust.decide(der, endpoint, reason))
         })?;
         let shared = Arc::new(Shared::default());
+        let target = route.target();
         Worker {
             config,
             reconnects: connection::reconnects(&request),
@@ -166,6 +169,7 @@ impl Session {
         let session = Self {
             shared,
             link,
+            target,
             _clipboard: clipboard,
         };
         Ok((session, receiver))
@@ -178,6 +182,12 @@ impl Session {
     /// Call before reading the framebuffer, so that later changes send [`Event::Frame`] again.
     pub fn take_frame_signal(&self) {
         self.shared.frame_sent.store(false, Ordering::SeqCst);
+        self.shared.counters.drawn();
+    }
+
+    /// Pings the server and reads the counters of the connection, once a second, until the result is dropped.
+    pub fn measure(&self) -> Measures {
+        Measures::start(self.target.clone(), self.shared.counters.clone())
     }
 
     pub fn key(&self, scancode: u8, extended: bool, extended1: bool, pressed: bool) {

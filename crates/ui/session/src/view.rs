@@ -13,6 +13,7 @@ use crate::{
     native,
     placement::Placement,
     remote::Remote,
+    stats,
 };
 
 pub struct SessionView {
@@ -186,6 +187,9 @@ impl SessionView {
                     cx.notify();
                 }
             })),
+            stats: Box::new(cx.listener(|view, _, _, cx| {
+                view.remote.update(cx, |remote, cx| remote.toggle_stats(cx));
+            })),
             minimize: Box::new(|_, window, _| window.minimize_window()),
             restore: Box::new(cx.listener(|view, _, _, cx| {
                 view.remote.update(cx, |remote, cx| remote.toggle_fullscreen(cx));
@@ -197,6 +201,20 @@ impl SessionView {
         let title = remote.options.title.clone();
         let position = bar.position(now);
         (position > 0.).then(|| bar::draw(title, remote.round_trip, bar.is_pinned(), position, actions))
+    }
+
+    /// In the main window.
+    fn stats(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let (history, facts) = self.remote.read(cx).stats().filter(|_| self.index == 0)?;
+        let close = Box::new(cx.listener(|view, _: &ClickEvent, _, cx| {
+            view.remote.update(cx, |remote, cx| remote.toggle_stats(cx));
+        }));
+        let remote = self.remote.downgrade();
+        let set_udp = Rc::new(move |on, _: &mut Window, cx: &mut App| {
+            _ = remote.update(cx, |remote, cx| remote.set_udp(on, cx));
+        });
+        let panel = stats::draw(&history.borrow(), facts, close, set_udp, window, cx);
+        Some(panel)
     }
 
     /// Above the last picture, while the connection is lost.
@@ -284,6 +302,7 @@ impl Render for SessionView {
             .bg(theme::surround())
             .child(self.picture(placement, client, window, cx))
             .children(self.reconnecting(window, cx))
+            .children(self.stats(window, cx))
             .children(self.connection_bar(window, cx))
     }
 }

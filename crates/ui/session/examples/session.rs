@@ -114,6 +114,8 @@ fn main() -> anyhow::Result<()> {
                             title: "srv-demo.example".into(),
                             settings: settings.clone(),
                             monitors: monitors.clone(),
+                            udp: true,
+                            set_udp: Rc::new(|_, _| {}),
                         };
                         let ended = |failure, cx: &mut App| {
                             println!("ended: {failure:?}");

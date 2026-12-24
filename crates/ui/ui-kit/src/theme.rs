@@ -7,7 +7,10 @@
 
 use std::cell::Cell;
 
-use gpui_kit::{App, Pixels, Rgba, Window, WindowAppearance, WindowBackgroundAppearance, px, rgb, rgba};
+use gpui_kit::{
+    App, Background, Pixels, Rgba, Window, WindowAppearance, WindowBackgroundAppearance, linear_color_stop,
+    linear_gradient, px, rgb, rgba,
+};
 use win::window::Backdrop;
 
 /// Body text: in the original layout, what "MS Shell Dlg", the font of the mstsc dialogs, stands for.
@@ -348,6 +351,38 @@ roles! {
     /// Under the content of a group box. The classic one is only a line.
     card: 0xf9f9f9, 0x1c1c1e; rgba(0xffffff99), rgba(0xffffff0d)
         => rgba(0xffffff80), rgba(0xffffff0a);
+}
+
+/// The "Stats for nerds" panel, over the remote picture: nearly opaque, or the text would be hard to read.
+pub fn stats_ground() -> Rgba {
+    Rgba { a: 0.95, ..popup() }
+}
+
+/// The lines across a chart.
+pub fn stats_grid() -> Rgba {
+    if is_dark() { rgba(0xffffff1c) } else { rgba(0x00000018) }
+}
+
+/// The two series of a chart, told apart by people with any colour vision.
+pub fn stats_first() -> Rgba {
+    rgb(if is_dark() { 0xeb7a34 } else { 0xc9540f })
+}
+
+pub fn stats_second() -> Rgba {
+    rgb(if is_dark() { 0x4a9ee8 } else { 0x2a78d6 })
+}
+
+pub fn stats_lost() -> Rgba {
+    rgb(if is_dark() { 0xe5484d } else { 0xc42b1c })
+}
+
+/// Stands for a remote desktop in `--demo:stats`.
+pub fn demo_desktop() -> Background {
+    linear_gradient(
+        150.,
+        linear_color_stop(rgb(0x3a1c0c), 0.),
+        linear_color_stop(rgb(0x101418), 1.),
+    )
 }
 
 /// The gradient of the banner: rows and their colours.
