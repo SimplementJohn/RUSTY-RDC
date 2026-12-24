@@ -23,6 +23,8 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | GitHub tab | Version, project links and updates. See `docs/decisions/0006`. |
 | Mica style | The default. Layout and sizes of the original one, with the orange of the logo, our icons and Mica behind the windows. |
 | Rusty style | Its own look, chosen in the GitHub tab. Same windows, texts, order and behaviour. |
+| Stats for nerds | Ctrl+Alt+S, or the signal icon. The ping goes only to the computer the user connects to, and only while the panel is open. What cannot be measured says so. See `docs/decisions/0008`. |
+| Connection bar | It can be dragged to another monitor, and has a button for all monitors. |
 | Logo | Ours, in the title bar, the taskbar and the banner. |
 | Icons | Our own in the Mica and Rusty styles. The original style reads those of the local `mstsc`, with a plain drawing where there is none. |
 | Bugs of mstsc | A bug that only affects the local window may be fixed. |

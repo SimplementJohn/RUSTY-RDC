@@ -1,42 +1,30 @@
+<div align="center">
+
+<img src="crates/app/assets/icon/rusty-rdc-256.png" alt="RUSTY-RDC logo" width="120">
+
 # RUSTY-RDC
 
-**A native Rust clone of Windows Remote Desktop Connection (`mstsc`).** Same windows, same options, same `.rdp` files. The interface is drawn with [GPUI](https://www.gpui.rs/), the protocol is [IronRDP](https://github.com/Devolutions/IronRDP).
+**Windows Remote Desktop Connection, rebuilt in Rust. Same windows, same options, same `.rdp` files.**
 
 [![Test](https://github.com/SimplementJohn/RUSTY-RDC/actions/workflows/test.yml/badge.svg)](https://github.com/SimplementJohn/RUSTY-RDC/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/SimplementJohn/RUSTY-RDC?color=ff7a00)](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest)
+[![Rust](https://img.shields.io/badge/Rust-2024-dea584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![GPUI](https://img.shields.io/badge/UI-GPUI-c4642d)](https://www.gpui.rs/)
+[![IronRDP](https://img.shields.io/badge/protocol-IronRDP-8a4a2b)](https://github.com/Devolutions/IronRDP)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-3b3b3b)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 
-[Français](#français) · [Build](#build-from-source) · [Limitations](#limitations) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+[Install](#install) · [Features](#features) · [How it works](#how-it-works) · [Limitations](#limitations) · [Roadmap](ROADMAP.md) · [Français](#français)
+
+<a href="https://github.com/SimplementJohn/RUSTY-RDC/releases/latest"><img src="docs/images/hero.png" alt="The launcher, its Local Resources tab, and a session with the Stats for nerds panel" width="900"></a>
+
+</div>
 
 > [!NOTE]
-> Unofficial project, not affiliated with Microsoft. Windows and Remote Desktop Connection are products of Microsoft.
+> Unofficial project, not affiliated with Microsoft. Windows and Remote Desktop Connection are products of Microsoft. Every picture here shows made-up data.
 
 > [!WARNING]
 > **Status: early.** So far it is tested against its own small RDP server on the same computer, and is **unverified against real Windows hosts**. Keep `mstsc` at hand, and do not rely on RUSTY-RDC for important work yet.
-
-![The original style, and the Rusty style with its GitHub tab](docs/images/launcher.png)
-
-## Features
-
-**Launcher**
-
-- The small window and the full one with its tabs: General, Display, Local Resources, Experience, Advanced
-- Opens and saves `.rdp` files, and keeps the settings it does not know
-- Suggests the computers and user names `mstsc` remembers. It only reads them
-- French or English, light or dark, following Windows
-- Three styles: "Mica", the default, with our own icons; "Original", as `mstsc`; and "Rusty", larger, over Mica, Mica Alt or acrylic. The GitHub tab changes them
-- Installs its own updates from GitHub, signed, and never during a session. The GitHub tab turns this off
-
-**Session**
-
-- Network Level Authentication (CredSSP), Remote Desktop gateway, automatic reconnection
-- Dynamic resize, full screen, several monitors, a connection bar that can be pinned
-- Clipboard (text and files), sound, microphone, drives, printers, ports, smart cards, WebAuthn
-- Windows key combinations sent to the remote computer (Alt+Tab, the Windows key, Ctrl+Alt+End)
-
-**Security**
-
-- Server certificates are always checked. If one cannot be verified, the Advanced tab decides: warn, refuse or connect
-- Passwords are saved only in the Windows Credential Manager, never in an `.rdp` file, a log or a command line
 
 ## Install
 
@@ -44,7 +32,85 @@ Download the `.exe` from the [latest release](https://github.com/SimplementJohn/
 
 The program has no Authenticode signature yet: Windows may show "Windows protected your PC" at the first start. [SECURITY.md](SECURITY.md#verify-a-download) explains how to verify a download.
 
+## Features
+
+### Three styles
+
+![The Mica, Original and Rusty styles](docs/images/styles.png)
+
+**Mica** is the default: the layout you know, in orange, over the material of Windows 11. **Original** looks like `mstsc`. **Rusty** is larger, over Mica, Mica Alt or acrylic. All follow the light or dark theme of Windows, and the GitHub tab changes them at once.
+
+![The icons of the Mica and Rusty styles](docs/images/icons.png)
+
+### Stats for nerds
+
+<img align="right" src="docs/images/stats-panel.png" alt="The Stats for nerds panel" width="300">
+
+Press `Ctrl+Alt+S` in a session, or click the signal icon of the connection bar.
+
+- **Ping** to the remote computer: last, lowest, average, highest, jitter
+- **Lost packets**, marked in red on the chart
+- **TCP throughput**, received and sent, and what was sent again
+- **Pictures per second**, and the time to draw them
+- **Transport**, delay and bandwidth, duration, reconnections
+
+Nothing is measured while the panel is closed. A computer that does not answer pings is shown as such, not as "100 % lost".
+
+<br clear="both">
+
+### One bar, every monitor
+
+![The connection bar of full screen](docs/images/connection-bar.png)
+
+Drag the bar along the edge, or onto another monitor: the session follows. The button beside the pin puts the running session on **all your monitors**, and back to one.
+
+### And the rest
+
+<details>
+<summary><b>Launcher</b></summary>
+
+- The small window and the full one with its tabs: General, Display, Local Resources, Experience, Advanced
+- Opens and saves `.rdp` files, and keeps the settings it does not know
+- Suggests the computers and user names `mstsc` remembers. It only reads them
+- French or English, following Windows
+
+</details>
+
+<details>
+<summary><b>Session</b></summary>
+
+- Network Level Authentication (CredSSP), Remote Desktop gateway, automatic reconnection
+- UDP beside TCP on direct connections, H.264 with the decoder of Windows
+- Dynamic resize, full screen, several monitors
+- Clipboard (text and files), sound, microphone, drives, printers, ports, smart cards, WebAuthn
+- Windows key combinations sent to the remote computer (Alt+Tab, the Windows key, Ctrl+Alt+End)
+
+</details>
+
+<details>
+<summary><b>Security</b></summary>
+
+- Server certificates are always checked. If one cannot be verified, the Advanced tab decides: warn, refuse or connect
+- Passwords are saved only in the Windows Credential Manager, never in an `.rdp` file, a log or a command line
+- Every release is signed, and the program checks it before it updates itself
+
+</details>
+
+<details>
+<summary><b>Updates</b></summary>
+
+- Installs its own updates from GitHub, never during a session. The GitHub tab turns this off
+
+<img src="docs/images/github-tab.png" alt="The GitHub tab" width="380">
+
+</details>
+
 ## Command line
+
+The options of `mstsc`, and a few of our own.
+
+<details>
+<summary><b>All options</b></summary>
 
 ```text
 rusty-rdc [file.rdp] [/v:server[:port]] [options]
@@ -63,10 +129,12 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/lang:fr`, `/lang:en` | Language of the interface |
 | `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
 | `/style:mica`, `/style:original`, `/style:rusty` | Style for this run |
-| `--demo[:<tab>]` | Made-up data, no connection |
+| `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel |
 | `/edit <file.rdp>` | Open the file in the launcher |
 | `/l` | List the monitors |
 | `/?` | Help |
+
+</details>
 
 ## Build from source
 
@@ -121,6 +189,9 @@ flowchart TD
 
 The engine writes the remote picture into a framebuffer cut in tiles. The session window uploads only the tiles that changed to the GPU.
 
+<details>
+<summary><b>The crates</b></summary>
+
 | Crate | What it does |
 |---|---|
 | `crates/app` | The program `rusty-rdc.exe`: arguments, windows, `--demo` |
@@ -135,6 +206,8 @@ The engine writes the remote picture into a framebuffer cut in tiles. The sessio
 | `crates/win` | The Win32 calls: keyboard hook, monitors, icons, registry, file dialogs |
 | `crates/test-server` | A local RDP server, for tests only |
 
+</details>
+
 The reasons behind the main choices are in [docs/decisions](docs/decisions/README.md).
 
 ## Limitations
@@ -143,6 +216,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 - **Web account sign-in (Entra ID) does not work.** It needs an application registered in Entra. The option is shown and saved, and connecting with it says so.
 - `/shadow` and `/control` are not supported. They answer with a message.
 - Mica and acrylic need Windows 11 22H2 or newer. Before that, the windows have a plain colour.
+- UDP and H.264 are on, but no test covers them yet: the test server has neither.
 - Windows only. No Linux, no macOS.
 - The `mstsc` icons of the original style are read from your own Windows. If they are not there, RUSTY-RDC draws its own.
 
@@ -154,7 +228,7 @@ RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Win
 
 ### Network
 
-RUSTY-RDC connects to the computers you ask for, and to `api.github.com` and `github.com` to look for updates while the box in the GitHub tab is ticked, or when you press "Check now". It sends no telemetry.
+RUSTY-RDC connects to the computers you ask for, pings them once a second while "Stats for nerds" is open, and connects to `api.github.com` and `github.com` to look for updates while the box in the GitHub tab is ticked, or when you press "Check now". It sends no telemetry.
 
 ## Français
 
@@ -169,6 +243,8 @@ RUSTY-RDC connects to the computers you ask for, and to `api.github.com` and `gi
 - **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Rangez-le dans un dossier à vous (Documents par exemple) pour qu'il puisse se mettre à jour seul. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
 - **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. L'onglet GitHub permet de les désactiver.
 - **Apparence** : trois styles, « Mica » (par défaut), « Original » comme `mstsc`, et « Rusty » plus grand (Mica, Mica Alt, acrylique ou uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
+- **Stats pour nerds** : `Ctrl+Alt+S` pendant une session, ou un clic sur l'icône de signal. Ping, paquets perdus, débit, images par seconde, transport.
+- **Barre de connexion** : faites-la glisser le long du bord ou vers un autre écran, la session suit. Le bouton à côté de l'épingle met la session sur tous les écrans, puis revient à un seul.
 - **Compiler** : installez [rustup](https://rustup.rs/) et les Build Tools de Visual Studio (« Développement Desktop en C++ »), puis lancez `cargo run -p app`. Avec `-- --demo`, l'application affiche des données fictives.
 - **Mots de passe** : Windows ne donne pas aux autres applications ceux que `mstsc` a enregistrés. Saisissez-les une fois dans RUSTY-RDC, qui les garde uniquement dans le Gestionnaire d'identifiants Windows.
 - **Journaux** : « Journaux » dans l'onglet GitHub ouvre leur dossier. Sans mot de passe, noms et adresses remplacés par `***`, et rien n'est envoyé.
@@ -177,6 +253,12 @@ RUSTY-RDC connects to the computers you ask for, and to `api.github.com` and `gi
 - **Limites** : pas de connexion par compte web (Entra ID), pas de `/shadow` ni de `/control`, Windows seulement.
 
 Les tickets et pull requests en français sont les bienvenus. Le code et les commentaires sont en anglais.
+
+## Contributing
+
+Issues and pull requests are welcome, in English or in French. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then [GUARDRAILS.md](GUARDRAILS.md): what must match `mstsc`, and the rules for certificates and passwords.
+
+<a href="https://github.com/SimplementJohn/RUSTY-RDC/graphs/contributors"><img src="https://contrib.rocks/image?repo=SimplementJohn/RUSTY-RDC" alt="Contributors"></a>
 
 ## License
 
