@@ -91,6 +91,8 @@ pub enum LauncherEvent {
     AutomaticUpdates(bool),
     /// Already applied: `app` saves it.
     AppearanceChanged(theme::Appearance),
+    /// Already applied: `app` saves it.
+    LanguageChanged,
     CheckForUpdates,
     OpenRelease,
     /// Starts the new version in place of this one.

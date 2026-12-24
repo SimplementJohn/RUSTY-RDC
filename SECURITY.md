@@ -19,7 +19,7 @@ A bug in the protocol itself may belong to [IronRDP](https://github.com/Devoluti
 
 ## Supported versions
 
-Only the latest release gets security fixes. The project is early and unverified against real Windows hosts, see the [README](README.md).
+Only the latest release gets security fixes. The project is early and hardly verified against real Windows hosts, see the [README](README.md).
 
 ## What to expect
 
@@ -29,7 +29,7 @@ Only the latest release gets security fixes. The project is early and unverified
 
 ## Updates
 
-RUSTY-RDC installs a new version only when its Ed25519 signature is valid for that version, that architecture and those exact bytes. The key is in a GitHub environment that only version tags can use. Builds made from source have no public key, so they report new versions and install none.
+RUSTY-RDC installs a new version only when its Ed25519 signature is valid for that version, that architecture and those exact bytes. The key is in a GitHub environment that only version tags can use. The public key is in the source. A build made from source updates itself only once you installed it from the GitHub tab; otherwise it reports new versions and installs none.
 
 ## Verify a download
 

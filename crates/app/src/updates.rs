@@ -9,13 +9,17 @@ use dock::Dock;
 use gpui_kit::*;
 use launcher::UpdateState;
 use rdpfile::{Settings, Store};
-use ui_kit::theme::{Appearance, Material, Style};
+use ui_kit::{
+    i18n::{self, Language},
+    theme::{Appearance, Material, Style},
+};
 use updater::{Paths, Release};
 
 use crate::client::Client;
 
 const AUTOMATIC: &str = "automatic-updates";
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+const LANGUAGE: &str = "language";
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 /// Nobody touches the mouse or the keyboard any more: the window may close and come back.
 const QUIET: Duration = Duration::from_secs(15);
@@ -75,6 +79,11 @@ pub fn save_appearance(store: &Store, appearance: Appearance) -> std::io::Result
     store.set_preference("style", name(&STYLES, &appearance.style))?;
     store.set_preference("material", name(&MATERIALS, &appearance.material))?;
     store.set_preference("opacity", &appearance.opacity.to_string())
+}
+
+/// `None` follows Windows.
+pub fn saved_language(store: &Store) -> Option<Language> {
+    Language::from_code(&store.preference(LANGUAGE)?)
 }
 
 pub fn are_automatic(store: &Store) -> bool {
@@ -217,6 +226,17 @@ impl Client {
             }
         })
         .detach();
+    }
+
+    /// The windows speak it already. The menu of the files in Windows follows.
+    pub(crate) fn save_language(&self, cx: &mut Context<Self>) {
+        let code = i18n::chosen().map_or("windows", Language::code);
+        if let Some(Err(error)) = self.store.as_ref().map(|store| store.set_preference(LANGUAGE, code)) {
+            log::warn!("the language is not saved: {error}");
+        }
+        self.translate_installation(cx);
+        self.rename_launcher(cx);
+        self.show_dock(cx);
     }
 
     fn set_update_state(&mut self, state: UpdateState, cx: &mut Context<Self>) {

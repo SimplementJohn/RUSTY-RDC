@@ -1,0 +1,201 @@
+//! The language of the texts. French and English stay next to the widget that shows them: `tr("Connexion", "Connect")`.
+//! The others are in `languages/`, one file each, found by the English text.
+
+use std::{
+    collections::HashMap,
+    sync::{
+        OnceLock,
+        atomic::{AtomicU8, Ordering},
+    },
+};
+
+use windows::Win32::Globalization::GetUserDefaultUILanguage;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Language {
+    English,
+    French,
+    German,
+    Spanish,
+    Italian,
+    Dutch,
+    Polish,
+    Portuguese,
+}
+
+struct About {
+    language: Language,
+    /// For `/lang` and the saved choice.
+    code: &'static str,
+    /// As its speakers write it.
+    name: &'static str,
+    /// What Windows calls it, whatever the country.
+    primary: u16,
+    /// Lines of an English text, a tab, and its translation. `\n` stands for a new line.
+    texts: &'static str,
+}
+
+const fn about(language: Language, code: &'static str, name: &'static str, primary: u16, texts: &'static str) -> About {
+    About {
+        language,
+        code,
+        name,
+        primary,
+        texts,
+    }
+}
+
+/// In the order of the enumeration, which is the one of the list the user sees.
+static KNOWN: [About; 8] = [
+    about(Language::English, "en", "English", 0x09, ""),
+    about(Language::French, "fr", "Français", 0x0C, ""),
+    about(
+        Language::German,
+        "de",
+        "Deutsch",
+        0x07,
+        include_str!("../languages/de.tsv"),
+    ),
+    about(
+        Language::Spanish,
+        "es",
+        "Español",
+        0x0A,
+        include_str!("../languages/es.tsv"),
+    ),
+    about(
+        Language::Italian,
+        "it",
+        "Italiano",
+        0x10,
+        include_str!("../languages/it.tsv"),
+    ),
+    about(
+        Language::Dutch,
+        "nl",
+        "Nederlands",
+        0x13,
+        include_str!("../languages/nl.tsv"),
+    ),
+    about(
+        Language::Polish,
+        "pl",
+        "Polski",
+        0x15,
+        include_str!("../languages/pl.tsv"),
+    ),
+    about(
+        Language::Portuguese,
+        "pt",
+        "Português (Brasil)",
+        0x16,
+        include_str!("../languages/pt.tsv"),
+    ),
+];
+
+type Texts = HashMap<String, String>;
+
+/// What the user chose, as a place in [`KNOWN`]. Otherwise the language of Windows.
+static CHOSEN: AtomicU8 = AtomicU8::new(FOLLOWS_WINDOWS);
+const FOLLOWS_WINDOWS: u8 = u8::MAX;
+
+impl Language {
+    pub fn all() -> impl Iterator<Item = Self> {
+        KNOWN.iter().map(|about| about.language)
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        let known = KNOWN.iter().find(|about| about.code.eq_ignore_ascii_case(code))?;
+        Some(known.language)
+    }
+
+    pub fn code(self) -> &'static str {
+        KNOWN[self as usize].code
+    }
+
+    pub fn name(self) -> &'static str {
+        KNOWN[self as usize].name
+    }
+
+    /// The translations from English. Empty for the two languages of the code.
+    pub fn texts(self) -> &'static HashMap<String, String> {
+        static TEXTS: [OnceLock<Texts>; KNOWN.len()] = [const { OnceLock::new() }; KNOWN.len()];
+        TEXTS[self as usize].get_or_init(|| read(KNOWN[self as usize].texts))
+    }
+}
+
+fn read(file: &str) -> Texts {
+    let text = |part: &str| part.replace("\\n", "\n");
+    file.lines()
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(english, translation)| (text(english), text(translation)))
+        .collect()
+}
+
+/// English when nothing is closer.
+pub fn of_windows() -> Language {
+    static LANGUAGE: OnceLock<Language> = OnceLock::new();
+    // SAFETY: no argument, no failure.
+    *LANGUAGE.get_or_init(|| from_id(unsafe { GetUserDefaultUILanguage() }))
+}
+
+/// The low ten bits are the language, the others the country.
+fn from_id(id: u16) -> Language {
+    let known = KNOWN.iter().find(|about| about.primary == id & 0x3FF);
+    known.map_or(Language::English, |about| about.language)
+}
+
+/// `None` follows Windows.
+pub fn chosen() -> Option<Language> {
+    let chosen = CHOSEN.load(Ordering::Relaxed);
+    KNOWN.get(usize::from(chosen)).map(|about| about.language)
+}
+
+/// Counts from the next text on: redraw the windows.
+pub fn choose(language: Option<Language>) {
+    CHOSEN.store(
+        language.map_or(FOLLOWS_WINDOWS, |language| language as u8),
+        Ordering::Relaxed,
+    );
+}
+
+pub fn language() -> Language {
+    chosen().unwrap_or_else(of_windows)
+}
+
+pub fn tr(french: &'static str, english: &'static str) -> &'static str {
+    match language() {
+        Language::English => english,
+        Language::French => french,
+        other => other.texts().get(english).map_or(english, String::as_str),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_country_gets_its_language() {
+        for (id, language) in [
+            (0x040C, Language::French),
+            (0x0C0C, Language::French),
+            (0x0409, Language::English),
+            (0x0C07, Language::German),
+            (0x080A, Language::Spanish),
+            (0x0816, Language::Portuguese),
+            // Japanese.
+            (0x0411, Language::English),
+        ] {
+            assert_eq!(from_id(id), language, "{id:x}");
+        }
+    }
+
+    #[test]
+    fn the_table_is_in_the_order_of_the_languages() {
+        for (index, language) in Language::all().enumerate() {
+            assert_eq!(language as usize, index);
+            assert_eq!(Language::from_code(language.code()), Some(language));
+        }
+    }
+}

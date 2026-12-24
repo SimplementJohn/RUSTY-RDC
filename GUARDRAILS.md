@@ -9,7 +9,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | Area | Rule |
 |---|---|
 | Look | In the original style: same windows, sizes, elements, order and spacing. Measure on a real `mstsc` window, at 100 % and 150 % scaling. |
-| Texts | The words of `mstsc` in French and in English. Own messages keep the same tone. |
+| Texts | The words of `mstsc`, in every language. Own messages keep the same tone. |
 | Behaviour | Defaults, Tab order, access keys, shortcuts, what each option enables or disables. |
 | `.rdp` files | Same keys, types and meaning. A file saved here opens in `mstsc`. Keys we do not know survive a save. |
 | Command line | Same options and meaning. An option we do not support says so. |
@@ -37,7 +37,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | Icons | Our own in the Mica and Rusty styles. The original style reads those of the local `mstsc`, with a plain drawing where there is none. |
 | Bugs of mstsc | A bug that only affects the local window may be fixed. |
 | Speed | Faster, less memory. |
-| Languages | French and English only. |
+| Languages | That of Windows if we have it, else English. The GitHub tab changes it. See `docs/decisions/0017`. |
 | Settings | Stored in our own folder, see below. |
 | Security | Stricter than `mstsc`, never weaker. |
 

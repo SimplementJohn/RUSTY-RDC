@@ -435,6 +435,16 @@ impl Client {
         }
     }
 
+    /// Its title follows the language.
+    pub(crate) fn rename_launcher(&self, cx: &mut Context<Self>) {
+        let Some(launcher) = &self.launcher else { return };
+        let window = launcher.window;
+        // The click that chose the language is still being handled there.
+        cx.defer(move |cx| {
+            _ = window.update(cx, |_, window, _| window.set_window_title(texts::title()));
+        });
+    }
+
     pub(crate) fn show_updates(&self, cx: &mut Context<Self>) {
         if let Some(launcher) = &self.launcher {
             let updates = self.updates.clone();
@@ -540,6 +550,7 @@ impl Client {
         let demo = self.arguments.demo.is_some();
         match event {
             LauncherEvent::Help => dialogs::usage(self.owner(), cx),
+            LauncherEvent::LanguageChanged => self.save_language(cx),
             LauncherEvent::OpenProject => win::window::open_url(updater::REPOSITORY_URL),
             LauncherEvent::ReportProblem => win::window::open_url(&format!("{}/issues", updater::REPOSITORY_URL)),
             LauncherEvent::OpenRelease => {

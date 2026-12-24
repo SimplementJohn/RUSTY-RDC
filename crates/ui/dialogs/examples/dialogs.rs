@@ -11,7 +11,10 @@ use dialogs::*;
 use engine::{CertificateInfo, Failure, FailureKind};
 use gpui_kit::*;
 use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, GatewayLogon, GatewayUsage};
-use ui_kit::{i18n::tr, theme};
+use ui_kit::{
+    i18n::{Language, tr},
+    theme,
+};
 
 const HOST: &str = "srv-demo.example";
 
@@ -131,7 +134,9 @@ fn open(name: &str, hwnd: isize, owner: AnyWindowHandle, cx: &mut App) -> Option
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let has = |name: &str| arguments.iter().any(|argument| argument == name);
-    ui_kit::i18n::set_french(!has("en"));
+    // `en`, `de`... after the name of the window.
+    let language = arguments.iter().skip(1).find_map(|code| Language::from_code(code));
+    ui_kit::i18n::choose(language.or(Some(Language::French)));
     let alone = has("alone");
     let name = arguments.first().cloned().unwrap_or_default();
 

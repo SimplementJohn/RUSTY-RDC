@@ -20,7 +20,7 @@ impl Usage {
 
 const SYNTAX: &str = "rusty-rdc [<file.rdp>] [/v:<server[:port]>] [/admin] [/f] [/w:<width> /h:<height>] [/public] \
                       [/span] [/multimon] [/edit <file.rdp>] [/prompt] [/restrictedAdmin] [/remoteGuard] [/l] \
-                      [/lang:fr|en] [/theme:light|dark] [/style:original|rusty] [/demo]";
+                      [/lang:<language>] [/theme:light|dark] [/style:original|rusty] [/demo]";
 
 fn options() -> [(&'static str, &'static str); 20] {
     [
@@ -133,7 +133,7 @@ fn options() -> [(&'static str, &'static str); 20] {
             ),
         ),
         (
-            "/lang:fr|en",
+            "/lang:de|en|es|fr|it|nl|pl|pt",
             tr(
                 "Langue de l’interface, à la place de celle de Windows.",
                 "Language of the interface, instead of the one of Windows.",

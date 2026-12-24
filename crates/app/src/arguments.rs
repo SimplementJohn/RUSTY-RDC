@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use launcher::Tab;
-use ui_kit::theme::Style;
+use ui_kit::{i18n::Language, theme::Style};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Arguments {
@@ -22,7 +22,7 @@ pub struct Arguments {
     pub all_monitors: bool,
     pub list_monitors: bool,
     pub help: bool,
-    pub french: Option<bool>,
+    pub language: Option<Language>,
     pub dark: Option<bool>,
     /// `/style:`, for this run only unless the user changes the look.
     pub style: Option<Style>,
@@ -67,8 +67,7 @@ impl Arguments {
                 ("v", Some(server)) => parsed.server = Some(server.to_owned()),
                 ("w", Some(_)) => parsed.width = Some(number()?),
                 ("h", Some(_)) => parsed.height = Some(number()?),
-                ("lang", Some("fr")) => parsed.french = Some(true),
-                ("lang", Some("en")) => parsed.french = Some(false),
+                ("lang", Some(code)) => parsed.language = Some(Language::from_code(code).ok_or_else(unknown)?),
                 ("theme", Some("dark")) => parsed.dark = Some(true),
                 ("theme", Some("light")) => parsed.dark = Some(false),
                 ("style", Some("mica")) => parsed.style = Some(Style::Mica),
@@ -151,7 +150,7 @@ mod tests {
         assert_eq!(parsed.server.as_deref(), Some("srv.example:3390"));
         assert_eq!((parsed.width, parsed.height), (Some(1280), Some(720)));
         assert!(parsed.admin && parsed.prompt && !parsed.full_screen);
-        assert_eq!(parsed.french, Some(false));
+        assert_eq!(parsed.language, Some(Language::English));
 
         let parsed = parse("/edit office.rdp").unwrap();
         assert!(parsed.edit);
@@ -167,7 +166,7 @@ mod tests {
             "/w:wide",
             "/h:70000",
             "/f:1",
-            "/lang:de",
+            "/lang:xx",
             "a.rdp b.rdp",
             "/demo:other",
         ] {

@@ -28,7 +28,7 @@ use windows::{
     core::{Error, HRESULT, HSTRING, Interface as _, PCWSTR, Result, w},
 };
 
-use crate::locale;
+use crate::i18n::tr;
 
 /// `None` when cancelled.
 pub async fn open_rdp(owner: isize, title: &'static str) -> Result<Option<PathBuf>> {
@@ -174,51 +174,52 @@ impl Drop for Apartment {
 }
 
 fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDialog> {
-    let french = locale::is_french();
-    let filter = |fr, en, pattern| COMDLG_FILTERSPEC {
-        pszName: if french { fr } else { en },
-        pszSpec: pattern,
-    };
-    let every = filter(w!("Tous les fichiers (*.*)"), w!("All files (*.*)"), w!("*.*"));
+    let every = (tr("Tous les fichiers (*.*)", "All files (*.*)"), w!("*.*"));
+    let ours = (
+        tr("Fichiers RUSTY-RDC (*.rrdp)", "RUSTY-RDC files (*.rrdp)"),
+        w!("*.rrdp"),
+    );
+    let windows = (tr("Fichiers RDP (*.rdp)", "RDP files (*.rdp)"), w!("*.rdp"));
     let filters = match kind {
         Kind::Open => vec![
-            filter(
-                w!("Fichiers de connexion (*.rdp, *.rrdp)"),
-                w!("Connection files (*.rdp, *.rrdp)"),
+            (
+                tr(
+                    "Fichiers de connexion (*.rdp, *.rrdp)",
+                    "Connection files (*.rdp, *.rrdp)",
+                ),
                 w!("*.rdp;*.rrdp"),
             ),
             every,
         ],
         Kind::Lists => vec![
-            filter(
-                w!("Listes de serveurs (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)"),
-                w!("Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)"),
+            (
+                tr(
+                    "Listes de serveurs (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)",
+                    "Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)",
+                ),
                 w!("*.rdg;*.xml;*.csv;*.rdp;*.rrdp"),
             ),
             every,
         ],
-        Kind::Image => vec![filter(
-            w!("Images (*.png, *.jpg, *.ico)"),
-            w!("Pictures (*.png, *.jpg, *.ico)"),
+        Kind::Image => vec![(
+            tr("Images (*.png, *.jpg, *.ico)", "Pictures (*.png, *.jpg, *.ico)"),
             w!("*.png;*.jpg;*.jpeg;*.ico"),
         )],
-        Kind::Group => vec![filter(
-            w!("Fichiers RUSTY-RDC (*.rrdp)"),
-            w!("RUSTY-RDC files (*.rrdp)"),
-            w!("*.rrdp"),
-        )],
-        Kind::Windows => vec![filter(w!("Fichiers RDP (*.rdp)"), w!("RDP files (*.rdp)"), w!("*.rdp"))],
+        Kind::Group => vec![ours],
+        Kind::Windows => vec![windows],
         // The same content. Windows opens the second with RUSTY-RDC once it is installed.
-        Kind::Save => vec![
-            filter(w!("Fichiers RDP (*.rdp)"), w!("RDP files (*.rdp)"), w!("*.rdp")),
-            filter(
-                w!("Fichiers RUSTY-RDC (*.rrdp)"),
-                w!("RUSTY-RDC files (*.rrdp)"),
-                w!("*.rrdp"),
-            ),
-            every,
-        ],
+        Kind::Save => vec![windows, ours, every],
     };
+    // They must live as long as the filters.
+    let names: Vec<_> = filters.iter().map(|(name, _)| HSTRING::from(*name)).collect();
+    let filters: Vec<_> = names
+        .iter()
+        .zip(&filters)
+        .map(|(name, (_, pattern))| COMDLG_FILTERSPEC {
+            pszName: PCWSTR(name.as_ptr()),
+            pszSpec: *pattern,
+        })
+        .collect();
     let is_ours = suggested.is_some_and(|path| path.extension().is_some_and(|end| end.eq_ignore_ascii_case("rrdp")));
     // SAFETY: COM is initialised, and every string outlives the call it is given to.
     unsafe {

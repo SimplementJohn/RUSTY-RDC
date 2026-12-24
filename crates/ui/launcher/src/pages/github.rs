@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui_kit::*;
 use ui_kit::{
-    i18n::{is_french, tr},
+    i18n::{self, Language, decimal, tr},
     icon::logo,
     theme::{self, Appearance, Material, Style},
     widgets::{Handler, button, checkbox, dropdown, progress_bar, slider, text, text_with_links},
@@ -88,6 +88,25 @@ impl Launcher {
             window,
             cx,
         );
+        let mut languages: Vec<SharedString> = vec![format!("Windows ({})", i18n::of_windows().name()).into()];
+        languages.extend(Language::all().map(|language| language.name().into()));
+        let current_language = Language::all().position(|language| Some(language) == i18n::chosen());
+        let language = dropdown(
+            "language",
+            languages,
+            current_language.map_or(0, |index| index + 1),
+            true,
+            {
+                let this = cx.entity();
+                Rc::new(move |index: usize, _, cx| {
+                    i18n::choose(index.checked_sub(1).and_then(|index| Language::all().nth(index)));
+                    this.update(cx, |_, cx| cx.emit(LauncherEvent::LanguageChanged));
+                    cx.refresh_windows();
+                })
+            },
+            window,
+            cx,
+        );
         let material = dropdown(
             "material",
             vec![
@@ -120,8 +139,10 @@ impl Launcher {
         let percent = format!("{} %", current.opacity);
         vec![
             group((2, 120, 250, 70), tr("Apparence", "Appearance")),
-            place((10, 134, 45, 8), text(tr("Style :", "Style:"), theme::text())),
-            place((58, 131, 100, 14), style),
+            place((10, 134, 27, 8), text(tr("Style :", "Style:"), theme::text())),
+            place((38, 131, 84, 14), style),
+            place((129, 134, 34, 8), text(tr("Langue :", "Language:"), theme::text())),
+            place((164, 131, 82, 14), language),
             place((10, 152, 45, 8), text(tr("Matière :", "Material:"), color(rusty))),
             place((58, 149, 100, 14), material),
             place((10, 171, 45, 8), text(tr("Opacité :", "Opacity:"), color(has_opacity))),
@@ -265,10 +286,7 @@ impl Launcher {
 
 /// `12,4 / 38,0 Mo  -  33 %`. Nothing before the first byte.
 fn amount(received: u64, total: Option<u64>) -> Option<String> {
-    let megabytes = |bytes: u64| {
-        let text = format!("{:.1}", bytes as f64 / 1e6);
-        if is_french() { text.replace('.', ",") } else { text }
-    };
+    let megabytes = |bytes: u64| decimal(format!("{:.1}", bytes as f64 / 1e6));
     let unit = tr("Mo", "MB");
     match total {
         _ if received == 0 => None,

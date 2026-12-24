@@ -14,7 +14,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-3b3b3b)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 
-[Install](#install) · [Features](#features) · [How it works](#how-it-works) · [Limitations](#limitations) · [Roadmap](ROADMAP.md) · [Français](#français)
+[Install](#install) · [Features](#features) · [Languages](#eight-languages) · [How it works](#how-it-works) · [Limitations](#limitations) · [Roadmap](ROADMAP.md) · [Français](#français)
 
 <a href="https://github.com/SimplementJohn/RUSTY-RDC/releases/latest"><img src="docs/images/hero.png" alt="The launcher, its Local Resources tab, and a session with the Stats for nerds panel" width="900"></a>
 
@@ -24,7 +24,7 @@
 > Unofficial project, not affiliated with Microsoft. Windows and Remote Desktop Connection are products of Microsoft. Every picture here shows made-up data.
 
 > [!WARNING]
-> **Status: early.** So far it is tested against its own small RDP server on the same computer, and is **unverified against real Windows hosts**. Keep `mstsc` at hand, and do not rely on RUSTY-RDC for important work yet.
+> **Status: early.** First sessions with real Windows computers opened, on one and on three monitors. Everything else is tested against its own small RDP server, **not yet against real Windows hosts**: sound, drives, printers, gateway, remote restart... Keep `mstsc` at hand, and do not rely on RUSTY-RDC for important work yet.
 
 ## Install
 
@@ -40,6 +40,15 @@ To keep it, press **Install...** in the GitHub tab. It needs no administrator ri
 The program has no Authenticode signature yet: Windows may show "Windows protected your PC" at the first start. [SECURITY.md](SECURITY.md#verify-a-download) explains how to verify a download.
 
 ## Features
+
+| | |
+|---|---|
+| **Servers** | Saved with a colour, a logo, tags and a note. [Import](#bring-your-list) from RDCMan and mRemoteNG |
+| **Sessions** | Several at once in a [dock](#every-session-one-dock), one or all monitors, automatic reconnection |
+| **Files** | `.rdp` as `mstsc`, or [`.rrdp`](#several-servers-in-one-file) with several servers in one |
+| **Remote PC** | Task Manager, lock, restart, shut down, 60 pictures a second |
+| **Stats** | [Ping, losses, throughput](#stats-for-nerds), in a panel or pinned to the screen |
+| **At home** | [Eight languages](#eight-languages), three styles, light and dark, updates by itself |
 
 ### Your servers, one click away
 
@@ -65,11 +74,15 @@ Right-click a server and choose **Save as a file...** to take it with you, or **
 
 Open as many sessions as you like. A small **wave** at the edge of the main screen shows where the **dock** hides: bring the mouse there and it slides out. A click goes to a session, and in full screen one picture pushes the other away.
 
+<img align="right" src="docs/images/remote-actions.png" alt="The menu of a tile in the dock" width="240">
+
 - Drag a tile to change the order, right-click to minimize or disconnect
-- Right-click also opens the Task Manager of the remote computer, locks it, restarts it, shuts it down, or allows 60 pictures a second instead of 30
+- Right-click also opens the Task Manager of the remote computer, sends `Ctrl+Alt+Del`, locks it, restarts it, shuts it down, or allows 60 pictures a second instead of 30
 - Drag the dock by its handle to the left or right edge, or pin it to keep it open
 - **+** opens a saved server or any other computer without leaving the session
 - `Ctrl+Alt+Left` and `Ctrl+Alt+Right` change session from the keyboard
+
+<br clear="right">
 
 ### Several servers in one file
 
@@ -121,6 +134,12 @@ Nothing is measured while the panel is closed and no chart is pinned. A computer
 
 Drag the bar along the edge, or onto another monitor: the session follows. The button beside the pin puts the running session on **all your monitors**, and back to one.
 
+### Eight languages
+
+RUSTY-RDC speaks the language of your Windows: **English, French, German, Spanish, Italian, Dutch, Polish or Brazilian Portuguese**, and English for any other. The GitHub tab changes it at once, without a restart.
+
+French and English use the words of `mstsc`. The six others were translated with AI and no native speaker has read them yet: corrections are welcome in [`crates/win/languages`](crates/win/languages), one line for each text.
+
 ### And the rest
 
 <details>
@@ -129,7 +148,6 @@ Drag the bar along the edge, or onto another monitor: the session follows. The b
 - The small window and the full one with its tabs: Servers, General, Display, Local Resources, Experience, Advanced
 - Opens and saves `.rdp` files, and keeps the settings it does not know
 - Suggests the computers and user names `mstsc` remembers. It only reads them
-- French or English, following Windows
 
 </details>
 
@@ -156,7 +174,9 @@ Drag the bar along the edge, or onto another monitor: the session follows. The b
 <details>
 <summary><b>Updates</b></summary>
 
-- Installs its own updates from GitHub, never during a session. It restarts by itself when nobody uses it, or when you press **Restart**, the dock shows a dot, and the GitHub tab turns updates off
+- Installs its own updates from GitHub, never during a session. The GitHub tab shows how much arrived
+- It restarts by itself when nobody uses it, or when you press **Restart**. The dock shows a dot
+- The GitHub tab turns updates off
 
 <img src="docs/images/github-tab.png" alt="The GitHub tab" width="380">
 
@@ -183,7 +203,7 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/public` | Public mode: nothing is cached on disk |
 | `/prompt` | Always ask for the credentials |
 | `/restrictedAdmin`, `/remoteGuard` | Connect without sending the password to the remote computer |
-| `/lang:fr`, `/lang:en` | Language of the interface |
+| `/lang:<code>` | Language for this run: `de`, `en`, `es`, `fr`, `it`, `nl`, `pl` or `pt` |
 | `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
 | `/style:mica`, `/style:original`, `/style:rusty` | Style for this run |
 | `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel, `--demo:update` a new version, `--demo:download` one on its way |
@@ -221,6 +241,7 @@ flowchart TD
         launcher["launcher"]
         dialogs["dialogs"]
         session["session"]
+        dock["dock"]
         uikit["ui-kit"]
     end
     engine["engine: one RDP session"]
@@ -234,6 +255,7 @@ flowchart TD
     launcher --> uikit
     dialogs --> uikit
     session --> uikit
+    dock --> uikit
     ui --> engine
     ui --> rdpfile
     ui --> win
@@ -254,13 +276,14 @@ The engine writes the remote picture into a framebuffer cut in tiles. The sessio
 | `crates/app` | The program `rusty-rdc.exe`: arguments, windows, `--demo` |
 | `crates/ui/launcher` | The main window and its seven tabs |
 | `crates/ui/dialogs` | Credentials, certificate, audio, resources, gateway and error windows |
-| `crates/ui/session` | The remote desktop window, connection bar, full screen |
-| `crates/ui/ui-kit` | Theme, widgets and translations |
+| `crates/ui/session` | The remote desktop window, connection bar, stats, full screen |
+| `crates/ui/dock` | The dock at the edge of the screen |
+| `crates/ui/ui-kit` | Theme and widgets |
 | `crates/engine` | One session over IronRDP: configuration, events, certificates, reconnection |
-| `crates/rdpfile` | Reads and writes `.rdp` files, typed settings |
+| `crates/rdpfile` | Reads and writes `.rdp` and `.rrdp` files, typed settings, saved servers, imports |
 | `crates/credentials` | Saved sign-ins in the Windows Credential Manager |
 | `crates/updater` | Finds, checks and installs new versions from GitHub |
-| `crates/win` | The Win32 calls: keyboard hook, monitors, icons, registry, file dialogs |
+| `crates/win` | The languages, and the Win32 calls: keyboard hook, monitors, icons, registry, file dialogs |
 | `crates/test-server` | A local RDP server, for tests only |
 
 </details>
@@ -289,13 +312,13 @@ RUSTY-RDC connects to the computers you ask for, pings them once a second while 
 
 ## Français
 
-**Un clone natif de « Connexion Bureau à distance » (`mstsc`), écrit en Rust.** Mêmes fenêtres, mêmes options, mêmes fichiers `.rdp`. L'interface est en français ou en anglais, selon la langue de Windows.
+**Un clone natif de « Connexion Bureau à distance » (`mstsc`), écrit en Rust.** Mêmes fenêtres, mêmes options, mêmes fichiers `.rdp`. L'interface parle huit langues et suit celle de Windows. L'onglet GitHub permet d'en changer.
 
 > [!NOTE]
 > Projet non officiel, sans lien avec Microsoft.
 
 > [!WARNING]
-> **État : tout début.** Le logiciel n'est testé pour l'instant qu'avec son propre petit serveur RDP local. Il n'a **pas encore été vérifié avec de vrais ordinateurs Windows**. Gardez `mstsc` sous la main.
+> **État : tout début.** Les premières sessions avec de vrais ordinateurs Windows s'ouvrent, sur un et sur trois écrans. Le reste n'est testé qu'avec son propre petit serveur RDP local, **pas encore avec de vrais ordinateurs Windows**. Gardez `mstsc` sous la main.
 
 - **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Pour le garder, cliquez sur « Installer... » dans l'onglet GitHub : menu Démarrer, désinstallation depuis les Paramètres, sans droits d'administrateur. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
 - **Fichiers** : une fois installé, les fichiers `.rrdp` s'ouvrent avec RUSTY-RDC et portent son icône. Ils contiennent un ordinateur, comme un `.rdp`, ou un groupe. Pour les `.rdp`, Windows vous laisse choisir vous-même : bouton « Associer les .rdp... » dans l'onglet GitHub, qui explique quoi choisir. « Enregistrer sous... » dans l'onglet Général propose un seul `.rrdp` avec tous vos serveurs. Clic droit sur un serveur, « Enregistrer en fichier... » : `.rrdp` garde nom, couleur, logo et étiquettes, `.rdp` reste lisible par Windows.

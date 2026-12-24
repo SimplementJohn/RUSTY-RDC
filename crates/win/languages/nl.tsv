@@ -1,0 +1,401 @@
+&Add...	&Toevoegen...
+&Automatically detect RD Gateway server settings	Instellingen voor RD-gatewayserver &automatisch detecteren
+&Bypass RD Gateway server for local addresses	RD-gatewayserver overslaan voor &lokale adressen
+&Computer:	&Computer:
+&Copy	&Kopiëren
+&Copy fingerprint	&Vingerafdruk kopiëren
+&Desktop composition	Bureaublad&samenstelling
+&Do not record	Niet &opnemen
+&Don’t ask me again for connections to this computer	Niet meer v&ragen bij verbindingen met deze computer
+&Download...	&Downloaden...
+&Font smoothing	&Lettertypen afvlakken
+&Group name:	&Groepsnaam:
+&Help	&Help
+&Install...	&Installeren...
+&Logon method:	Aan&meldingsmethode:
+&Menu and window animation	&Menu- en vensteranimatie
+&More settings...	&Meer opties...
+&More...	&Meer...
+&Name:	&Naam:
+&No	&Nee
+&Password:	&Wachtwoord:
+&Picture...	Af&beelding...
+&Play on this computer	Op &deze computer afspelen
+&Ports	&Poorten
+&Remember me	Mijn gegevens &onthouden
+&Restart now	Nu her&starten
+&Save	Op&slaan
+&Save the password in Windows	Wachtwoord op&slaan in Windows
+&Search, or name of a computer:	&Zoeken, of naam van een computer:
+&Server name:	&Servernaam:
+&Settings...	&Instellingen...
+&Show window contents while dragging	Venster&inhoud tonen tijdens slepen
+&Smart cards or Windows Hello for Business	S&martcards of Windows Hello voor Bedrijven
+&Tags, with commas between:	&Labels, gescheiden door komma’s:
+&Use all my monitors for the remote session	&Alle monitors gebruiken voor de externe sessie
+&Use these RD Gateway server settings:	&Deze instellingen voor RD-gatewayserver gebruiken:
+&User name:	&Gebruikersnaam:
+&Visual styles	&Visuele stijlen
+&WebAuthn (Windows Hello or security keys)	&WebAuthn (Windows Hello of beveiligingssleutels)
+&Yes	&Ja
+, primary	, primair
+/s	/s
+A Remote Desktop client written in Rust	Een client voor extern bureaublad, geschreven in Rust
+A double-click on an .rdp file opens another program for now. You can choose RUSTY-RDC instead. The .rrdp files open with it already.\n\nIn the page of Windows that opens:\n1. Click .rdp.\n2. Choose RUSTY-RDC, then “Set default”.\n\nOpen that page?	Dubbelklikken op een .rdp-bestand opent nu een ander programma. U kunt in plaats daarvan RUSTY-RDC kiezen. De .rrdp-bestanden worden er al mee geopend.\n\nOp de Windows-pagina die wordt geopend:\n1. Klik op .rdp.\n2. Kies RUSTY-RDC en dan “Als standaard instellen”.\n\nDie pagina openen?
+A double-click opens them all in the dock. RUSTY-RDC only.	Dubbelklikken opent ze allemaal in het dock. Alleen RUSTY-RDC.
+A free Remote Desktop client written in Rust. Independent project, not affiliated with Microsoft.	Een vrije client voor extern bureaublad, geschreven in Rust. Onafhankelijk project, niet verbonden aan Microsoft.
+A group holds 30 computers at most.	Een groep bevat maximaal 30 computers.
+About	Info
+Access requested to this computer:	Gevraagde toegang tot deze computer:
+Accounting	Boekhouding
+Acrylic	Acryl
+Add a server...	Server toevoegen...
+Add to favourites	Naar favorieten
+Advanced	Geavanceerd
+All	Alle
+All files (*.*)	Alle bestanden (*.*)
+Allow 60 pictures a second on “{}”, instead of 30?\n\nA setting of that computer changes (DWMFRAMEINTERVAL), for all its sessions. Windows asks there for administrator rights: accept in the session. Then restart it.	60 beelden per seconde toestaan op “{}”, in plaats van 30?\n\nEr wordt een instelling van die computer gewijzigd (DWMFRAMEINTERVAL), voor alle sessies. Windows vraagt daar om beheerdersrechten: ga akkoord in de sessie. Start de computer daarna opnieuw op.
+Allow UDP beside TCP	UDP naast TCP toestaan
+Allow me to select later	Later selecteren toestaan
+Allow the following:	Het volgende toestaan:
+Also keeps the name, the colour, the logo and the tags. Not the note.	Behoudt ook naam, kleur, logo en labels. Niet de notitie.
+Also opens with Remote Desktop Connection of Windows.	Werkt ook met Verbinding met extern bureaublad van Windows.
+Always &ask for credentials	&Altijd om referenties vragen
+Appearance	Uiterlijk
+Apply Windows &key combinations:	Windows-&toetscombinaties toepassen:
+Ask for password (NTLM)	Om wachtwoord vragen (NTLM)
+Backup at 10 pm	Back-up om 22.00 uur
+Because of a protocol error, this session will be disconnected. Please try connecting to the remote computer again.	Vanwege een protocolfout wordt deze sessie verbroken. Probeer opnieuw verbinding te maken met de externe computer.
+C&lipboard	&Klembord
+C&onnect	&Verbinden
+Can shorten the hitches when packets get lost (Wi-Fi, VPN). Untick it if the connection is unstable. Counts from the next connection on.	Kan haperingen verminderen wanneer pakketten verloren gaan (wifi, VPN). Schakel dit uit als de verbinding instabiel is. Geldt vanaf de volgende verbinding.
+Cancel	Annuleren
+Certificate	Certificaat
+Certificate errors	Certificaatfouten
+Check &now	&Nu zoeken
+Checking for updates...	Zoeken naar updates...
+Choose a picture	Afbeelding kiezen
+Choose the &color depth of the remote session.	Kies de &kleurdiepte van de externe sessie.
+Choose the &size of your remote desktop. Drag the slider all the way to the right to use the full screen.	Kies de &grootte van het externe bureaublad. Sleep de schuif helemaal naar rechts voor volledig scherm.
+Choose the devices and resources on this computer that you want to use in your remote session.	Kies de apparaten en bronnen op deze computer die u in de externe sessie wilt gebruiken.
+Choose the devices and resources that you want to use in your remote session.	Kies de apparaten en bronnen die u in de externe sessie wilt gebruiken.
+Choose your connection speed to optimize &performance.	Kies uw verbindingssnelheid om de &prestaties te optimaliseren.
+Click for the stats (Ctrl+Alt+S).	Klik voor de statistieken (Ctrl+Alt+S).
+Close	Sluiten
+Closed: click to connect	Gesloten: klik om te verbinden
+Co&nnect	Ver&binden
+Colors	Kleuren
+Configure remote audio settings.	Instellingen voor externe audio configureren.
+Configure settings to connect through Remote Desktop Gateway when I am working remotely.	Instellingen configureren om verbinding te maken via Extern-bureaubladgateway wanneer ik op afstand werk.
+Configure with RUSTY-RDC	Configureren met RUSTY-RDC
+Connect	Verbinden
+Connect and don’t warn me	Verbinding maken zonder waarschuwing
+Connect from anywhere	Overal verbinding maken
+Connect to	Verbinden met
+Connecting to: {host}	Verbinden met: {host}
+Connection	extern bureaublad
+Connection attempt:	Verbindingspoging:
+Connection files (*.rdp, *.rrdp)	Verbindingsbestanden (*.rdp, *.rrdp)
+Connection quality-dependent features:	Functies die afhangen van de verbindingskwaliteit:
+Connection settings	Verbindingsinstellingen
+Connection settings only, one computer a file.	Alleen verbindingsinstellingen, één computer per bestand.
+Connects to the session for administering the server.	Maakt verbinding met de sessie voor het beheer van de server.
+Connects with Remote Guard: your credentials stay on this computer.	Maakt verbinding met Remote Guard: uw referenties blijven op deze computer.
+Connects without sending your credentials to the remote computer, which must allow it. You need to be one of its administrators.	Maakt verbinding zonder uw referenties naar de externe computer te sturen, die dit moet toestaan. U moet er beheerder van zijn.
+Ctrl+Alt+Del	Ctrl+Alt+Del
+Database	Database
+Delay measured by the server	Vertraging gemeten door server
+Delete...	Verwijderen...
+Desktop &background	Bureaublad&achtergrond
+Detect connection quality automatically	Verbindingskwaliteit automatisch detecteren
+Disconnect	Verbreken
+Display	Weergave
+Display configuration	Beeldschermconfiguratie
+Display the connection &bar when I use the full screen	&Verbindingsbalk weergeven bij volledig scherm
+Do &not play	&Niet afspelen
+Do &not use an RD Gateway server	&Geen RD-gatewayserver gebruiken
+Do not connect	Geen verbinding maken
+Do you want to connect to all of them?	Wilt u met alle computers verbinding maken?
+Do you want to connect?	Wilt u verbinding maken?
+Do you want to delete the credentials saved for this computer?	Wilt u de referenties verwijderen die voor deze computer zijn opgeslagen?
+Do you want to delete the server “{}” and its saved password?	Wilt u de server “{}” en het opgeslagen wachtwoord verwijderen?
+Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Wilt u RUSTY-RDC verwijderen? Uw instellingen, verbindingsbestanden en opgeslagen referenties blijven behouden.
+Download...	Downloaden...
+Downloading version {}...	Versie {} downloaden...
+Dri&ves	&Stations
+Drive	Station
+Drives that I plug in la&ter	Stations die ik &later aansluit
+Duplicate	Dupliceren
+Duration	Duur
+Edit...	Bewerken...
+Enter the computer in the General tab first.	Voer eerst de computer in op het tabblad Algemeen.
+Enter the name of the remote computer.	Voer de naam van de externe computer in.
+Enter your credentials	Voer uw referenties in
+Estimated bandwidth	Geschatte bandbreedte
+Example: ALT+TAB	Voorbeeld: ALT+TAB
+Experience	Ervaring
+Files	Bestanden
+Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Mappen worden labels. Wachtwoorden worden niet overgenomen, en stations, poorten en de microfoon worden niet gedeeld.
+Front desk	Receptie
+Full Screen	Volledig scherm
+Gateway:	Gateway:
+General	Algemeen
+GitHub could not be reached. Check your Internet connection.	GitHub is niet bereikbaar. Controleer uw internetverbinding.
+Gives the remote desktop the monitor layout of this computer.	Geeft het externe bureaublad de monitorindeling van deze computer.
+Go to 60 fps...	Naar 60 fps...
+Group	Groep
+Group of servers	Groep servers
+Head office	Hoofdkantoor
+Hide &Options	&Opties verbergen
+Hide &details	&Details verbergen
+Hide automatically	Automatisch verbergen
+High Color (15 bit)	Hoge kleuren (15-bits)
+High Color (16 bit)	Hoge kleuren (16-bits)
+High-speed broadband (2 Mbps - 10 Mbps)	Snel breedband (2 Mbps - 10 Mbps)
+Highest Quality (32 bit)	Hoogste kwaliteit (32-bits)
+If server &authentication fails:	Als server&verificatie mislukt:
+Import ({})	Importeren ({})
+Import servers	Servers importeren
+Import...	Importeren...
+Initiating remote connection...	Externe verbinding starten...
+Install updates from GitHub &automatically	Updates &automatisch installeren vanaf GitHub
+Installing version {}...	Versie {} installeren...
+Issued by:	Verleend door:
+Keep on screen	Op scherm houden
+Keep this chart on the screen	Deze grafiek vastmaken
+Keyboard	Toetsenbord
+LAN (10 Mbps or higher)	LAN (10 Mbps of hoger)
+Language of the interface, instead of the one of Windows.	Taal van de interface, in plaats van die van Windows.
+Language:	Taal:
+Large	Groot
+Last 60 seconds	Laatste 60 seconden
+Later	Later
+Left out, without an address or for another protocol: {}	Overgeslagen, zonder adres of voor een ander protocol: {}
+Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Serverlijsten (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
+Lists the monitors of this computer and their identifiers.	Geeft de monitors van deze computer en hun id’s weer.
+Local Resources	Lokale bronnen
+Local devices and resources	Lokale apparaten en bronnen
+Lock	Vergrendelen
+Logon settings	Aanmeldingsinstellingen
+Lost packets	Verloren pakketten
+Low-speed broadband (256 kbps - 2 Mbps)	Langzaam breedband (256 kbps - 2 Mbps)
+MB	MB
+Make a group...	Groep maken...
+Material:	Materiaal:
+Measuring...	Bezig met meten...
+Minimize	Minimaliseren
+Modem (56 kbps)	Modem (56 kbps)
+Monitors of this computer:	Monitors van deze computer:
+Move &down	Om&laag
+Move &up	Om&hoog
+My {} servers in one file (.rrdp)	Mijn {} servers in één bestand (.rrdp)
+N&ote:	N&otitie:
+Name in the certificate:	Naam in het certificaat:
+New computer	Nieuwe computer
+No computer to import.	Geen computer om te importeren.
+No log could be created.	Er kan geen logboek worden gemaakt.
+No ping is possible through the gateway.	Pingen via de gateway is niet mogelijk.
+No settings folder.	Geen instellingenmap.
+No thanks	Nee, bedankt
+None specified	Niets opgegeven
+Not supported. Choose the gateway in the Advanced tab or in an .rdp file.	Niet ondersteund. Kies de gateway op het tabblad Geavanceerd of in een .rdp-bestand.
+Nothing was imported.	Er is niets geïmporteerd.
+On the remote computer	Op de externe computer
+On this computer	Op deze computer
+Only when using the full screen	Alleen bij volledig scherm
+Op&en...	Op&enen...
+Opacity:	Dekking:
+Open	Openen
+Open .&rdp files...	.&rdp koppelen...
+Open another session	Nog een sessie openen
+Opens the given .rdp file for editing.	Opent het opgegeven .rdp-bestand om het te bewerken.
+Opens with RUSTY-RDC only.	Wordt alleen met RUSTY-RDC geopend.
+Other computer...	Andere computer...
+Performance	Prestaties
+Persistent bitm&ap caching	Permanente bitmap&caching
+Pictures (*.png, *.jpg, *.ico)	Afbeeldingen (*.png, *.jpg, *.ico)
+Pictures shown	Getoonde beelden
+Pin the bar	Balk vastmaken
+Place of the pinned charts	Plaats van de grafieken
+Play on &remote computer	Op &externe computer afspelen
+Prin&ters	&Printers
+Prompts you for your credentials when you connect.	Vraagt om uw referenties wanneer u verbinding maakt.
+R&econnect if the connection is dropped	Opnieu&w verbinden als de verbinding wegvalt
+RD Gateway Server Settings	Instellingen voor RD-gatewayserver
+RDP files (*.rdp)	RDP-bestanden (*.rdp)
+RUSTY-RDC cannot sign in with a web account yet. Clear this option in the Advanced tab.	RUSTY-RDC kan nog niet aanmelden met een webaccount. Schakel deze optie uit op het tabblad Geavanceerd.
+RUSTY-RDC does not support this option: {}	RUSTY-RDC ondersteunt deze optie niet: {}
+RUSTY-RDC does not support this setting: {}	RUSTY-RDC ondersteunt deze instelling niet: {}
+RUSTY-RDC files (*.rrdp)	RUSTY-RDC-bestanden (*.rrdp)
+RUSTY-RDC is installed.\n\nFor your .rdp files to open with it too and get its icon, Windows wants you to choose it yourself. Do you want to open that page of the settings?	RUSTY-RDC is geïnstalleerd.\n\nOm ook uw .rdp-bestanden ermee te openen en het pictogram te geven, moet u het van Windows zelf kiezen. Wilt u die pagina van de instellingen openen?
+RUSTY-RDC is uninstalled.	RUSTY-RDC is verwijderd.
+RUSTY-RDC will be copied to your programs and added to the Start menu, without administrator rights. The .rrdp files will open with it. You can uninstall it from the Windows settings.\n\nDo you want to install it?	RUSTY-RDC wordt naar uw programma’s gekopieerd en aan het menu Start toegevoegd, zonder beheerdersrechten. De .rrdp-bestanden worden ermee geopend. U kunt het verwijderen via de Windows-instellingen.\n\nWilt u het installeren?
+Received	Ontvangen
+Recommended	Aanbevolen
+Reconnecting...	Herverbinden...
+Reconnections	Herverbindingen
+Record &from this computer	&Vanaf deze computer opnemen
+Remote Desktop	Verbinding met
+Remote Desktop Connection	Verbinding met extern bureaublad
+Remote Desktop Connection Usage	Syntaxis van Verbinding met extern bureaublad
+Remote Desktop Gateway:	Extern-bureaubladgateway:
+Remote Desktop can’t connect to the remote computer for one of these reasons:\n\n1) Remote access to the server is not enabled\n2) The remote computer is turned off\n3) The remote computer is not available on the network\n\nMake sure the remote computer is turned on and connected to the network, and that remote access is enabled.	Extern bureaublad kan om een van de volgende redenen geen verbinding maken met de externe computer:\n\n1) Externe toegang tot de server is niet ingeschakeld\n2) De externe computer is uitgeschakeld\n3) De externe computer is niet beschikbaar op het netwerk\n\nZorg ervoor dat de externe computer is ingeschakeld en met het netwerk is verbonden, en dat externe toegang is ingeschakeld.
+Remote Desktop can’t find the computer “{host}”. This might mean that “{host}” does not belong to the specified network. Verify the computer name and domain that you are trying to connect to.	Extern bureaublad kan de computer “{host}” niet vinden. Dit kan betekenen dat “{host}” niet tot het opgegeven netwerk behoort. Controleer de computernaam en het domein waarmee u verbinding probeert te maken.
+Remote audio	Externe audio
+Remote audio playback	Externe audio afspelen
+Remote audio recording	Externe audio opnemen
+Remote computer:	Externe computer:
+Remote computers:	Externe computers:
+Remove from favourites	Uit favorieten halen
+Remove from the dock	Uit dock halen
+Restart	Herstarten
+Restart the remote PC...	Externe pc herstarten...
+Restart “{}”?\n\nEverybody connected to this computer will be disconnected.	“{}” opnieuw opstarten?\n\nDe verbinding van iedereen op deze computer wordt verbroken.
+Restore Down	Verkleinen
+Round-trip time:	Retourtijd:
+Run “rusty-rdc /?” to see every option.	Voer “rusty-rdc /?” uit om alle opties te zien.
+Runs Remote Desktop in public mode: no session data is saved on this computer.	Voert Extern bureaublad uit in openbare modus: er worden geen sessiegegevens op deze computer opgeslagen.
+SHA-256 fingerprint:	SHA-256-vingerafdruk:
+Sa&ve As...	Ops&laan als...
+Satellite (2 Mbps - 16 Mbps with high latency)	Satelliet (2 Mbps - 16 Mbps met hoge latentie)
+Save	Opslaan
+Save As	Opslaan als
+Save as a file...	Opslaan als bestand...
+Save as...	Opslaan als...
+Save the current connection settings to an RDP file or open a saved connection.	Sla de huidige verbindingsinstellingen op in een RDP-bestand of open een opgeslagen verbinding.
+Save the group	Groep opslaan
+Save the server	Server opslaan
+Save {}?	{} opslaan?
+Save...	Opslaan...
+Saved credentials will be used to connect to this computer. You can [edit] or [delete] these credentials.	Er worden opgeslagen referenties gebruikt voor deze computer. U kunt ze [bewerken] of [verwijderen].
+Saved password	Opgeslagen wachtwoord
+Saved server	Opgeslagen server
+Select &all	&Alles selecteren
+Sent	Verzonden
+Sent again:	Herzonden:
+Server authentication	Serververificatie
+Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	Met serververificatie wordt gecontroleerd of u verbinding maakt met de bedoelde externe computer. Hoe streng de verificatie moet zijn om verbinding te maken, wordt bepaald door het beveiligingsbeleid van uw systeem.
+Servers	Servers
+Sessions are open. Do you want to install the new version when the last one is closed?	Er zijn sessies geopend. Wilt u de nieuwe versie installeren wanneer de laatste wordt gesloten?
+Settings of “{}”	Instellingen van “{}”
+Several in one .rrdp	Meerdere in één .rrdp
+Shop	Winkel
+Shops	Winkels
+Show	Weergeven
+Show &Options	&Opties weergeven
+Show &details	&Details weergeven
+Shows the interface with made-up data.	Toont de interface met verzonnen gegevens.
+Shows this help.	Geeft deze Help weer.
+Shut down the remote PC...	Externe pc afsluiten...
+Shut down “{}”?\n\nEverybody connected will be disconnected. RUSTY-RDC cannot turn this computer on again: somebody will have to do it there.	“{}” afsluiten?\n\nDe verbinding van iedereen wordt verbroken. RUSTY-RDC kan deze computer niet weer aanzetten: iemand moet dat ter plaatse doen.
+Small	Klein
+Smart card or Windows Hello for Business	Smartcard of Windows Hello voor Bedrijven
+Solid	Dekkend
+Start RUSTY-RDC from the Start menu.	Start RUSTY-RDC via het menu Start.
+Starts Remote Desktop in full-screen mode.	Start Extern bureaublad op volledig scherm.
+Stats for nerds	Nerdstatistieken
+Style of the interface for this run.	Stijl van de interface voor deze keer.
+Style:	Stijl:
+TCP delay	TCP-vertraging
+TCP throughput	TCP-doorvoer
+Take this chart off the screen	Deze grafiek van het scherm halen
+Task Manager	Taakbeheer
+The .rdp file to use for the connection.	Het .rdp-bestand voor de verbinding.
+The Remote Desktop Gateway server name is blank. Enter a valid server name.	De naam van de Extern-bureaubladgatewayserver is leeg. Voer een geldige servernaam in.
+The author of this connection file is unknown. Connect only if you know where it comes from.	De maker van dit verbindingsbestand is onbekend. Maak alleen verbinding als u weet waar het vandaan komt.
+The computer does not answer pings. Losses cannot be measured.	De computer reageert niet op pings. Verlies is niet meetbaar.
+The computer name field is blank. Enter the name of a remote computer.	Het veld voor de computernaam is leeg. Voer de naam van een externe computer in.
+The computer name is not valid. Examples: server, server.example.com:3390, 192.0.2.10.	De computernaam is ongeldig. Voorbeelden: server, server.example.com:3390, 192.0.2.10.
+The connection could not start: {}	De verbinding kan niet worden gestart: {}
+The connection has been lost. Attempting to reconnect to your session...	De verbinding is verbroken. Er wordt geprobeerd opnieuw verbinding te maken met uw sessie...
+The connection has been terminated because the identity of the remote computer could not be verified.	De verbinding is verbroken omdat de identiteit van de externe computer niet kan worden geverifieerd.
+The credentials could not be deleted.	De referenties kunnen niet worden verwijderd.
+The credentials could not be saved.	De referenties kunnen niet worden opgeslagen.
+The file dialog cannot open.	Het bestandsvenster kan niet worden geopend.
+The file is too large.	Het bestand is te groot.
+The height of the Remote Desktop window.	De hoogte van het venster van Extern bureaublad.
+The identity of the Remote Desktop Gateway cannot be verified. Do you want to connect anyway?	De identiteit van de Extern-bureaubladgateway kan niet worden geverifieerd. Wilt u toch verbinding maken?
+The identity of the remote computer cannot be verified. Do you want to connect anyway?	De identiteit van de externe computer kan niet worden geverifieerd. Wilt u toch verbinding maken?
+The installation failed.	De installatie is mislukt.
+The quality of the connection to the remote computer is	De kwaliteit van de verbinding met de externe computer is
+The remote computer to connect to.	De externe computer waarmee verbinding wordt gemaakt.
+The same as /multimon in RUSTY-RDC.	Hetzelfde als /multimon in RUSTY-RDC.
+The security certificate could not be authenticated. It may be unsafe to proceed.	Het beveiligingscertificaat kan niet worden geverifieerd. Doorgaan is mogelijk onveilig.
+The server could not be deleted.	De server kan niet worden verwijderd.
+The server could not be saved.	De server kan niet worden opgeslagen.
+The settings could not be saved.	De instellingen kunnen niet worden opgeslagen.
+The uninstallation could not finish.	Het verwijderen kan niet worden voltooid.
+The width of the Remote Desktop window.	De breedte van het venster van Extern bureaublad.
+Theme of the interface, instead of the one of Windows.	Thema van de interface, in plaats van dat van Windows.
+These credentials will be used to connect to {host}.	Deze referenties worden gebruikt om verbinding te maken met {host}.
+This computer, for Windows (.rdp)	Deze computer, voor Windows (.rdp)
+This connection file cannot be opened.	Dit verbindingsbestand kan niet worden geopend.
+This is a demonstration: nothing is saved and no connection is made.	Dit is een demonstratie: er wordt niets opgeslagen en geen verbinding gemaakt.
+This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	Deze afbeelding kan niet worden gebruikt. Kies een PNG-, JPG- of ICO-bestand van maximaal 8 MB.
+This server, with its look (.rrdp)	Deze server, met zijn uiterlijk (.rrdp)
+Tick the computers to put in the file. The passwords are never in it.	Vink de computers voor het bestand aan. De wachtwoorden staan er nooit in.
+Transport	Transport
+True Color (24 bit)	Ware kleuren (24-bits)
+Unknown or incomplete option: {}	Onbekende of onvolledige optie: {}
+Unpin the bar	Balk losmaken
+Updates	Updates
+Updates have not been checked yet.	Er is nog niet naar updates gezocht.
+Use a web account to sign in to the remote computer	Een webaccount gebruiken om aan te melden bij de externe computer
+Use all monitors	Alle monitors
+Use my RD Gateway &credentials for the remote computer	Mijn RD-gateway&referenties gebruiken voor de externe computer
+Use this monitor only	Alleen deze monitor
+User authentication	Gebruikersverificatie
+User name:	Gebruikersnaam:
+Version {} could not be installed. You can download it yourself.	Versie {} kan niet worden geïnstalleerd. U kunt deze zelf downloaden.
+Version {} is available.	Versie {} is beschikbaar.
+Version {} is installed. It will run at the next start.	Versie {} is geïnstalleerd. Deze wordt bij de volgende start gebruikt.
+Version {} is ready.	Versie {} is klaar.
+Version {} is ready: restart	Versie {} is klaar: herstarten
+WAN (10 Mbps or higher with high latency)	WAN (10 Mbps of hoger met hoge latentie)
+Warehouse	Magazijn
+Warn me	Waarschuwen
+Warning: this file turns off the warning shown when the identity of a remote computer cannot be verified.	Waarschuwing: dit bestand schakelt de waarschuwing uit die verschijnt wanneer de identiteit van een externe computer niet kan worden geverifieerd.
+Warning: this file turns off the warning shown when the identity of the remote computer cannot be verified.	Waarschuwing: dit bestand schakelt de waarschuwing uit die verschijnt wanneer de identiteit van de externe computer niet kan worden geverifieerd.
+What do you want to save? Passwords are never in the file.	Wat wilt u opslaan? Wachtwoorden staan nooit in het bestand.
+What's new	Nieuw
+Windows Security	Windows-beveiliging
+You choose which ones. Keeps their names, colours and logos.	U kiest welke. Behoudt namen, kleuren en logo’s.
+You have the latest version.	U hebt de nieuwste versie.
+You will be asked for credentials when you connect.	Er wordt om uw referenties gevraagd wanneer u verbinding maakt.
+You will be asked for credentials when you connect. To use saved credentials, clear the following check box.	Er wordt om uw referenties gevraagd wanneer u verbinding maakt. Schakel het volgende selectievakje uit om opgeslagen referenties te gebruiken.
+Your .rdp files open with RUSTY-RDC already: double-click one.	Uw .rdp-bestanden worden al met RUSTY-RDC geopend: dubbelklikken volstaat.
+Your Remote Desktop Services session ended, possibly for one of the following reasons:\n\nThe administrator has ended the session.\nAnother connection to the remote computer replaced yours.\nA network problem occurred.\n\nFor help, contact your administrator.	Uw sessie van Extern bureaublad-services is beëindigd, mogelijk om een van de volgende redenen:\n\nDe beheerder heeft de sessie beëindigd.\nEen andere verbinding met de externe computer heeft die van u vervangen.\nEr is een netwerkprobleem opgetreden.\n\nNeem contact op met uw beheerder voor hulp.
+Your computer can’t connect to the remote computer because an error occurred with the Remote Desktop Gateway server. Contact your network administrator for assistance.	Uw computer kan geen verbinding maken met de externe computer omdat er een fout is opgetreden met de Extern-bureaubladgatewayserver. Neem contact op met uw netwerkbeheerder voor hulp.
+Your credentials did not work	Uw referenties werken niet
+Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	Uw referenties werken niet.\n\nDe referenties die zijn gebruikt om verbinding te maken met {host}, werken niet. Voer nieuwe referenties in.
+Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	Uw opgeslagen instellingen kunnen niet worden gelezen. RUSTY-RDC start met de standaardinstellingen.
+[Code]  -  [Report a problem]  -  [Logs]	[Code]  -  [Een probleem melden]  -  [Logboeken]
+already saved	al opgeslagen
+avg	gem.
+by	bij
+clipboard	klembord
+delay	vertr.
+drawing	weergave
+drives	stations
+excellent	uitstekend
+fair	redelijk
+gateway	gateway
+good	goed
+it holds too many computers.	het bevat te veel computers.
+it is damaged near line {}.	het is beschadigd rond regel {}.
+it is too large.	het is te groot.
+jitter	jitter
+kB	kB
+lost	verlies
+microphone	microfoon
+not available	niet beschikbaar
+of	van
+pixels	pixels
+poor	slecht
+printers	printers
+security keys	beveiligingssleutels
+serial ports	seriële poorten
+smart cards	smartcards
+the whole file is encrypted. Save it again in mRemoteNG without full file encryption.	het hele bestand is versleuteld. Sla het in mRemoteNG opnieuw op zonder volledige bestandsversleuteling.
+this is not a list of servers we know.	dit is geen bekende serverlijst.
+{} (copy)	{} (kopie)
