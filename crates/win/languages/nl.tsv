@@ -134,6 +134,7 @@ Enter your credentials	Voer uw referenties in
 Estimated bandwidth	Geschatte bandbreedte
 Example: ALT+TAB	Voorbeeld: ALT+TAB
 Experience	Ervaring
+File of servers	Serverbestand
 Files	Bestanden
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Mappen worden labels. Wachtwoorden worden niet overgenomen, en stations, poorten en de microfoon worden niet gedeeld.
 Front desk	Receptie
@@ -260,9 +261,11 @@ Sa&ve As...	Ops&laan als...
 Satellite (2 Mbps - 16 Mbps with high latency)	Satelliet (2 Mbps - 16 Mbps met hoge latentie)
 Save	Opslaan
 Save As	Opslaan als
+Save all your servers in one .rrdp file, or open a .rrdp or .rdp file.	Sla al uw servers op in één .rrdp-bestand, of open een .rrdp- of .rdp-bestand.
 Save as a file...	Opslaan als bestand...
 Save as...	Opslaan als...
 Save the current connection settings to an RDP file or open a saved connection.	Sla de huidige verbindingsinstellingen op in een RDP-bestand of open een opgeslagen verbinding.
+Save the current settings to a .rdp or .rrdp file, or open a saved connection.	Sla de huidige instellingen op in een .rdp- of .rrdp-bestand, of open een opgeslagen verbinding.
 Save the group	Groep opslaan
 Save the server	Server opslaan
 Save {}?	{} opslaan?

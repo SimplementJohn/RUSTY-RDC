@@ -134,6 +134,7 @@ Enter your credentials	Wprowadź poświadczenia
 Estimated bandwidth	Szacowana przepustowość
 Example: ALT+TAB	Przykład: ALT+TAB
 Experience	Wrażenia
+File of servers	Plik serwerów
 Files	Pliki
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Foldery staną się tagami. Hasła nie są przejmowane, a dyski, porty i mikrofon pozostają nieudostępnione.
 Front desk	Recepcja
@@ -260,9 +261,11 @@ Sa&ve As...	Zapi&sz jako...
 Satellite (2 Mbps - 16 Mbps with high latency)	Satelita (2 Mb/s - 16 Mb/s z dużym opóźnieniem)
 Save	Zapisz
 Save As	Zapisywanie jako
+Save all your servers in one .rrdp file, or open a .rrdp or .rdp file.	Zapisz wszystkie serwery w jednym pliku .rrdp albo otwórz plik .rrdp lub .rdp.
 Save as a file...	Zapisz jako plik...
 Save as...	Zapisz jako...
 Save the current connection settings to an RDP file or open a saved connection.	Zapisz bieżące ustawienia połączenia w pliku RDP lub otwórz zapisane połączenie.
+Save the current settings to a .rdp or .rrdp file, or open a saved connection.	Zapisz bieżące ustawienia w pliku .rdp lub .rrdp albo otwórz zapisane połączenie.
 Save the group	Zapisz grupę
 Save the server	Zapisz serwer
 Save {}?	Zapisać {}?

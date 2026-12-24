@@ -1,15 +1,31 @@
 use gpui_kit::*;
 use ui_kit::{
     i18n::tr,
+    theme,
     widgets::{button, label},
 };
 use win::icons::Icon;
 
-use super::{group, page, paragraph, picture};
+use super::{group, page, paragraph, paragraph_about_files, picture};
 use crate::{
     Launcher, LauncherEvent,
     layout::{place, x, y},
 };
+
+fn about_files() -> &'static str {
+    if theme::has_own_icons() {
+        tr(
+            "Enregistrez les paramètres actuels dans un fichier .rdp ou .rrdp, ou ouvrez une connexion enregistrée.",
+            "Save the current settings to a .rdp or .rrdp file, or open a saved connection.",
+        )
+    } else {
+        // The words of mstsc.
+        tr(
+            "Enregistrez les paramètres de connexion actuels dans un fichier RDP ou ouvrez une connexion enregistrée.",
+            "Save the current connection settings to an RDP file or open a saved connection.",
+        )
+    }
+}
 
 impl Launcher {
     pub(crate) fn general_page(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -44,14 +60,7 @@ impl Launcher {
                 tr("Paramètres de connexion", "Connection settings"),
             ))
             .child(picture(13, 131, Icon::ConnectionFile, window))
-            .child(paragraph(
-                (43, 130, 196, 16),
-                tr(
-                    "Enregistrez les paramètres de connexion actuels dans un fichier RDP ou ouvrez une connexion \
-                     enregistrée.",
-                    "Save the current connection settings to an RDP file or open a saved connection.",
-                ),
-            ))
+            .child(paragraph_about_files((43, 130, 204, 16), about_files()))
             .child(place(
                 (43, 150, 65, 14),
                 button(

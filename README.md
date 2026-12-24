@@ -56,7 +56,7 @@ The program has no Authenticode signature yet: Windows may show "Windows protect
 
 Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, the settings to an `.rdp` file that `mstsc` can open.
 
-Right-click a server and choose **Save as a file...** to take it with you, or **Save As...** in the General tab to put all your servers in one file. Two kinds of file:
+Right-click a server and choose **Save as a file...** to take it with you, or **Save As...** in the Servers or the General tab to put all your servers in one file. Two kinds of file:
 
 ![The choice between the two kinds of file](docs/images/format.png)
 

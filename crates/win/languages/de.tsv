@@ -134,6 +134,7 @@ Enter your credentials	Anmeldeinformationen eingeben
 Estimated bandwidth	Geschätzte Bandbreite
 Example: ALT+TAB	Beispiel: ALT+TAB
 Experience	Leistung
+File of servers	Serverdatei
 Files	Dateien
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Ordner werden zu Tags. Kennwörter werden nicht übernommen, und Laufwerke, Anschlüsse und das Mikrofon werden nicht freigegeben.
 Front desk	Empfang
@@ -260,9 +261,11 @@ Sa&ve As...	Speichern &unter...
 Satellite (2 Mbps - 16 Mbps with high latency)	Satellit (2 MBit/s - 16 MBit/s mit hoher Latenz)
 Save	Speichern
 Save As	Speichern unter
+Save all your servers in one .rrdp file, or open a .rrdp or .rdp file.	Speichern Sie alle Server in einer .rrdp-Datei, oder öffnen Sie eine .rrdp- oder .rdp-Datei.
 Save as a file...	Als Datei speichern...
 Save as...	Speichern unter...
 Save the current connection settings to an RDP file or open a saved connection.	Speichern Sie die aktuellen Verbindungseinstellungen in einer RDP-Datei, oder öffnen Sie eine gespeicherte Verbindung.
+Save the current settings to a .rdp or .rrdp file, or open a saved connection.	Speichern Sie die aktuellen Einstellungen in einer .rdp- oder .rrdp-Datei, oder öffnen Sie eine Verbindung.
 Save the group	Gruppe speichern
 Save the server	Server speichern
 Save {}?	{} speichern?
