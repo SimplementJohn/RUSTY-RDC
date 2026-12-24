@@ -17,7 +17,7 @@ use crate::{
     demo, desktop,
     groups::{self, Shown},
     install, log_file,
-    servers::{self, Editing},
+    servers::Editing,
     sessions::{Sessions, Starts},
     texts, updates,
 };
@@ -228,7 +228,7 @@ impl Client {
                     return self.ask_about_group(group, self.flags, cx);
                 }
                 Ok(File::Group(group)) => {
-                    self.open_launcher(servers::first_tab(&self.cards), None, cx);
+                    self.open_launcher(Some(Tab::General), None, cx);
                     return self.edit_group(group, path, cx);
                 }
                 Ok(File::One(document)) if !self.arguments.edit => {
@@ -246,12 +246,7 @@ impl Client {
         if self.arguments.server.is_some() {
             return self.connect(cx);
         }
-        let tab = if self.arguments.edit {
-            Some(Tab::General)
-        } else {
-            servers::first_tab(&self.cards)
-        };
-        self.open_launcher(tab, warning, cx);
+        self.open_launcher(Some(Tab::General), warning, cx);
     }
 
     /// What it says is done: it is not for the windows and the connections that follow.
@@ -378,10 +373,10 @@ impl Client {
         self.launcher.is_some()
     }
 
-    /// To the front, on this tab. Opens it when the user had closed it.
+    /// To the front, on this tab. Opens it when the user had closed it, on General unless told otherwise.
     pub(crate) fn show_launcher(&mut self, tab: Option<Tab>, cx: &mut Context<Self>) {
         let Some(launcher) = &mut self.launcher else {
-            return self.open_launcher(tab, None, cx);
+            return self.open_launcher(tab.or(Some(Tab::General)), None, cx);
         };
         launcher.hidden = false;
         let hwnd = launcher.hwnd;

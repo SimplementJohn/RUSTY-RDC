@@ -21,7 +21,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 |---|---|
 | Dark theme | Follows Windows, live. Same layout as the light one. Colours come from `crates/ui/ui-kit/src/theme.rs`, never from a view. |
 | GitHub tab | Version, project links and updates. See `docs/decisions/0006`. |
-| Saved servers | The first tab. Colours and logos are ours, the settings are an `.rdp` file. The original style does not start on it. See `docs/decisions/0010`. |
+| Saved servers | The first tab. Colours and logos are ours, the settings are an `.rdp` file. The main window opens on General all the same, in every style. See `docs/decisions/0010`. |
 | Files | A saved server goes to a `.rrdp` file with its look, or to an `.rdp` file that `mstsc` reads. The user chooses, and sees what each keeps. Several computers never go to an `.rdp` file. See `docs/decisions/0015`. |
 | Groups | Several computers in one `.rrdp` file. The question before connecting names every one of them. See `docs/decisions/0012`. |
 | Import | From the lists of other programs, after a window that shows every computer. No password is read, and nothing more of this computer is shared. See `docs/decisions/0013`. |

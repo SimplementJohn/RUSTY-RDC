@@ -11,7 +11,7 @@ date: 2026-12-24
 
 ## Decision
 
-- A tab of its own, "Servers", with a card for each: name, colour, logo. The main window opens on it as soon as there is one, except in the original style, which starts as `mstsc` does. There are no folders or groups: a search field finds a card.
+- A tab of its own, "Servers", with a card for each: name, colour, logo. The main window always opens on the General tab, in every style. There are no folders or groups: a search field finds a card.
 - Each server is an `.rdp` file in `%APPDATA%\RustyRDC\servers`, with every setting of the connection. The name, colour, logo and place are keys of our own that `mstsc` ignores. "Export" leaves them out.
 - The password is in the Windows Credential Manager under `RustyRDC/saved/<id>`, so that two cards can be the same computer with two accounts. Without one, the sign-in saved for the computer is used.
 - A picture of the user is decoded with limits, made small and saved again as PNG next to the file. SVG is refused.

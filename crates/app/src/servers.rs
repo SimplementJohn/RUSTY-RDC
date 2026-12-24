@@ -7,11 +7,7 @@ use dialogs::{Format, PasswordChange, ServerAnswer};
 use gpui_kit::*;
 use launcher::{Card, Tab};
 use rdpfile::{Document, Group, Logo, Member, Server, Settings, Store, Value};
-use ui_kit::{
-    i18n::tr,
-    theme::{self, Style},
-    tile::Decoded,
-};
+use ui_kit::{i18n::tr, tile::Decoded};
 
 use crate::{
     client::{Client, answer, same_address},
@@ -40,11 +36,6 @@ pub(crate) fn cards(store: &Store) -> Vec<Card> {
             Card { server, picture }
         })
         .collect()
-}
-
-/// The tab to start on: the cards when there are some. The original style starts as `mstsc` does.
-pub(crate) fn first_tab(cards: &[Card]) -> Option<Tab> {
-    (!cards.is_empty() && theme::appearance().style != Style::Original).then_some(Tab::Servers)
 }
 
 impl Client {
