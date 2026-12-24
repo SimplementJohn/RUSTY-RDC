@@ -15,8 +15,8 @@ use windows::{
 };
 
 use super::{
-    AudioChoice, Done, GroupEntry, PasswordChange, ResourceChoice, audio, certificate, confirm, gateway, group,
-    message, progress, resources, server, sign_in,
+    AudioChoice, Done, GroupEntry, ImportEntry, PasswordChange, ResourceChoice, audio, certificate, confirm, gateway,
+    group, import, message, progress, resources, server, sign_in,
 };
 
 /// A real, invisible window: the dialogs disable it.
@@ -377,4 +377,31 @@ fn a_group_goes_back_into_its_file(cx: &mut TestAppContext) {
     let answer = answers[0].as_ref().unwrap();
     assert_eq!(answer.file, Some(file));
     assert_eq!(answer.group.members.len(), 2);
+}
+
+#[gpui_kit::test]
+fn an_import_leaves_out_what_is_saved_already(cx: &mut TestAppContext) {
+    let entry = |address: &str, known| {
+        let mut document = rdpfile::Document::default();
+        document.set("full address", rdpfile::Value::Str(address.into()));
+        ImportEntry {
+            server: rdpfile::Server::new(document),
+            known,
+            chosen: !known,
+        }
+    };
+    let entries = || vec![entry("a.example", true), entry("b.example", false)];
+    let addresses = |answers: &[Option<Vec<rdpfile::Server>>]| {
+        let servers = answers[0].as_ref().unwrap().iter();
+        servers.map(|server| server.address().to_owned()).collect::<Vec<_>>()
+    };
+    let (answers, mut window) = show(cx, |done, cx| import(0, entries(), Vec::new(), done, cx));
+    window.simulate_keystrokes("enter");
+    assert_eq!(addresses(&answers.borrow()), ["b.example"]);
+    let (answers, mut window) = show(cx, |done, cx| import(0, entries(), Vec::new(), done, cx));
+    // All, then none: nothing to import keeps the window open.
+    window.simulate_keystrokes("alt-t alt-t enter");
+    assert!(answers.borrow().is_empty());
+    window.simulate_keystrokes("alt-t enter");
+    assert_eq!(addresses(&answers.borrow()), ["a.example", "b.example"]);
 }

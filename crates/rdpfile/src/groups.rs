@@ -109,6 +109,7 @@ impl Member {
                 name: server.name,
                 color: server.color,
                 logo: server.logo,
+                tags: server.tags,
                 ..Server::new(without_our_keys(&server.document))
             },
             picture,
@@ -118,6 +119,9 @@ impl Member {
     fn to_document(&self) -> Document {
         let server = Server {
             document: without_our_keys(&self.server.document),
+            // The user may give the file away.
+            note: String::new(),
+            favorite: false,
             ..self.server.clone()
         };
         let mut document = server.to_document();

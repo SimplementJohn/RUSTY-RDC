@@ -9,6 +9,7 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+roxmltree.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 windows.workspace = true

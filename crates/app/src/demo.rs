@@ -50,6 +50,20 @@ pub fn sessions(cards: &[Card]) -> Vec<Item> {
         .collect()
 }
 
+/// As from a file of another program.
+pub fn import() -> crate::import::Found {
+    let mut servers: Vec<_> = cards().into_iter().map(|card| card.server).collect();
+    for (index, server) in servers.iter_mut().enumerate().skip(3) {
+        server
+            .document
+            .set("full address", rdpfile::Value::Str(format!("192.0.2.{}", 100 + index)));
+    }
+    crate::import::Found {
+        import: rdpfile::Import { servers, skipped: 4 },
+        unread: Vec::new(),
+    }
+}
+
 pub fn cards() -> Vec<Card> {
     [
         (
@@ -86,6 +100,18 @@ pub fn cards() -> Vec<Card> {
                 name: name.into(),
                 color,
                 logo: Logo::Drawn(logo.into()),
+                tags: match id {
+                    "1" | "2" => vec![tr("Siège", "Head office").into(), "Prod".into()],
+                    "3" => vec![tr("Siège", "Head office").into()],
+                    "5" | "6" => vec![tr("Magasins", "Shops").into()],
+                    _ => Vec::new(),
+                },
+                note: if id == "2" {
+                    tr("Sauvegarde à 22\u{a0}h", "Backup at 10 pm").into()
+                } else {
+                    String::new()
+                },
+                favorite: id == "2",
                 document,
             },
             picture: None,

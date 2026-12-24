@@ -19,13 +19,13 @@ use windows::{
             CoTaskMemFree, CoUninitialize,
         },
         UI::Shell::{
-            Common::COMDLG_FILTERSPEC, FILEOPENDIALOGOPTIONS, FOLDERID_Documents, FOS_FILEMUSTEXIST,
-            FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST, FileOpenDialog,
-            FileSaveDialog, IFileDialog, IShellItem, KF_FLAG_DEFAULT, SHCreateItemFromParsingName,
-            SHGetKnownFolderItem, SIGDN_FILESYSPATH,
+            Common::COMDLG_FILTERSPEC, FILEOPENDIALOGOPTIONS, FOLDERID_Documents, FOS_ALLOWMULTISELECT,
+            FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST,
+            FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IShellItem, KF_FLAG_DEFAULT,
+            SHCreateItemFromParsingName, SHGetKnownFolderItem, SIGDN_FILESYSPATH,
         },
     },
-    core::{Error, HRESULT, HSTRING, PCWSTR, Result, w},
+    core::{Error, HRESULT, HSTRING, Interface as _, PCWSTR, Result, w},
 };
 
 use crate::locale;
@@ -49,8 +49,29 @@ pub async fn save_group(owner: isize, title: &'static str, suggested: Option<Pat
     on_its_thread(move || show(owner, title, suggested.as_deref(), Kind::Group)).await
 }
 
+/// The lists of other programs, or connection files. Empty when cancelled.
+pub async fn open_lists(owner: isize, title: &'static str) -> Result<Vec<PathBuf>> {
+    on_its_thread(move || {
+        let _apartment = Apartment::enter()?;
+        let dialog = create(title, None, Kind::Lists)?.cast::<IFileOpenDialog>()?;
+        // SAFETY: a null owner is allowed. The results are read once the dialog was accepted.
+        unsafe {
+            match dialog.Show(Some(HWND(owner as *mut _))) {
+                Err(error) if error.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(Vec::new()),
+                shown => shown?,
+            }
+            let chosen = dialog.GetResults()?;
+            (0..chosen.GetCount()?)
+                .map(|index| path(&chosen.GetItemAt(index)?))
+                .collect()
+        }
+    })
+    .await
+}
+
 #[derive(Clone, Copy)]
 enum Kind {
+    Lists,
     Open,
     Image,
     Save,
@@ -116,6 +137,14 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
             ),
             every,
         ],
+        Kind::Lists => vec![
+            filter(
+                w!("Listes de serveurs (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)"),
+                w!("Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)"),
+                w!("*.rdg;*.xml;*.csv;*.rdp;*.rrdp"),
+            ),
+            every,
+        ],
         Kind::Image => vec![filter(
             w!("Images (*.png, *.jpg, *.ico)"),
             w!("Pictures (*.png, *.jpg, *.ico)"),
@@ -142,7 +171,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
     unsafe {
         let dialog: IFileDialog = CoCreateInstance(
             match kind {
-                Kind::Open | Kind::Image => &FileOpenDialog,
+                Kind::Open | Kind::Image | Kind::Lists => &FileOpenDialog,
                 Kind::Save | Kind::Group => &FileSaveDialog,
             },
             None,
@@ -150,7 +179,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
         )?;
         dialog.SetOptions(dialog.GetOptions()? | options(kind))?;
         dialog.SetFileTypes(&filters)?;
-        if matches!(kind, Kind::Image) {
+        if matches!(kind, Kind::Image | Kind::Lists) {
             // Several extensions: none to add.
         } else if matches!(kind, Kind::Group) {
             dialog.SetDefaultExtension(w!("rrdp"))?;
@@ -185,6 +214,7 @@ fn options(kind: Kind) -> FILEOPENDIALOGOPTIONS {
         | FOS_PATHMUSTEXIST
         | match kind {
             Kind::Open | Kind::Image => FOS_FILEMUSTEXIST,
+            Kind::Lists => FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT,
             Kind::Save | Kind::Group => FOS_OVERWRITEPROMPT,
         }
 }

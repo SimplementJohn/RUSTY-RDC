@@ -99,7 +99,7 @@ impl Client {
     }
 
     /// Tells a problem with the files or the passwords of the servers. Returns whether there was none.
-    fn succeeded(&self, result: Result<(), impl std::fmt::Display>, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn succeeded(&self, result: Result<(), impl std::fmt::Display>, cx: &mut Context<Self>) -> bool {
         if let Err(error) = &result {
             let text = texts::error(
                 "Le serveur n’a pas pu être enregistré.",
@@ -244,6 +244,8 @@ impl Client {
             name: tr("{} (copie)", "{} (copy)").replace("{}", card.server.title()),
             color: card.server.color,
             logo: card.server.logo.clone(),
+            tags: card.server.tags.clone(),
+            note: card.server.note.clone(),
             ..Server::new(card.server.document.clone())
         };
         let mut saved = store.save_server(&copy);
@@ -279,6 +281,16 @@ impl Client {
             }
         });
         dialogs::confirm(self.owner(), texts::title(), &question, done, cx);
+    }
+
+    pub(crate) fn favorite_server(&mut self, id: &str, cx: &mut Context<Self>) {
+        let (Some(mut card), Some(store)) = (self.card(id), &self.store) else {
+            return;
+        };
+        card.server.favorite = !card.server.favorite;
+        let saved = store.save_server(&card.server);
+        self.succeeded(saved, cx);
+        self.reload_servers(cx);
     }
 
     fn remove_server(&mut self, id: &str, cx: &mut Context<Self>) {

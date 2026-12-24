@@ -2,13 +2,13 @@
 
 use std::rc::Rc;
 
-use gpui_kit::*;
+use gpui_kit::{prelude::FluentBuilder as _, *};
 use rdpfile::{Logo, Server};
 use ui_kit::{
     i18n::tr,
     theme,
     tile::{Picture, tile},
-    widgets::{Popup, label, popup, pressable},
+    widgets::{Popup, hint_view, label, popup, pressable},
 };
 
 use crate::{Launcher, LauncherEvent};
@@ -32,8 +32,10 @@ impl Card {
 
     fn matches(&self, search: &str) -> bool {
         let username = self.server.document.str("username").unwrap_or_default();
-        [&self.server.name, self.server.address(), username]
-            .iter()
+        let tags = self.server.tags.iter().map(String::as_str);
+        [&self.server.name, self.server.address(), username, &self.server.note]
+            .into_iter()
+            .chain(tags)
             .any(|text| text.to_lowercase().contains(search))
     }
 }
@@ -49,18 +51,25 @@ pub(crate) struct Menu {
 }
 
 /// In the order of the menu.
-const ACTIONS: [fn(String) -> LauncherEvent; 5] = [
+const ACTIONS: [fn(String) -> LauncherEvent; 6] = [
     LauncherEvent::ConnectServer,
     LauncherEvent::EditServer,
+    LauncherEvent::FavoriteServer,
     LauncherEvent::DuplicateServer,
     LauncherEvent::ExportServer,
     LauncherEvent::DeleteServer,
 ];
 
-fn action_names() -> [SharedString; ACTIONS.len()] {
+fn action_names(favorite: bool) -> [SharedString; ACTIONS.len()] {
     [
         tr("Connexion", "Connect").into(),
         tr("Modifier...", "Edit...").into(),
+        if favorite {
+            tr("Retirer des favoris", "Remove from favourites")
+        } else {
+            tr("Ajouter aux favoris", "Add to favourites")
+        }
+        .into(),
         tr("Dupliquer", "Duplicate").into(),
         tr("Exporter en .rdp...", "Export as .rdp...").into(),
         tr("Supprimer...", "Delete...").into(),
@@ -85,6 +94,8 @@ impl Launcher {
     pub fn set_servers(&mut self, servers: Vec<Card>, cx: &mut Context<Self>) {
         self.servers = servers;
         self.menu = None;
+        // The last one with it is gone.
+        self.tag = self.tag.take().filter(|tag| self.tags().contains(tag));
         cx.notify();
     }
 
@@ -92,9 +103,82 @@ impl Launcher {
         self.search.read(cx).text().trim().to_owned()
     }
 
-    fn found(&self, search: &str) -> Vec<&Card> {
+    /// Of every server, in the order of the alphabet.
+    pub(crate) fn tags(&self) -> Vec<String> {
+        let mut tags: Vec<_> = self
+            .servers
+            .iter()
+            .flat_map(|card| &card.server.tags)
+            .cloned()
+            .collect();
+        tags.sort_by_cached_key(|tag| tag.to_lowercase());
+        tags.dedup_by_key(|tag| tag.to_lowercase());
+        tags
+    }
+
+    /// The favourites first.
+    pub(crate) fn found(&self, search: &str) -> Vec<&Card> {
         let search = search.to_lowercase();
-        self.servers.iter().filter(|card| card.matches(&search)).collect()
+        let tagged = |card: &&Card| {
+            let tag = self.tag.as_ref().map(|tag| tag.to_lowercase());
+            tag.is_none_or(|tag| card.server.tags.iter().any(|own| own.to_lowercase() == tag))
+        };
+        let mut found: Vec<_> = self
+            .servers
+            .iter()
+            .filter(|card| card.matches(&search))
+            .filter(tagged)
+            .collect();
+        found.sort_by_key(|card| !card.server.favorite);
+        found
+    }
+
+    /// One button for each tag, on a line that scrolls.
+    fn tags_line(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let tags = self.tags();
+        if tags.is_empty() {
+            return None;
+        }
+        let every = std::iter::once(None).chain(tags.into_iter().map(Some));
+        let buttons: Vec<_> = every
+            .enumerate()
+            .map(|(index, tag)| {
+                let on = self.tag == tag;
+                let name = tag.clone().unwrap_or_else(|| tr("Tous", "All").into());
+                let content = div()
+                    .flex_none()
+                    .px(theme::dp(8.))
+                    .py(theme::dp(1.))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(if on {
+                        theme::focus_border()
+                    } else {
+                        theme::control_border()
+                    })
+                    .bg(if on { theme::button_hover() } else { theme::control() })
+                    .hover(|style| style.border_color(theme::focus_border()))
+                    .child(line(name, theme::text()).max_w(theme::dp(140.)));
+                pressable(("tag", index), content, window, cx)
+                    .flex_none()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.tag.clone_from(&tag);
+                        this.menu = None;
+                        cx.notify();
+                    }))
+            })
+            .collect();
+        Some(
+            div()
+                .id("tags")
+                .flex_none()
+                .mt(theme::dp(4.))
+                .flex()
+                .gap(theme::dp(4.))
+                .overflow_x_scroll()
+                .children(buttons)
+                .into_any_element(),
+        )
     }
 
     /// "Connect" goes where the highlighted card says: the first one found, else the computer that was typed.
@@ -174,6 +258,7 @@ impl Launcher {
             if !self.servers.is_empty() {
                 cards.push(group_card(window, cx));
             }
+            cards.push(import_card(window, cx));
         } else {
             cards.push(typed_card(search, found.is_empty(), window, cx));
         }
@@ -185,12 +270,14 @@ impl Launcher {
                 menu.focus = focused;
             }
         }
+        let tags = self.tags_line(window, cx);
         let menu = self.menu.as_ref().map(|menu| {
+            let favorite = |card: &Card| card.server.id == menu.id && card.server.favorite;
             let (pick, dismiss) = (cx.entity(), cx.entity());
             popup(
                 Popup {
                     id: "server-menu".into(),
-                    options: &action_names(),
+                    options: &action_names(self.servers.iter().any(favorite)),
                     highlighted: menu.highlighted,
                     owner: Bounds::new(menu.at, size(theme::dp(140.), px(0.))),
                     scroll: &menu.scroll,
@@ -223,6 +310,7 @@ impl Launcher {
         }
         page.child(div().flex_none().child(label(caption, !self.busy, window, cx)))
             .child(div().flex_none().h(theme::dp(23.)).child(self.search.clone()))
+            .children(tags)
             .child(
                 div()
                     .id("servers")
@@ -250,6 +338,11 @@ impl Launcher {
             server.document.str("username").unwrap_or_default()
         } else {
             server.address()
+        };
+        let title = if server.favorite {
+            format!("★ {}", server.title())
+        } else {
+            server.title().to_owned()
         };
         let group = SharedString::from(format!("server-{id}"));
         let more = {
@@ -281,12 +374,16 @@ impl Launcher {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(line(server.title().to_owned(), theme::text()).pr(theme::dp(16.)))
+                    .child(line(title, theme::text()).pr(theme::dp(16.)))
                     .child(line(detail.to_owned(), theme::disabled_text())),
             )
             .child(more);
         let (connect, menu, keys, target) = (id.clone(), id.clone(), id.clone(), id);
+        let note = SharedString::from(server.note.clone());
         pressable(SharedString::from(format!("card-{}", server.id)), content, window, cx)
+            .when(!note.is_empty(), |card| {
+                card.tooltip(move |_, cx| hint_view(note.clone(), cx))
+            })
             .on_click(cx.listener(move |this, _, _, cx| {
                 if !this.busy {
                     cx.emit(LauncherEvent::ConnectServer(connect.clone()));
@@ -396,6 +493,19 @@ fn group_card(window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
     );
     pressable("make-group", content, window, cx)
         .on_click(cx.listener(|_, _, _, cx| cx.emit(LauncherEvent::MakeGroup)))
+        .into_any_element()
+}
+
+fn import_card(window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
+    let content = face(false).child(sign("↓")).child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .child(line(tr("Importer...", "Import..."), theme::text()))
+            .child(line("RDCMan, mRemoteNG, .rdp", theme::disabled_text())),
+    );
+    pressable("import-servers", content, window, cx)
+        .on_click(cx.listener(|_, _, _, cx| cx.emit(LauncherEvent::ImportServers)))
         .into_any_element()
 }
 

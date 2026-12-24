@@ -22,6 +22,8 @@ pub struct ServerForm {
     address: Entity<TextField>,
     username: Entity<TextField>,
     password: Entity<TextField>,
+    tags: Entity<TextField>,
+    note: Entity<TextField>,
     keep_password: bool,
     picture: Option<Picture>,
     /// The file of a picture chosen here.
@@ -50,6 +52,8 @@ impl ServerForm {
         let name = field(&server.name, cx);
         let address = field(server.address(), cx);
         let username = field(server.document.str("username").unwrap_or_default(), cx);
+        let tags = field(&server.tags.join(", "), cx);
+        let note = field(&server.note, cx);
         let password = cx.new(|cx| {
             let mut field = TextField::new(cx).password();
             if has_password {
@@ -71,6 +75,8 @@ impl ServerForm {
             address,
             username,
             password,
+            tags,
+            note,
             keep_password: true,
             picture,
             new_picture: None,
@@ -105,6 +111,8 @@ impl ServerForm {
         self.forget_password(cx);
         let mut server = self.server.clone();
         server.name = trimmed(&self.name, cx);
+        server.tags = rdpfile::tags(&trimmed(&self.tags, cx));
+        server.note = trimmed(&self.note, cx);
         server.document.set("full address", Value::Str(address));
         server.document.set("username", Value::Str(username));
         let answer = ServerAnswer {
@@ -234,6 +242,14 @@ impl Render for ServerForm {
         let address = field(tr("Or&dinateur :", "&Computer:"), &self.address);
         let username = field(tr("Nom d’&utilisateur :", "&User name:"), &self.username);
         let password = field(tr("Mot de &passe :", "&Password:"), &self.password);
+        let tags = field(
+            tr(
+                "Éti&quettes, séparées par des virgules :",
+                "&Tags, with commas between:",
+            ),
+            &self.tags,
+        );
+        let note = field(tr("No&te :", "N&ote:"), &self.note);
         let keep = checkbox(
             "keep-password",
             tr(
@@ -311,6 +327,7 @@ impl Render for ServerForm {
                     .child(address)
                     .child(halves(username, password))
                     .child(div().w_full().child(keep))
+                    .child(halves(tags, note))
                     .child(colors)
                     .child(logos)
                     .child(div().flex().child(parts::slot(image)))

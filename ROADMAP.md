@@ -38,6 +38,32 @@ Released as an early version. The open boxes are written and wait for a check ag
 
 - [x] Groups of servers in a `.rrdp` file, with their colours and logos
 
+## 0.7: finding and importing
+
+- [x] Import from RDCMan, mRemoteNG and `.rdp` files
+- [x] Tags, notes and favourites
+- [x] A right-click on a `.rrdp` file configures it
+- [x] Restart, shut down, lock and 60 fps from the dock
+
+## 0.8: which servers answer
+
+- [ ] A dot on each server, and "Connect as soon as it answers"
+- [ ] Wake-on-LAN
+- [ ] Choosing the monitors of a session
+- [ ] A quick search from anywhere, with the keyboard
+- [ ] One account for several servers
+- [ ] Your own tools in the menu of a server
+
+## 0.9: tools for a session
+
+- [ ] Reconnect, restart the clipboard, type a text, take a picture
+- [ ] A history of connections, and the sessions of last time
+
+## 1.0: lists to share
+
+- [ ] A list on a network share, read only
+- [ ] Remembering a file you trust
+
 ## Later
 
 - A glass material for the Rusty style
@@ -51,5 +77,6 @@ Released as an early version. The open boxes are written and wait for a check ag
 |---|---|
 | Linux and macOS | The goal is a clone of a Windows program, and much of it is Win32. Other good clients exist there. |
 | Remote Desktop server | This is a client. |
-| Folders of servers, lists shared on a network | Cards with a search field and `.rrdp` groups are enough for one person. |
+| Folders of servers | Tags do the same, and a server can have several. |
+| SSH, VNC and other protocols | One program that does Remote Desktop well. |
 | Reading the passwords `mstsc` saved | Windows protects them from other applications on purpose. |

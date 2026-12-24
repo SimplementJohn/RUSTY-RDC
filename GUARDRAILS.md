@@ -23,6 +23,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | GitHub tab | Version, project links and updates. See `docs/decisions/0006`. |
 | Saved servers | The first tab. Colours and logos are ours, the settings are an `.rdp` file. The original style does not start on it. See `docs/decisions/0010`. |
 | Groups | Several computers in one `.rrdp` file. The question before connecting names every one of them. See `docs/decisions/0012`. |
+| Import | From the lists of other programs, after a window that shows every computer. No password is read, and nothing more of this computer is shared. See `docs/decisions/0013`. |
 | Strip | Above the banner, one at a time, always with a way to close it: a new version, or a computer worth saving. |
 | Several sessions | One program holds them all. The dock at the edge of the main monitor leads from one to another, hides by itself, never takes the keyboard and moves only when Windows allows animations. `Ctrl+Alt+Left` and `Right` do the same. See `docs/decisions/0011`. |
 | Remote actions | In the menu of a session in the dock, through the keyboard of the session. What disturbs others asks first. See `docs/decisions/0014`. |
