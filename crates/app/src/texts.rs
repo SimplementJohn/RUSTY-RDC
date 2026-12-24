@@ -1,7 +1,7 @@
 //! Messages of the program itself.
 
 use engine::RequestError;
-use rdpfile::{Authentication, GatewayUsage, Settings};
+use rdpfile::{Authentication, GatewayUsage, Group, Settings};
 use ui_kit::i18n::{is_french, tr};
 use win::monitors::Monitor;
 
@@ -110,6 +110,67 @@ pub fn unknown_file(settings: &Settings) -> String {
     }
     lines.push(String::new());
     lines.push(tr("Voulez-vous vous connecter ?", "Do you want to connect?").into());
+    lines.join("\n")
+}
+
+/// The same for several computers at once: all of them, and the most any of them asks for.
+pub fn unknown_group(group: &Group) -> String {
+    let settings: Vec<_> = group
+        .members
+        .iter()
+        .map(|member| Settings::from_document(&member.server.document))
+        .collect();
+    let mut lines = vec![
+        tr(
+            "L’auteur de ce fichier de connexion est inconnu. Connectez-vous seulement si vous savez d’où il vient.",
+            "The author of this connection file is unknown. Connect only if you know where it comes from.",
+        )
+        .to_owned(),
+        String::new(),
+        tr("Ordinateurs distants :", "Remote computers:").to_owned(),
+    ];
+    let mut shared: Vec<&str> = Vec::new();
+    for (member, settings) in group.members.iter().zip(&settings) {
+        let mut line = settings.address.clone();
+        if !member.server.name.is_empty() {
+            line = format!("{line} ({})", member.server.name);
+        }
+        if matches!(settings.gateway.usage, GatewayUsage::Use { .. }) {
+            line = format!("{line}, {} {}", tr("passerelle", "gateway"), settings.gateway.host);
+        }
+        lines.push(format!("- {line}"));
+        for resource in shared_resources(settings) {
+            if !shared.contains(&resource) {
+                shared.push(resource);
+            }
+        }
+    }
+    lines.push(String::new());
+    if !shared.is_empty() {
+        let label = tr("Accès demandé à cet ordinateur :", "Access requested to this computer:");
+        lines.push(format!("{label} {}", shared.join(", ")));
+        lines.push(String::new());
+    }
+    let unchecked = |settings: &Settings| settings.authentication == Authentication::ConnectWithoutWarning;
+    if settings.iter().any(unchecked) {
+        lines.push(
+            tr(
+                "Attention : ce fichier désactive l’avertissement quand l’identité d’un ordinateur distant ne peut \
+                 pas être vérifiée.",
+                "Warning: this file turns off the warning shown when the identity of a remote computer cannot be \
+                 verified.",
+            )
+            .into(),
+        );
+        lines.push(String::new());
+    }
+    lines.push(
+        tr(
+            "Voulez-vous vous connecter à tous ?",
+            "Do you want to connect to all of them?",
+        )
+        .into(),
+    );
     lines.join("\n")
 }
 

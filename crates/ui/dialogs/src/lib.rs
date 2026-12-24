@@ -6,6 +6,7 @@ mod certificate;
 mod drives;
 mod frame;
 mod gateway;
+mod group;
 mod message;
 mod native;
 mod parts;
@@ -17,7 +18,7 @@ mod usage;
 
 use engine::{CertificateInfo, CertificateReply, Failure, SignIn};
 use gpui_kit::*;
-use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, Server};
+use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, Group, Server};
 use tokio::sync::oneshot;
 use ui_kit::{i18n::tr, tile::Picture};
 use zeroize::Zeroizing;
@@ -57,6 +58,22 @@ pub struct ServerAnswer {
     pub more: bool,
 }
 
+/// A computer that can go in a group.
+pub struct GroupEntry {
+    pub server: Server,
+    pub picture: Option<Picture>,
+    /// The PNG file of the picture.
+    pub file: Option<Vec<u8>>,
+    pub chosen: bool,
+}
+
+#[derive(Debug)]
+pub struct GroupAnswer {
+    pub group: Group,
+    /// Where to save it. `None`: connect to its computers.
+    pub file: Option<std::path::PathBuf>,
+}
+
 pub enum PasswordChange {
     Keep,
     Replace(Zeroizing<String>),
@@ -89,6 +106,40 @@ pub fn server(
         move |closer, window, cx| server::ServerForm::new(server, picture, has_password, closer, window, cx),
         cx,
     );
+}
+
+/// `file`: the one the group comes from.
+pub fn group(
+    owner: isize,
+    name: String,
+    entries: Vec<GroupEntry>,
+    file: Option<std::path::PathBuf>,
+    done: Done<GroupAnswer>,
+    cx: &mut App,
+) {
+    open(
+        Closer::new(owner, done),
+        tr("Groupe de serveurs", "Group of servers"),
+        group::WIDTH,
+        move |closer, window, cx| group::GroupForm::new(name, entries, file, closer, window, cx),
+        cx,
+    );
+}
+
+/// A name a file can have.
+pub fn file_name(title: &str, extension: &str) -> String {
+    let clean: String = title
+        .chars()
+        .map(|c| {
+            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .take(100)
+        .collect();
+    format!("{}.{extension}", clean.trim_matches([' ', '.']))
 }
 
 /// `retry`: the previous sign-in was refused.

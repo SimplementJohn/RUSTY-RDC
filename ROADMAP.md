@@ -34,6 +34,10 @@ Released as an early version. The open boxes are written and wait for a check ag
 - [x] One program for every session
 - [x] A dock at the edge of the screen to go from one to another
 
+## 0.6: several servers in one file
+
+- [x] Groups of servers in a `.rrdp` file, with their colours and logos
+
 ## Later
 
 - A glass material for the Rusty style
@@ -47,5 +51,5 @@ Released as an early version. The open boxes are written and wait for a check ag
 |---|---|
 | Linux and macOS | The goal is a clone of a Windows program, and much of it is Win32. Other good clients exist there. |
 | Remote Desktop server | This is a client. |
-| Folders and groups of servers, shared lists | Cards with a search field are enough for one person. |
+| Folders of servers, lists shared on a network | Cards with a search field and `.rrdp` groups are enough for one person. |
 | Reading the passwords `mstsc` saved | Windows protects them from other applications on purpose. |

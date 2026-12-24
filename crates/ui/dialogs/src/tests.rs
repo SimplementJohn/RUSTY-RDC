@@ -15,8 +15,8 @@ use windows::{
 };
 
 use super::{
-    AudioChoice, Done, PasswordChange, ResourceChoice, audio, certificate, confirm, gateway, message, progress,
-    resources, server, sign_in,
+    AudioChoice, Done, GroupEntry, PasswordChange, ResourceChoice, audio, certificate, confirm, gateway, group,
+    message, progress, resources, server, sign_in,
 };
 
 /// A real, invisible window: the dialogs disable it.
@@ -308,4 +308,51 @@ fn an_untouched_password_is_kept(cx: &mut TestAppContext) {
     window.simulate_keystrokes("enter");
     let answer = answers.borrow_mut().remove(0).unwrap();
     assert!(matches!(answer.password, PasswordChange::Keep));
+}
+
+#[gpui_kit::test]
+fn a_group_keeps_the_ticked_computers_with_their_changes(cx: &mut TestAppContext) {
+    let entry = |address: &str, chosen| {
+        let mut document = rdpfile::Document::default();
+        document.set("full address", rdpfile::Value::Str(address.into()));
+        GroupEntry {
+            server: rdpfile::Server::new(document),
+            picture: None,
+            file: None,
+            chosen,
+        }
+    };
+    let entries = vec![
+        entry("a.example", true),
+        entry("b.example", false),
+        entry("c.example", true),
+    ];
+    let (answers, mut cx) = show(cx, |done, cx| group(0, "Paie".into(), entries, None, done, cx));
+    // The name of the first computer, then down one place.
+    cx.simulate_keystrokes("alt-o");
+    cx.simulate_input("Un");
+    cx.simulate_keystrokes("alt-s");
+    // Not without an address: a new computer keeps the window open.
+    cx.simulate_keystrokes("alt-a alt-c");
+    assert!(answers.borrow().is_empty());
+    cx.simulate_input("d.example");
+    cx.simulate_keystrokes("alt-c");
+    let answers = answers.borrow();
+    let [Some(answer)] = &answers[..] else {
+        panic!("{answers:?}");
+    };
+    assert!(answer.file.is_none());
+    assert_eq!(answer.group.name, "Paie");
+    let members = answer.group.members.iter();
+    let members: Vec<_> = members
+        .map(|member| (member.server.title(), member.server.address()))
+        .collect();
+    assert_eq!(
+        members,
+        [
+            ("Un", "a.example"),
+            ("c.example", "c.example"),
+            ("d.example", "d.example")
+        ]
+    );
 }

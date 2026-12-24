@@ -45,22 +45,6 @@ pub(crate) fn first_tab(cards: &[Card]) -> Option<Tab> {
     (!cards.is_empty() && theme::appearance().style != Style::Original).then_some(Tab::Servers)
 }
 
-/// A name a file can have.
-fn file_name(title: &str) -> String {
-    let clean: String = title
-        .chars()
-        .map(|c| {
-            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .take(100)
-        .collect();
-    format!("{}.rdp", clean.trim_matches([' ', '.']))
-}
-
 impl Client {
     pub(crate) fn card(&self, id: &str) -> Option<Card> {
         self.cards.iter().find(|card| card.server.id == id).cloned()
@@ -272,7 +256,7 @@ impl Client {
 
     pub(crate) fn export_server(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(card) = self.card(id) else { return };
-        let suggested = Some(file_name(card.server.title()).into());
+        let suggested = Some(dialogs::file_name(card.server.title(), "rdp").into());
         let title = tr("Exporter le serveur", "Export the server");
         let chosen = win::dialogs::save_rdp(self.owner(), title, suggested);
         self.with_chosen_file(chosen, cx, move |this, path, cx| {
@@ -356,7 +340,6 @@ mod tests {
     use gpui_kit::{AppContext as _, TestAppContext};
     use rdpfile::{Document, Logo, Server, Store, Value};
 
-    use super::file_name;
     use crate::{arguments::Arguments, client::Client};
 
     /// What a test saves in the Credential Manager is removed, also when the test fails.
@@ -468,8 +451,8 @@ mod tests {
 
     #[test]
     fn a_title_makes_a_file_name() {
-        assert_eq!(file_name("Paie"), "Paie.rdp");
-        assert_eq!(file_name("srv.example:3390"), "srv.example_3390.rdp");
-        assert_eq!(file_name(r"..\..\a/b"), "_.._a_b.rdp");
+        assert_eq!(dialogs::file_name("Paie", "rdp"), "Paie.rdp");
+        assert_eq!(dialogs::file_name("srv.example:3390", "rdp"), "srv.example_3390.rdp");
+        assert_eq!(dialogs::file_name(r"..\..\a/b", "rrdp"), "_.._a_b.rrdp");
     }
 }

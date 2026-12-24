@@ -156,48 +156,61 @@ impl ServerForm {
         })
         .detach();
     }
+}
 
-    fn colors(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let swatches: Vec<_> = (0..theme::SERVER_COLORS)
-            .map(|color| {
-                let on = self.server.color % theme::SERVER_COLORS == color;
-                let content = ring(on).child(div().size(theme::dp(18.)).rounded_full().bg(theme::server_color(color)));
-                pressable(("color", usize::from(color)), content, window, cx).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        this.server.color = color;
-                        cx.notify();
-                    },
-                ))
-            })
-            .collect();
-        div().flex().flex_wrap().gap(theme::dp(4.)).children(swatches)
-    }
+/// The palette, with the chosen colour marked.
+pub(crate) fn colors<V: 'static>(
+    chosen: u8,
+    window: &mut Window,
+    cx: &mut Context<V>,
+    pick: impl Fn(&mut V, u8) + Copy + 'static,
+) -> Div {
+    let swatches: Vec<_> = (0..theme::SERVER_COLORS)
+        .map(|color| {
+            let on = chosen % theme::SERVER_COLORS == color;
+            let content = ring(on).child(div().size(theme::dp(18.)).rounded_full().bg(theme::server_color(color)));
+            pressable(("color", usize::from(color)), content, window, cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    pick(this, color);
+                    cx.notify();
+                },
+            ))
+        })
+        .collect();
+    div().flex().flex_wrap().gap(theme::dp(4.)).children(swatches)
+}
 
-    fn logos(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let side = f32::from(theme::dp(24.));
-        let mut logos = Vec::with_capacity(LOGOS.len() + 1);
-        if let Some(picture) = &self.picture {
-            let on = self.server.logo == Logo::Picture;
-            let content = ring(on).child(tile(self.server.color, "", Some(picture), side, window));
-            logos.push(
-                pressable("picture", content, window, cx).on_click(cx.listener(|this, _, _, cx| {
-                    this.server.logo = Logo::Picture;
-                    cx.notify();
-                })),
-            );
-        }
-        for (index, name) in LOGOS.into_iter().enumerate() {
-            let on = matches!(&self.server.logo, Logo::Drawn(drawn) if drawn == name);
-            let content = ring(on).child(tile(self.server.color, name, None, side, window));
-            logos.push(
-                pressable(("logo", index), content, window, cx).on_click(cx.listener(move |this, _, _, cx| {
-                    this.server.logo = Logo::Drawn(name.into());
-                    cx.notify();
-                })),
-            );
-        }
-        div().flex().flex_wrap().gap(theme::dp(3.)).children(logos)
+/// Our drawings, after the picture of the user if there is one.
+pub(crate) fn logos<V: 'static>(
+    server: &Server,
+    picture: Option<&Picture>,
+    window: &mut Window,
+    cx: &mut Context<V>,
+    pick: impl Fn(&mut V, Logo) + Copy + 'static,
+) -> Div {
+    let side = f32::from(theme::dp(24.));
+    let mut logos = Vec::with_capacity(LOGOS.len() + 1);
+    if let Some(picture) = picture {
+        let on = server.logo == Logo::Picture;
+        let content = ring(on).child(tile(server.color, "", Some(picture), side, window));
+        logos.push(
+            pressable("picture", content, window, cx).on_click(cx.listener(move |this, _, _, cx| {
+                pick(this, Logo::Picture);
+                cx.notify();
+            })),
+        );
     }
+    for (index, name) in LOGOS.into_iter().enumerate() {
+        let on = matches!(&server.logo, Logo::Drawn(drawn) if drawn == name);
+        let content = ring(on).child(tile(server.color, name, None, side, window));
+        logos.push(
+            pressable(("logo", index), content, window, cx).on_click(cx.listener(move |this, _, _, cx| {
+                pick(this, Logo::Drawn(name.into()));
+                cx.notify();
+            })),
+        );
+    }
+    div().flex().flex_wrap().gap(theme::dp(3.)).children(logos)
 }
 
 /// Around what is chosen.
@@ -239,7 +252,18 @@ impl Render for ServerForm {
         };
         let picture = self.picture.as_ref().filter(|_| self.server.logo == Logo::Picture);
         let preview = tile(self.server.color, drawing, picture, f32::from(theme::dp(44.)), window);
-        let (colors, logos) = (self.colors(window, cx), self.logos(window, cx));
+        let colors = colors(self.server.color, window, cx, |this: &mut Self, color| {
+            this.server.color = color
+        });
+        let logos = logos(
+            &self.server,
+            self.picture.as_ref(),
+            window,
+            cx,
+            |this: &mut Self, logo| {
+                this.server.logo = logo;
+            },
+        );
         let mut push = |id: &'static str, caption, default, action: fn(&mut Self, &mut Window, &mut Context<Self>)| {
             let action = handler(cx, move |this: &mut Self, (), window, cx| action(this, window, cx));
             button(id, caption, default, true, action, window, cx)

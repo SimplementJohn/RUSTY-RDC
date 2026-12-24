@@ -20,6 +20,7 @@ fn item(id: u64) -> Item {
         name: format!("Server {id}").into(),
         address: format!("srv-{id}.example").into(),
         face: Face::default(),
+        open: true,
         connected: true,
     }
 }
@@ -152,7 +153,7 @@ fn the_buttons_open_servers_and_pin(cx: &mut TestAppContext) {
 fn a_closed_session_takes_its_panel_away(cx: &mut TestAppContext) {
     let (dock, _, cx) = open(cx);
     dock.update(cx, |dock, cx| {
-        dock.set_panel(Some(Panel::Menu(2)), cx);
+        dock.set_panel(Some(Panel::Menu { id: 2, open: true }), cx);
         dock.set_sessions(vec![item(1)], Some(1), cx);
         assert!(dock.panel.is_none());
     });

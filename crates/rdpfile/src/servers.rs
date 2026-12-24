@@ -12,7 +12,7 @@ use crate::{Document, Store, Value, store};
 
 const FOLDER: &str = "servers";
 const OFFERED: &str = "offered.txt";
-const NAME: &str = "rusty name";
+pub(crate) const NAME: &str = "rusty name";
 const COLOR: &str = "rusty color";
 const LOGO: &str = "rusty logo";
 const ORDER: &str = "rusty order";
@@ -75,7 +75,7 @@ impl Server {
         self.document.str("full address").unwrap_or_default()
     }
 
-    fn from_document(id: String, document: Document) -> Self {
+    pub(crate) fn from_document(id: String, document: Document) -> Self {
         let logo = match document.str(LOGO) {
             Some(PICTURE) => Logo::Picture,
             Some(name) if !name.is_empty() => Logo::Drawn(name.to_owned()),
@@ -94,7 +94,7 @@ impl Server {
     }
 
     /// What the file holds.
-    fn to_document(&self) -> Document {
+    pub(crate) fn to_document(&self) -> Document {
         let mut document = self.document.clone();
         document.set(NAME, Value::Str(self.name.clone()));
         document.set(COLOR, Value::Int(self.color.into()));

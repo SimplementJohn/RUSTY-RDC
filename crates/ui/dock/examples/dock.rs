@@ -43,7 +43,8 @@ fn main() {
                 name: format!("Serveur {index}").into(),
                 address: format!("srv-{index}.example").into(),
                 face: face(index),
-                connected: index != 1,
+                open: index != 2,
+                connected: index != 1 && index != 2,
             })
             .collect();
         let servers = (0..6)

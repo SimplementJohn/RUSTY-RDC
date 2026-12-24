@@ -19,7 +19,11 @@ pub(crate) enum Panel {
         id: u64,
         picture: Option<Arc<RenderImage>>,
     },
-    Menu(u64),
+    /// `open`: with a session, not only a place in the group.
+    Menu {
+        id: u64,
+        open: bool,
+    },
     /// The saved servers, and any other computer.
     Servers,
     Hint(Button),
@@ -28,7 +32,7 @@ pub(crate) enum Panel {
 impl Panel {
     pub fn session(&self) -> Option<u64> {
         match self {
-            Self::Preview { id, .. } | Self::Menu(id) => Some(*id),
+            Self::Preview { id, .. } | Self::Menu { id, .. } => Some(*id),
             _ => None,
         }
     }
@@ -43,13 +47,13 @@ impl Panel {
 
     /// The user opened it with a click.
     pub fn is_menu(&self) -> bool {
-        matches!(self, Self::Menu(_) | Self::Servers)
+        matches!(self, Self::Menu { .. } | Self::Servers)
     }
 
     pub fn height(&self, servers: usize) -> f32 {
         match self {
             Self::Preview { picture, .. } => 2. * PAD + 38. + picture.as_ref().map_or(0., |_| PICTURE.1 + 6.),
-            Self::Menu(_) => 2. * PAD + 3. * ROW,
+            Self::Menu { open, .. } => 2. * PAD + if *open { 3. } else { 2. } * ROW,
             Self::Servers => 2. * PAD + (servers.min(MOST) + 1) as f32 * ROW,
             Self::Hint(_) => 32.,
         }
@@ -96,7 +100,9 @@ impl Dock {
         let content: Vec<AnyElement> = match self.panel.as_ref()? {
             Panel::Preview { id, picture } => {
                 let item = self.items.iter().find(|item| item.id == *id)?;
-                let state = if item.connected {
+                let state = if !item.open {
+                    tr("Fermé : cliquez pour vous connecter", "Closed: click to connect").into()
+                } else if item.connected {
                     item.address.clone()
                 } else {
                     tr("Reconnexion...", "Reconnecting...").into()
@@ -116,7 +122,7 @@ impl Dock {
                 });
                 vec![div().child(texts).children(picture).into_any_element()]
             }
-            Panel::Menu(id) => {
+            Panel::Menu { id, open } => {
                 let id = *id;
                 let action = |place: usize, code, text, event: fn(u64) -> DockEvent, cx: &mut Context<Self>| {
                     row(("action", place), glyph(code), text)
@@ -126,11 +132,24 @@ impl Dock {
                         }))
                         .into_any_element()
                 };
-                vec![
-                    action(0, "\u{e7b5}", tr("Afficher", "Show"), DockEvent::Activate, cx),
-                    action(1, "\u{e921}", tr("Réduire", "Minimize"), DockEvent::Minimize, cx),
-                    action(2, "\u{e8bb}", tr("Déconnecter", "Disconnect"), DockEvent::Close, cx),
-                ]
+                if !open {
+                    vec![
+                        action(0, "\u{e7b5}", tr("Connexion", "Connect"), DockEvent::Activate, cx),
+                        action(
+                            1,
+                            "\u{e8bb}",
+                            tr("Retirer du dock", "Remove from the dock"),
+                            DockEvent::Close,
+                            cx,
+                        ),
+                    ]
+                } else {
+                    vec![
+                        action(0, "\u{e7b5}", tr("Afficher", "Show"), DockEvent::Activate, cx),
+                        action(1, "\u{e921}", tr("Réduire", "Minimize"), DockEvent::Minimize, cx),
+                        action(2, "\u{e8bb}", tr("Déconnecter", "Disconnect"), DockEvent::Close, cx),
+                    ]
+                }
             }
             Panel::Servers => {
                 let rows: Vec<_> = self
