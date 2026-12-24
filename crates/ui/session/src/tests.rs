@@ -44,6 +44,7 @@ fn start(monitors: Vec<Monitor>, cx: &mut TestAppContext) -> (SessionHandle, End
         public: true,
         restricted_admin: false,
         remote_guard: false,
+        udp: true,
     };
     let (session, _events) = Session::start(request).unwrap();
     let ends = Ends::default();

@@ -4639,6 +4639,8 @@ dependencies = [
  "ironrdp-rdpegt",
  "ironrdp-rdpei",
  "ironrdp-rdpemsc",
+ "ironrdp-rdpeudp",
+ "ironrdp-rdpeudp-tokio",
  "ironrdp-rdpev-native",
  "ironrdp-rdpevor",
  "ironrdp-rdpewa",

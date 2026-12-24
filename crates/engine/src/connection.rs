@@ -202,7 +202,10 @@ pub(crate) fn config(
             })
             .with_gateway_username(&gateway.sign_in.username)
             .with_gateway_password(gateway.sign_in.password.as_str()),
-        None => builder.with_transport(TransportKind::Direct),
+        None => builder
+            .with_transport(TransportKind::Direct)
+            // Its certificate goes through the same checks as the one of TCP.
+            .with_udp_transport(request.udp),
     };
     Ok(with_desktop(builder, &request.desktop)?.build()?)
 }

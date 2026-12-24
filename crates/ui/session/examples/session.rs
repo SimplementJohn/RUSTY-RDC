@@ -97,6 +97,7 @@ fn main() -> anyhow::Result<()> {
         public: true,
         restricted_admin: false,
         remote_guard: false,
+        udp: true,
     })?;
     let session = Rc::new(session);
 
