@@ -386,7 +386,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "app"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "credentials",
@@ -1576,7 +1576,7 @@ dependencies = [
 
 [[package]]
 name = "credentials"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-io",
  "futures-lite",
@@ -1909,7 +1909,7 @@ dependencies = [
 
 [[package]]
 name = "dialogs"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "engine",
  "gpui-kit",
@@ -2021,7 +2021,7 @@ dependencies = [
 
 [[package]]
 name = "dock"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "gpui-kit",
  "log",
@@ -2180,7 +2180,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "ironrdp",
@@ -5689,7 +5689,7 @@ dependencies = [
 
 [[package]]
 name = "launcher"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "gpui-kit",
  "rdpfile",
@@ -8098,7 +8098,7 @@ dependencies = [
 
 [[package]]
 name = "rdpfile"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "roxmltree",
  "tempfile",
@@ -8927,7 +8927,7 @@ dependencies = [
 
 [[package]]
 name = "session"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "engine",
@@ -9558,7 +9558,7 @@ dependencies = [
 
 [[package]]
 name = "test-server"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -10070,7 +10070,7 @@ dependencies = [
 
 [[package]]
 name = "ui-kit"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "gpui-kit",
  "image",
@@ -10170,7 +10170,7 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "updater"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -10812,7 +10812,7 @@ checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
 
 [[package]]
 name = "win"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "ashpd 0.13.13",
  "libc",
