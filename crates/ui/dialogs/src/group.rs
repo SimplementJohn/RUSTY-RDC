@@ -27,8 +27,8 @@ pub struct GroupForm {
     /// Of the selected computer.
     name: Entity<TextField>,
     address: Entity<TextField>,
-    /// Where the file is, or how to call it.
-    suggested: Option<std::path::PathBuf>,
+    /// The file the group comes from.
+    file: Option<std::path::PathBuf>,
     scroll: ScrollHandle,
     closer: Closer<GroupAnswer>,
 }
@@ -37,7 +37,7 @@ impl GroupForm {
     pub fn new(
         name: String,
         entries: Vec<GroupEntry>,
-        suggested: Option<std::path::PathBuf>,
+        file: Option<std::path::PathBuf>,
         closer: Closer<GroupAnswer>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -60,7 +60,7 @@ impl GroupForm {
             title,
             name,
             address,
-            suggested,
+            file,
             scroll: ScrollHandle::new(),
             closer,
         };
@@ -154,12 +154,26 @@ impl GroupForm {
         }
     }
 
-    /// The dialog stays when the user does not choose a file: nothing is lost.
+    /// Back into its file.
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.file.is_none() {
+            return self.save_as(window, cx);
+        }
+        if self.check(window, cx) {
+            let answer = GroupAnswer {
+                group: self.group(cx),
+                file: self.file.clone(),
+            };
+            self.closer.close(Some(answer), window, cx);
+        }
+    }
+
+    /// The dialog stays when the user does not choose a file: nothing is lost.
+    fn save_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.check(window, cx) {
             return;
         }
-        let suggested = self.suggested.clone().unwrap_or_else(|| {
+        let suggested = self.file.clone().unwrap_or_else(|| {
             let name = self.title.read(cx).text().trim().to_owned();
             crate::file_name(if name.is_empty() { tr("Groupe", "Group") } else { &name }, "rrdp").into()
         });
@@ -279,6 +293,7 @@ impl Render for GroupForm {
         let details = self.details(window, cx);
         let usable = self.is_usable();
         let (first, last) = (self.selected == 0, self.selected + 1 >= self.entries.len());
+        let from_file = self.file.is_some();
         let mut push =
             |id: &'static str, caption, default, enabled, action: fn(&mut Self, &mut Window, &mut Context<Self>)| {
                 let action = handler(cx, move |this: &mut Self, (), window, cx| action(this, window, cx));
@@ -304,13 +319,27 @@ impl Render for GroupForm {
         );
         let save = push(
             "ok",
-            tr("Enregistrer...", "Save..."),
+            if from_file {
+                tr("Enregistrer", "Save")
+            } else {
+                tr("Enregistrer...", "Save...")
+            },
             true,
             usable,
             |this, window, cx| {
                 this.save(window, cx);
             },
         );
+        let save_as = from_file.then(|| {
+            push(
+                "save-as",
+                tr("Enregistrer sous...", "Save as..."),
+                false,
+                usable,
+                |this, window, cx| this.save_as(window, cx),
+            )
+            .min_w(theme::dp(120.))
+        });
         let cancel = push("cancel", tr("Annuler", "Cancel"), false, true, |this, window, cx| {
             this.closer.close(None, window, cx);
         });
@@ -349,6 +378,7 @@ impl Render for GroupForm {
                 parts::bar()
                     .child(connect)
                     .child(div().flex_1())
+                    .children(save_as)
                     .children([save, cancel]),
             )
     }

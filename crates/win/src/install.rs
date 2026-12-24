@@ -172,6 +172,13 @@ impl Installation {
         set(&kind, "", kind_name)?;
         set(&format!(r"{kind}\DefaultIcon"), "", &format!("{program},{FILE_ICON}"))?;
         set(&format!(r"{kind}\shell\open\command"), "", &format!("{quoted} \"%1\""))?;
+        let configure = if french {
+            "Configurer avec RUSTY-RDC"
+        } else {
+            "Configure with RUSTY-RDC"
+        };
+        set(&format!(r"{kind}\shell\edit"), "", configure)?;
+        set(&format!(r"{kind}\shell\edit"), "Icon", &program)?;
         set(
             &format!(r"{kind}\shell\edit\command"),
             "",
@@ -338,6 +345,11 @@ mod tests {
             test.read(&format!(r"Classes\{FILE_KIND}\shell\open\command"), ""),
             Some(format!("\"{program}\" \"%1\""))
         );
+        assert_eq!(
+            test.read(&format!(r"Classes\{FILE_KIND}\shell\edit\command"), ""),
+            Some(format!("\"{program}\" /edit \"%1\""))
+        );
+        assert!(test.read(&format!(r"Classes\{FILE_KIND}\shell\edit"), "").is_some());
         assert_eq!(
             test.read(&format!(r"Classes\{FILE_KIND}\DefaultIcon"), ""),
             Some(format!("{program},-2"))

@@ -356,3 +356,25 @@ fn a_group_keeps_the_ticked_computers_with_their_changes(cx: &mut TestAppContext
         ]
     );
 }
+
+#[gpui_kit::test]
+fn a_group_goes_back_into_its_file(cx: &mut TestAppContext) {
+    let mut document = rdpfile::Document::default();
+    document.set("full address", rdpfile::Value::Str("a.example".into()));
+    let entries = vec![GroupEntry {
+        server: rdpfile::Server::new(document),
+        picture: None,
+        file: None,
+        chosen: true,
+    }];
+    let file = std::path::PathBuf::from("Paie.rrdp");
+    let from = Some(file.clone());
+    let (answers, mut cx) = show(cx, |done, cx| group(0, "Paie".into(), entries, from, done, cx));
+    cx.simulate_keystrokes("alt-a");
+    cx.simulate_input("b.example");
+    cx.simulate_keystrokes("enter");
+    let answers = answers.borrow();
+    let answer = answers[0].as_ref().unwrap();
+    assert_eq!(answer.file, Some(file));
+    assert_eq!(answer.group.members.len(), 2);
+}
