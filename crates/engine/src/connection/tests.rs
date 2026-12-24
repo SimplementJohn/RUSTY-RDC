@@ -32,6 +32,7 @@ fn request() -> Request {
         public: false,
         restricted_admin: false,
         remote_guard: false,
+        udp: true,
     }
 }
 
@@ -273,4 +274,20 @@ fn guarded_modes_reach_the_library() {
     request.admin = true;
     let config = built(&request);
     assert!(config.restricted_admin() && config.administrative_session());
+}
+
+#[test]
+fn udp_is_offered_only_when_asked_and_without_a_gateway() {
+    let mut request = request();
+    assert!(built(&request).udp_transport_enabled());
+    request.udp = false;
+    assert!(!built(&request).udp_transport_enabled());
+    request.udp = true;
+    request.settings.gateway = Gateway {
+        usage: GatewayUsage::Use { bypass_local: false },
+        host: "gw.example".into(),
+        logon: GatewayLogon::AskPassword,
+        share_credentials: true,
+    };
+    assert!(!built(&request).udp_transport_enabled());
 }

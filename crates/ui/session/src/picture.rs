@@ -38,13 +38,11 @@ impl Picture {
             return;
         }
         session.take_frame_signal();
-        let mut changed = Vec::new();
-        let size = {
+        let (changed, size) = {
             let framebuffer = session.framebuffer();
-            // Only copies here: the engine waits for this lock.
+            // Nothing slow here: the engine waits for this lock.
             let mut framebuffer = framebuffer.lock().unwrap_or_else(PoisonError::into_inner);
-            framebuffer.take_dirty(|index, rect, pixels| changed.push((index, rect, pixels)));
-            framebuffer.size()
+            (framebuffer.take_dirty(), framebuffer.size())
         };
         if size != self.size {
             self.size = size;
@@ -53,7 +51,9 @@ impl Picture {
                 release(old, window, cx);
             }
         }
-        for (index, rect, pixels) in changed {
+        for engine::Tile { index, rect, pixels } in changed {
+            // GPUI wants pixels of its own.
+            let pixels = Arc::unwrap_or_clone(pixels);
             // GPUI keeps images in BGRA too: the "RGBA" of the type is only a name here.
             let tile = RgbaImage::from_raw(rect.width, rect.height, pixels).map(|pixels| Tile {
                 rect,

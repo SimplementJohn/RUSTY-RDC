@@ -35,6 +35,7 @@ fn request(server: &TestServer) -> Request {
         public: true,
         restricted_admin: false,
         remote_guard: false,
+        udp: true,
     }
 }
 
@@ -99,7 +100,9 @@ impl Client {
             assert_eq!(frame.size(), (width, height));
             let mut pixels = Vec::new();
             frame.mark_all();
-            frame.take_dirty(|_, _, tile| pixels.extend_from_slice(tile.as_chunks::<4>().0));
+            for tile in frame.take_dirty() {
+                pixels.extend_from_slice(tile.pixels.as_chunks::<4>().0);
+            }
             if !pixels.contains(&[0, 0, 0, 255]) {
                 return pixels;
             }

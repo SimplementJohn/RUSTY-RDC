@@ -38,6 +38,7 @@ fn route() -> Route {
         public: false,
         restricted_admin: false,
         remote_guard: false,
+        udp: true,
     })
     .unwrap()
 }

@@ -17,6 +17,9 @@ use crate::{
     demo, desktop, log_file, texts, updates,
 };
 
+/// The name of the preference.
+const UDP: &str = "udp";
+
 pub struct Client {
     pub(crate) arguments: Arguments,
     /// `None` in the demo.
@@ -723,6 +726,7 @@ impl Client {
             public: self.arguments.public,
             restricted_admin: self.arguments.restricted_admin,
             remote_guard: self.arguments.remote_guard,
+            udp: self.uses_udp(),
         });
         let (session, events) = match started {
             Ok(started) => started,
@@ -781,6 +785,12 @@ impl Client {
             reply(answer);
         });
         dialogs::certificate(self.owner(), info, done, cx);
+    }
+
+    /// On until the user turns it off.
+    fn uses_udp(&self) -> bool {
+        let choice = self.store.as_ref().and_then(|store| store.preference(UDP));
+        choice.as_deref() != Some("off")
     }
 
     fn connected(&mut self, connection: &mut Connection, cx: &mut Context<Self>) -> SessionHandle {
