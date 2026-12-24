@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-ironrdp = { workspace = true, features = ["cliprdr", "connector", "graphics", "mstsgu", "session"] }
+ironrdp = { workspace = true, features = ["cliprdr", "connector", "displaycontrol", "graphics", "mstsgu", "session"] }
 ironrdp-cfg.workspace = true
 ironrdp-client.workspace = true
 ironrdp-cliprdr-native.workspace = true
