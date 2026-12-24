@@ -1,0 +1,149 @@
+use std::cell::RefCell;
+
+use super::*;
+
+type Events = Rc<RefCell<Vec<String>>>;
+
+fn item(id: u64) -> Item {
+    Item {
+        id,
+        name: format!("Server {id}").into(),
+        address: format!("srv-{id}.example").into(),
+        face: Face::default(),
+        connected: true,
+    }
+}
+
+/// Pinned at the left of a made-up screen, with the sessions 1 to 3.
+fn open(cx: &mut TestAppContext) -> (Entity<Dock>, Events, &mut VisualTestContext) {
+    ui_kit::i18n::set_french(false);
+    cx.update(gpui_kit::init);
+    let monitor = Monitor {
+        left: 0,
+        top: 0,
+        width: 1920,
+        height: 1080,
+        primary: true,
+        scale: 100,
+    };
+    let place = Place {
+        pinned: true,
+        ..Place::default()
+    };
+    let (dock, cx) = cx.add_window_view(|_, cx| Dock::new(place, monitor, Rc::new(|_, _| None), cx));
+    cx.simulate_resize(size(px(WINDOW), px(1080.)));
+    let events = Events::default();
+    let seen = events.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&dock, move |_, event, _| {
+            seen.borrow_mut().push(match event {
+                DockEvent::Activate(id) => format!("activate {id}"),
+                DockEvent::Minimize(id) => format!("minimize {id}"),
+                DockEvent::Close(id) => format!("close {id}"),
+                DockEvent::Reorder(ids) => format!("order {ids:?}"),
+                DockEvent::Connect(id) => format!("connect {id}"),
+                DockEvent::OtherComputer => "other".into(),
+                DockEvent::Placed(place) => format!("place {}", place.to_text()),
+                DockEvent::Restart => "restart".into(),
+            });
+        })
+        .detach();
+        dock.update(cx, |dock, cx| {
+            // `set_visible` asks for the real screens.
+            dock.visible = true;
+            dock.animated = false;
+            dock.out = Motion::at_rest(1.);
+            dock.set_sessions((1..=3).map(item).collect(), Some(1), cx);
+        });
+    });
+    cx.run_until_parked();
+    (dock, events, cx)
+}
+
+/// The middle of a tile, or of a button below them.
+fn at(dock: &Entity<Dock>, tile: Option<usize>, button: usize, cx: &mut VisualTestContext) -> Point<Pixels> {
+    dock.read_with(cx, |dock, _| {
+        let geometry = dock.geometry();
+        let top = match tile {
+            Some(index) => geometry.session_top(index) + geometry.tile() / 2.,
+            None => geometry.button_top(button) + BUTTON / 2.,
+        };
+        point(px(geometry.dock().left + DOCK / 2.), px(geometry.dock().top + top))
+    })
+}
+
+fn row(dock: &Entity<Dock>, index: usize, cx: &mut VisualTestContext) -> Point<Pixels> {
+    let area = dock.read_with(cx, |dock, _| dock.panel_area().unwrap());
+    point(px(area.left + 60.), px(area.top + 6. + 34. * index as f32 + 17.))
+}
+
+#[gpui_kit::test]
+fn a_click_goes_to_a_session(cx: &mut TestAppContext) {
+    let (dock, events, cx) = open(cx);
+    let second = at(&dock, Some(1), 0, cx);
+    cx.simulate_click(second, Modifiers::default());
+    assert_eq!(*events.borrow(), ["activate 2"]);
+}
+
+#[gpui_kit::test]
+fn a_dragged_tile_changes_the_order(cx: &mut TestAppContext) {
+    let (dock, events, cx) = open(cx);
+    let (first, last) = (at(&dock, Some(0), 0, cx), at(&dock, Some(2), 0, cx));
+    cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(last, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(last, MouseButton::Left, Modifiers::default());
+    assert_eq!(*events.borrow(), ["order [2, 3, 1]"]);
+}
+
+#[gpui_kit::test]
+fn the_menu_acts_on_its_session(cx: &mut TestAppContext) {
+    let (dock, events, cx) = open(cx);
+    let third = at(&dock, Some(2), 0, cx);
+    for line in [1, 2] {
+        cx.simulate_mouse_down(third, MouseButton::Right, Modifiers::default());
+        cx.simulate_mouse_up(third, MouseButton::Right, Modifiers::default());
+        let line = row(&dock, line, cx);
+        cx.simulate_click(line, Modifiers::default());
+        dock.read_with(cx, |dock, _| assert!(dock.panel.is_none()));
+    }
+    assert_eq!(*events.borrow(), ["minimize 3", "close 3"]);
+}
+
+#[gpui_kit::test]
+fn the_buttons_open_servers_and_pin(cx: &mut TestAppContext) {
+    let (dock, events, cx) = open(cx);
+    dock.update(cx, |dock, cx| {
+        let server = Server {
+            id: "a".into(),
+            name: "Files".into(),
+            face: Face::default(),
+        };
+        dock.set_servers(vec![server], cx);
+        dock.set_update(Some("9.9.9".into()), cx);
+    });
+    cx.run_until_parked();
+    for line in [0, 1] {
+        let add = at(&dock, None, 0, cx);
+        cx.simulate_click(add, Modifiers::default());
+        let line = row(&dock, line, cx);
+        cx.simulate_click(line, Modifiers::default());
+    }
+    for button in [1, 2] {
+        let button = at(&dock, None, button, cx);
+        cx.simulate_click(button, Modifiers::default());
+    }
+    assert_eq!(
+        *events.borrow(),
+        ["connect a", "other", "place left 0.500 hidden", "restart"]
+    );
+}
+
+#[gpui_kit::test]
+fn a_closed_session_takes_its_panel_away(cx: &mut TestAppContext) {
+    let (dock, _, cx) = open(cx);
+    dock.update(cx, |dock, cx| {
+        dock.set_panel(Some(Panel::Menu(2)), cx);
+        dock.set_sessions(vec![item(1)], Some(1), cx);
+        assert!(dock.panel.is_none());
+    });
+}

@@ -9,9 +9,10 @@ use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
     Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_OR, SetWindowRgn},
     UI::WindowsAndMessaging::{
-        CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWLP_WNDPROC, GetCursorPos, GetWindowLongPtrW, HWND_TOPMOST,
-        MA_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SetWindowLongPtrW, SetWindowPos,
-        ShowWindow, WM_MOUSEACTIVATE, WM_NCDESTROY, WNDPROC, WS_EX_NOACTIVATE,
+        CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetCursorPos, GetWindowLongPtrW,
+        HWND_TOPMOST, MA_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+        SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_MOUSEACTIVATE, WM_NCDESTROY, WNDPROC, WS_CAPTION,
+        WS_EX_NOACTIVATE, WS_POPUP, WS_THICKFRAME,
     },
 };
 
@@ -27,10 +28,17 @@ fn handle(hwnd: isize) -> HWND {
     HWND(hwnd as *mut _)
 }
 
-/// From now on a click on this window leaves the keyboard where it is.
-pub fn never_activate(hwnd: isize) {
+/// A bare window, without the frame Windows keeps around the others. A click on it leaves the keyboard where it is.
+/// [`place`] comes next.
+pub fn prepare(hwnd: isize) {
     // SAFETY: fails harmlessly on an invalid window. The new procedure forwards to the original one.
     unsafe {
+        let style = GetWindowLongPtrW(handle(hwnd), GWL_STYLE);
+        SetWindowLongPtrW(
+            handle(hwnd),
+            GWL_STYLE,
+            style & !((WS_CAPTION | WS_THICKFRAME).0 as isize) | WS_POPUP.0 as isize,
+        );
         let style = GetWindowLongPtrW(handle(hwnd), GWL_EXSTYLE);
         SetWindowLongPtrW(handle(hwnd), GWL_EXSTYLE, style | WS_EX_NOACTIVATE.0 as isize);
         WINDOWS.with_borrow_mut(|windows| {
@@ -68,7 +76,8 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lp
 
 /// Above every other window.
 pub fn place(hwnd: isize, (left, top, width, height): Area) {
-    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    // The frame changed: see `prepare`.
+    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_FRAMECHANGED;
     // SAFETY: fails harmlessly on an invalid window.
     _ = unsafe { SetWindowPos(handle(hwnd), Some(HWND_TOPMOST), left, top, width, height, flags) };
 }
@@ -106,7 +115,7 @@ pub fn mouse() -> Option<(i32, i32)> {
 mod tests {
     use windows::Win32::{
         Graphics::Gdi::{GetWindowRgn, PtInRegion},
-        UI::WindowsAndMessaging::{SendMessageW, WS_POPUP},
+        UI::WindowsAndMessaging::SendMessageW,
     };
 
     use super::*;
@@ -115,7 +124,7 @@ mod tests {
     #[test]
     fn a_click_leaves_the_keyboard_where_it_is() {
         let window = TestWindow::new(WS_POPUP);
-        never_activate(window.hwnd());
+        prepare(window.hwnd());
         // SAFETY: a window of this thread.
         let answer = unsafe { SendMessageW(handle(window.hwnd()), WM_MOUSEACTIVATE, None, None) };
         assert_eq!(answer.0, MA_NOACTIVATE as isize);

@@ -101,6 +101,7 @@ rdpfile = { path = "crates/rdpfile" }
 session = { path = "crates/ui/session" }
 test-server = { path = "crates/test-server" }
 ui-kit = { path = "crates/ui/ui-kit" }
+dock = { path = "crates/ui/dock" }
 updater = { path = "crates/updater" }
 win = { path = "crates/win" }
 

@@ -65,6 +65,35 @@ struct Kept {
     scaled: RefCell<HashMap<u32, Arc<RenderImage>>>,
 }
 
+/// The logo of one server.
+#[derive(Clone)]
+pub struct Face {
+    pub color: u8,
+    /// A name of [`LOGOS`].
+    pub drawing: SharedString,
+    /// Instead of the drawing.
+    pub picture: Option<Picture>,
+}
+
+impl Face {
+    /// `size` in logical pixels.
+    pub fn tile(&self, size: f32, window: &Window) -> Div {
+        tile(self.color, &self.drawing, self.picture.as_ref(), size, window)
+    }
+}
+
+impl Default for Face {
+    /// Of a computer that is not saved.
+    fn default() -> Self {
+        Self {
+            // The grey one.
+            color: theme::SERVER_COLORS - 1,
+            drawing: LOGOS[0].into(),
+            picture: None,
+        }
+    }
+}
+
 /// Decoded, on any thread.
 pub struct Decoded(RgbaImage);
 
