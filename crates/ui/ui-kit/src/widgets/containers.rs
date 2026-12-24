@@ -15,37 +15,48 @@ use crate::{
 /// The title breaks the top border, as in a Win32 group box. The content starts at the top left corner of the box,
 /// title included: it must leave room for it.
 pub fn group_box(title: &str, content: impl IntoElement) -> AnyElement {
-    if theme::is_modern() {
+    if theme::is_rusty() {
         return card(title, content);
     }
+    let line = || div().mt(theme::dp(6.)).h(px(1.)).bg(theme::border());
     div()
         .relative()
         .size_full()
         .child(
             div()
                 .absolute()
-                .top(theme::dp(6.))
+                .top(theme::dp(6.) + px(1.))
                 .left_0()
                 .right_0()
                 // Windows draws the box one pixel short of its control.
                 .bottom(theme::dp(1.))
                 .border_1()
+                .border_t_0()
                 .border_color(theme::border()),
         )
+        // The page can be translucent: the title stands in a gap of the border, not over it.
         .child(
             div()
                 .absolute()
                 .top_0()
-                .left(theme::dp(7.))
-                .px(theme::dp(2.))
-                .bg(theme::page())
-                .child(Paragraph::new(title.to_owned(), theme::text())),
+                .left_0()
+                .right_0()
+                .flex()
+                .items_start()
+                .child(line().flex_none().w(theme::dp(7.)))
+                .child(
+                    div()
+                        .flex_none()
+                        .px(theme::dp(2.))
+                        .child(Paragraph::new(title.to_owned(), theme::text())),
+                )
+                .child(line().flex_1()),
         )
         .child(content)
         .into_any_element()
 }
 
-/// The group box of the modern style, with the same place for its content.
+/// The group box of the Rusty style, with the same place for its content.
 fn card(title: &str, content: impl IntoElement) -> AnyElement {
     div()
         .relative()
@@ -96,8 +107,8 @@ pub fn tabs(
     };
     keys::register(&focus, Role::Tabs(switch), None, window, cx);
 
-    if theme::is_modern() {
-        return modern_tabs(id, &titles, selected, page, on_change, (focus, ring), window);
+    if theme::is_rusty() {
+        return rusty_tabs(id, &titles, selected, page, on_change, (focus, ring), window);
     }
 
     // Windows places the tabs side by side, from the third pixel, and leaves six pixels around the titles.
@@ -183,7 +194,7 @@ pub fn tabs(
         .into_any_element()
 }
 
-fn modern_tabs(
+fn rusty_tabs(
     id: ElementId,
     titles: &[SharedString],
     selected: usize,

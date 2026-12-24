@@ -20,4 +20,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0004](0004-icons-come-from-the-local-mstsc.md) | Icons are read from the local mstsc |
 | [0005](0005-own-settings-and-credentials.md) | Own settings folder and own credentials |
 | [0006](0006-dark-theme-and-github-tab.md) | A dark theme, a GitHub tab and automatic updates |
-| [0007](0007-rusty-style.md) | A second style, "Rusty" |
+| [0007](0007-rusty-style.md) | Three styles |

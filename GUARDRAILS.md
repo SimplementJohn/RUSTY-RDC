@@ -21,9 +21,10 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 |---|---|
 | Dark theme | Follows Windows, live. Same layout as the light one. Colours come from `crates/ui/ui-kit/src/theme.rs`, never from a view. |
 | GitHub tab | Version, project links and updates. See `docs/decisions/0006`. |
-| Rusty style | Its own look, chosen in the GitHub tab, never the default. Same windows, texts, order and behaviour. |
+| Mica style | The default. Layout and sizes of the original one, with the orange of the logo, our icons and Mica behind the windows. |
+| Rusty style | Its own look, chosen in the GitHub tab. Same windows, texts, order and behaviour. |
 | Logo | Ours, in the title bar, the taskbar and the banner. |
-| Icons | A plain drawing of our own where the local Windows has no `mstsc` icon. |
+| Icons | Our own in the Mica and Rusty styles. The original style reads those of the local `mstsc`, with a plain drawing where there is none. |
 | Bugs of mstsc | A bug that only affects the local window may be fixed. |
 | Speed | Faster, less memory. |
 | Languages | French and English only. |

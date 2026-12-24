@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use launcher::Tab;
+use ui_kit::theme::Style;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Arguments {
@@ -24,7 +25,7 @@ pub struct Arguments {
     pub french: Option<bool>,
     pub dark: Option<bool>,
     /// `/style:`, for this run only unless the user changes the look.
-    pub modern: Option<bool>,
+    pub style: Option<Style>,
     /// Made-up data. With the tab to open on, for screenshots.
     pub demo: Option<Option<Tab>>,
 }
@@ -60,8 +61,9 @@ impl Arguments {
                 ("lang", Some("en")) => parsed.french = Some(false),
                 ("theme", Some("dark")) => parsed.dark = Some(true),
                 ("theme", Some("light")) => parsed.dark = Some(false),
-                ("style", Some("original")) => parsed.modern = Some(false),
-                ("style", Some("rusty")) => parsed.modern = Some(true),
+                ("style", Some("mica")) => parsed.style = Some(Style::Mica),
+                ("style", Some("original")) => parsed.style = Some(Style::Original),
+                ("style", Some("rusty")) => parsed.style = Some(Style::Rusty),
                 ("demo", tab) => parsed.demo = Some(tab.map(|name| tab_named(name).ok_or_else(unknown)).transpose()?),
                 ("admin" | "console", None) => parsed.admin = true,
                 ("public", None) => parsed.public = true,

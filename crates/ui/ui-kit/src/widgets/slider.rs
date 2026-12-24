@@ -139,7 +139,7 @@ fn paint(bounds: Bounds<Pixels>, max: usize, value: usize, enabled: bool, window
 
     window.paint_quad(quad(
         at(8., 8., width - 16., 4.),
-        if theme::is_modern() { theme::dp(2.) } else { px(0.) },
+        if theme::is_rusty() { theme::dp(2.) } else { px(0.) },
         theme::track(),
         px(1.),
         theme::track_border(),
@@ -156,7 +156,7 @@ fn paint(bounds: Bounds<Pixels>, max: usize, value: usize, enabled: bool, window
     } else {
         theme::disabled_thumb()
     };
-    if theme::is_modern() {
+    if theme::is_rusty() {
         let knob = |inset: f32, color: Rgba| {
             let side = 14. - 2. * inset;
             let place = at(middle(value) - 6.5 + inset, 3. + inset, side, side);
