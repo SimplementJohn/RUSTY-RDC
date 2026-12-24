@@ -74,5 +74,15 @@ fn main() -> anyhow::Result<()> {
     }
     app::run(app::Arguments::parse(arguments), Some(store));
     println!("ended normally; the server saw {} inputs", server.seen().len());
+    for (server, index) in servers.iter().zip(1..) {
+        let typed = server.seen().into_iter().filter_map(|seen| match seen {
+            test_server::Seen::Character(character) => Some(character),
+            _ => None,
+        });
+        println!(
+            "typed on {index}: {}",
+            String::from_utf16_lossy(&typed.collect::<Vec<_>>())
+        );
+    }
     Ok(())
 }

@@ -51,6 +51,7 @@ fn open(cx: &mut TestAppContext) -> (Entity<Dock>, Events, &mut VisualTestContex
                 DockEvent::Activate(id) => format!("activate {id}"),
                 DockEvent::Minimize(id) => format!("minimize {id}"),
                 DockEvent::Close(id) => format!("close {id}"),
+                DockEvent::Remote(id, action) => format!("{action:?} {id}"),
                 DockEvent::Reorder(ids) => format!("order {ids:?}"),
                 DockEvent::Connect(id) => format!("connect {id}"),
                 DockEvent::OtherComputer => "other".into(),
@@ -153,8 +154,34 @@ fn the_buttons_open_servers_and_pin(cx: &mut TestAppContext) {
 fn a_closed_session_takes_its_panel_away(cx: &mut TestAppContext) {
     let (dock, _, cx) = open(cx);
     dock.update(cx, |dock, cx| {
-        dock.set_panel(Some(Panel::Menu { id: 2, open: true }), cx);
+        dock.set_panel(
+            Some(Panel::Menu {
+                id: 2,
+                open: true,
+                connected: true,
+            }),
+            cx,
+        );
         dock.set_sessions(vec![item(1)], Some(1), cx);
         assert!(dock.panel.is_none());
     });
+}
+
+#[gpui_kit::test]
+fn the_menu_of_a_session_reaches_its_computer(cx: &mut TestAppContext) {
+    let (dock, events, cx) = open(cx);
+    for (line, connected) in [(5, true), (8, true)] {
+        dock.update(cx, |dock, cx| {
+            let menu = Panel::Menu {
+                id: 1,
+                open: true,
+                connected,
+            };
+            dock.set_panel(Some(menu), cx);
+        });
+        cx.run_until_parked();
+        let line = row(&dock, line, cx);
+        cx.simulate_click(line, Modifiers::default());
+    }
+    assert_eq!(*events.borrow(), ["Lock 1", "ShutDown 1"]);
 }

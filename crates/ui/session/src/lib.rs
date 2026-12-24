@@ -1,5 +1,6 @@
 //! The remote desktop window: picture, keyboard, mouse, connection bar, full screen, one window per monitor.
 
+mod actions;
 mod bar;
 mod input;
 mod native;

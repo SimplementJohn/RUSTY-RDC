@@ -417,6 +417,7 @@ impl Client {
             DockEvent::Close(id) if self.sessions.position(*id).is_none() => self.leave_group(*id, cx),
             // Its end comes back here.
             DockEvent::Close(id) => _ = handle(id).map(|handle| cx.defer(move |cx| handle.close(cx))),
+            DockEvent::Remote(id, action) => self.ask_remote(*id, *action, cx),
             DockEvent::Reorder(ids) => {
                 self.sessions.order.clone_from(ids);
                 self.sessions.sort();

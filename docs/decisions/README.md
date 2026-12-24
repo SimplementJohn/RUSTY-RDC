@@ -26,3 +26,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0010](0010-saved-servers.md) | Saved servers |
 | [0011](0011-one-program-and-a-dock.md) | One program for every session, and a dock |
 | [0012](0012-groups-in-one-file.md) | Several computers in one `.rrdp` file |
+| [0014](0014-actions-on-the-remote-computer.md) | Actions on the remote computer |

@@ -57,11 +57,24 @@ pub struct Server {
     pub face: Face,
 }
 
+/// What the remote computer is asked to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Remote {
+    TaskManager,
+    CtrlAltDel,
+    Lock,
+    /// 60 pictures a second.
+    Smooth,
+    Restart,
+    ShutDown,
+}
+
 pub enum DockEvent {
     /// Brings a session to the front, or connects.
     Activate(u64),
     Minimize(u64),
     Close(u64),
+    Remote(u64, Remote),
     /// Every session, in the new order.
     Reorder(Vec<u64>),
     /// To a saved server.
@@ -695,7 +708,7 @@ impl Dock {
                 .border_2()
                 .border_color(theme::dock())
                 .bg(theme::session_dot(item.connected));
-            let open = item.open;
+            let (open, connected) = (item.open, item.open && item.connected);
             let tile = div()
                 .id(("session", id as usize))
                 .absolute()
@@ -721,7 +734,7 @@ impl Dock {
                 .on_mouse_down(
                     MouseButton::Right,
                     cx.listener(move |this, _, _, cx| {
-                        this.set_panel(Some(Panel::Menu { id, open }), cx);
+                        this.set_panel(Some(Panel::Menu { id, open, connected }), cx);
                     }),
                 )
                 .into_any_element();
