@@ -266,3 +266,15 @@ fn a_pinned_chart_goes_on_measuring_without_the_panel(cx: &mut TestAppContext) {
     remote.update(cx, |remote, cx| remote.set_pins(crate::Pins::default(), cx));
     assert_eq!(state(cx), (false, false));
 }
+
+#[gpui_kit::test]
+fn every_window_gets_the_new_title(cx: &mut TestAppContext) {
+    let (handle, _ends) = start(monitors(2), cx);
+    cx.update(|cx| handle.set_title("srv-demo.example - Escritorio remoto".into(), cx));
+    let windows = cx.windows();
+    assert_eq!(windows.len(), 2);
+    for window in windows {
+        let title = VisualTestContext::from_window(window, cx).window_title();
+        assert_eq!(title.as_deref(), Some("srv-demo.example - Escritorio remoto"));
+    }
+}

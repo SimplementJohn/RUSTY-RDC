@@ -27,7 +27,7 @@ use windows::{
     core::{GUID, HSTRING, Interface, PWSTR, w},
 };
 
-use crate::registry;
+use crate::{i18n::tr, registry};
 
 const NAME: &str = "RUSTY-RDC";
 const EXE: &str = "rusty-rdc.exe";
@@ -85,6 +85,11 @@ impl Installation {
         }
         self.register(version)?;
         shortcut(&self.shortcut(), &target)
+    }
+
+    /// The texts that Windows shows for us, in the language of now.
+    pub fn translate(&self, version: &str) -> io::Result<()> {
+        self.register(version)
     }
 
     /// The updates change the version. Writes only when needed.
@@ -159,21 +164,16 @@ impl Installation {
         let capabilities = format!(r"{}\RustyRDC\Capabilities", self.software);
         let associations = format!(r"{capabilities}\FileAssociations");
         let entry = self.entry();
-        let french = crate::locale::is_french();
-        let (kind_name, description) = if french {
-            ("Connexion Bureau à distance", "Client Bureau à distance écrit en Rust")
-        } else {
-            ("Remote Desktop connection", "A Remote Desktop client written in Rust")
-        };
+        let kind_name = tr("Connexion Bureau à distance", "Remote Desktop Connection");
+        let description = tr(
+            "Client Bureau à distance écrit en Rust",
+            "A Remote Desktop client written in Rust",
+        );
 
         set(&kind, "", kind_name)?;
         set(&format!(r"{kind}\DefaultIcon"), "", &format!("{program},{FILE_ICON}"))?;
         set(&format!(r"{kind}\shell\open\command"), "", &format!("{quoted} \"%1\""))?;
-        let configure = if french {
-            "Configurer avec RUSTY-RDC"
-        } else {
-            "Configure with RUSTY-RDC"
-        };
+        let configure = tr("Configurer avec RUSTY-RDC", "Configure with RUSTY-RDC");
         set(&format!(r"{kind}\shell\edit"), "", configure)?;
         set(&format!(r"{kind}\shell\edit"), "Icon", &program)?;
         set(

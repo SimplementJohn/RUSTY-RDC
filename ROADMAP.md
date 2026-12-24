@@ -47,7 +47,13 @@ Released as an early version. The open boxes are written and wait for a check ag
 - [x] Charts of the stats that stay on the screen
 - [x] Restart, shut down, lock and 60 fps from the dock
 
-## 0.8: which servers answer
+## 0.8: in your language
+
+- [x] Eight languages, following Windows or chosen in the GitHub tab
+- [x] A progress bar for updates
+- [x] "Save As" proposes one file with every server
+
+## 0.9: which servers answer
 
 - [ ] A dot on each server, and "Connect as soon as it answers"
 - [ ] Wake-on-LAN
@@ -56,7 +62,7 @@ Released as an early version. The open boxes are written and wait for a check ag
 - [ ] One account for several servers
 - [ ] Your own tools in the menu of a server
 
-## 0.9: tools for a session
+## 0.10: tools for a session
 
 - [ ] Reconnect, restart the clipboard, type a text, take a picture
 - [ ] A history of connections, and the sessions of last time

@@ -16,6 +16,7 @@ mod labels;
 mod notice;
 mod popup;
 mod pressable;
+mod progress;
 mod slider;
 mod text_field;
 mod toggle;
@@ -24,16 +25,18 @@ use std::rc::Rc;
 
 use gpui_kit::{App, Window};
 
+pub use crate::text::file_kinds;
 pub use button::button;
 pub use containers::{group_box, tabs};
 pub use disclosure::disclosure;
 pub use dropdown::dropdown;
 pub use focus::focus_rectangle;
 pub use hint::hint_view;
-pub use labels::{label, text, text_with_links};
+pub use labels::{label, text, text_about_files, text_with_links};
 pub use notice::notice;
 pub use popup::{Popup, popup};
 pub use pressable::pressable;
+pub use progress::progress_bar;
 pub use slider::slider;
 pub use text_field::{TextField, TextFieldEvent};
 pub use toggle::{checkbox, radio};

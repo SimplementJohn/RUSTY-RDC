@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui_kit::App;
+use gpui_kit::{App, SharedString};
 
 use crate::SessionHandle;
 
@@ -19,6 +19,11 @@ const OPENS: Duration = Duration::from_millis(1200);
 const TYPED: Duration = Duration::from_millis(400);
 
 impl SessionHandle {
+    /// Of every window, now and later.
+    pub fn set_title(&self, title: SharedString, cx: &mut App) {
+        self.remote.update(cx, |remote, cx| remote.set_title(title, cx));
+    }
+
     pub fn ctrl_alt_del(&self, cx: &App) {
         self.remote.read(cx).session.ctrl_alt_del();
     }

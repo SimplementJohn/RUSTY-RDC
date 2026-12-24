@@ -2,13 +2,17 @@
 
 use engine::RequestError;
 use rdpfile::{Authentication, GatewayUsage, Group, Settings};
-use ui_kit::i18n::{is_french, tr};
+use ui_kit::i18n::tr;
 use win::monitors::Monitor;
 
 use crate::arguments::BadArgument;
 
 pub fn title() -> &'static str {
     tr("Connexion Bureau à distance", "Remote Desktop Connection")
+}
+
+pub fn session_title(name: &str) -> String {
+    format!("{name} - {}", title())
 }
 
 pub fn demo() -> &'static str {
@@ -221,10 +225,10 @@ fn shared_resources(settings: &Settings) -> Vec<&'static str> {
 pub fn monitors(monitors: &[Monitor]) -> String {
     let mut lines = vec![tr("Moniteurs de cet ordinateur :", "Monitors of this computer:").to_owned()];
     lines.extend(monitors.iter().enumerate().map(|(index, monitor)| {
-        let primary = match (monitor.primary, is_french()) {
-            (false, _) => "",
-            (true, true) => ", principal",
-            (true, false) => ", primary",
+        let primary = if monitor.primary {
+            tr(", principal", ", primary")
+        } else {
+            ""
         };
         let Monitor {
             left,

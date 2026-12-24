@@ -27,7 +27,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 ## Rules
 
 - Comments and code in English. Comments say why, not what.
-- Every text the user sees goes through `ui_kit::i18n::tr(french, english)`. Take the words from `mstsc`.
+- Every text the user sees goes through `ui_kit::i18n::tr(french, english)`. Take the words from `mstsc`. Add the text to each file of `crates/win/languages`: English, a tab, the translation. A test finds what is missing.
 - `unsafe` lives in `crates/win` where possible, always with a `SAFETY` comment.
 - No password in a log, an error, a `Debug` output or a file. Certificates are never accepted without the user's choice.
 - Tests connect to `127.0.0.1` only, and use `*.example` names and `192.0.2.x` addresses.
@@ -44,13 +44,13 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Remote picture, mouse, connection bar, full screen, monitors | `crates/ui/session` |
 | The dock beside the sessions | `crates/ui/dock` |
 | Which sessions are open, later starts of the program | `crates/app/src/sessions.rs` |
-| Colours, fonts, buttons, lists, sliders, languages | `crates/ui/ui-kit` |
+| Colours, fonts, buttons, lists, sliders | `crates/ui/ui-kit` |
 | Connecting, reconnecting, certificates, what goes to IronRDP | `crates/engine` |
 | Tiles and dirty regions | `crates/engine/src/frame.rs` |
 | Keys of `.rdp` files, their defaults | `crates/rdpfile`: file format in `document.rs`, typed settings in `settings.rs` |
 | Saved sign-ins | `crates/credentials` |
 | Finding, checking and installing updates | `crates/updater` |
-| Keyboard hook, monitors, icons, registry, file dialogs | `crates/win` |
+| Languages, keyboard hook, monitors, icons, registry, file dialogs | `crates/win` |
 | The server the tests connect to | `crates/test-server` |
 | Workflows, release, PR gate | `.github` |
 

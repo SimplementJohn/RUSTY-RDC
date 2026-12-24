@@ -7,15 +7,13 @@ use dialogs::{Format, PasswordChange, ServerAnswer};
 use gpui_kit::*;
 use launcher::{Card, Tab};
 use rdpfile::{Document, Group, Logo, Member, Server, Settings, Store, Value};
-use ui_kit::{
-    i18n::tr,
-    theme::{self, Style},
-    tile::Decoded,
-};
+use ui_kit::{i18n::tr, tile::Decoded};
 
 use crate::{
     client::{Client, answer, same_address},
-    demo, texts,
+    demo,
+    groups::Shown,
+    texts,
 };
 
 /// The tabs of the launcher show the settings of a saved server.
@@ -38,11 +36,6 @@ pub(crate) fn cards(store: &Store) -> Vec<Card> {
             Card { server, picture }
         })
         .collect()
-}
-
-/// The tab to start on: the cards when there are some. The original style starts as `mstsc` does.
-pub(crate) fn first_tab(cards: &[Card]) -> Option<Tab> {
-    (!cards.is_empty() && theme::appearance().style != Style::Original).then_some(Tab::Servers)
 }
 
 impl Client {
@@ -258,12 +251,13 @@ impl Client {
 
     pub(crate) fn export_server(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(card) = self.card(id) {
-            self.write_server_file(card.server, cx);
+            self.write_server_file(card.server, false, cx);
         }
     }
 
     /// `mstsc` has no place for a name or a logo: the user chooses between a file with them, and one it reads.
-    pub(crate) fn write_server_file(&mut self, server: Server, cx: &mut Context<Self>) {
+    /// `or_every`: or one file with every saved server.
+    pub(crate) fn write_server_file(&mut self, server: Server, or_every: bool, cx: &mut Context<Self>) {
         // Neither kind of file could be opened again.
         if server.address().trim().is_empty() {
             let text = tr(
@@ -272,11 +266,13 @@ impl Client {
             );
             return self.tell(text, cx);
         }
+        let count = self.cards.len() + usize::from(self.card(&server.id).is_none());
         let done = answer(cx, |this: &mut Self, format: Option<Format>, cx| {
             let Some(format) = format else { return };
             let owner = this.owner();
             let title = tr("Enregistrer le serveur", "Save the server");
             match format {
+                Format::Every(_) => this.make_group_with(Some(Shown { server, chosen: true }), cx),
                 Format::Rusty => {
                     let suggested = Some(dialogs::file_name(server.title(), "rrdp").into());
                     let chosen = win::dialogs::save_group(owner, title, suggested);
@@ -295,7 +291,11 @@ impl Client {
                 }
             }
         });
-        dialogs::format(self.owner(), done, cx);
+        let mut choices = vec![Format::Rusty, Format::Windows];
+        if or_every && count > 1 {
+            choices.insert(0, Format::Every(count));
+        }
+        dialogs::format(self.owner(), choices, done, cx);
     }
 
     /// A group of one: the only file with a name, a colour and a logo.

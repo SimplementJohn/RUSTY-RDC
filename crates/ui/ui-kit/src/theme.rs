@@ -51,6 +51,28 @@ pub fn radius(classic: f32) -> Pixels {
     if is_rusty() { px(5.) } else { px(classic) }
 }
 
+/// Progress bars are square in Windows.
+pub fn progress_radius() -> Pixels {
+    if appearance().style == Style::Original {
+        px(0.)
+    } else {
+        dp(2.)
+    }
+}
+
+/// Half of the light that runs along a progress bar: `true` is its bright side.
+pub fn progress_light(from: bool, to: bool) -> Background {
+    let color = |bright: bool| Rgba {
+        a: if bright { 0.45 } else { 0. },
+        ..rgb(0xffffff)
+    };
+    linear_gradient(
+        90.,
+        linear_color_stop(color(from), 0.),
+        linear_color_stop(color(to), 1.),
+    )
+}
+
 /// The look the user chose in the GitHub tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Appearance {

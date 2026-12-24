@@ -3,7 +3,7 @@
 use std::{path::PathBuf, time::Instant};
 
 use credentials::Kind;
-use dialogs::{AudioChoice, ResourceChoice, SignInAnswer};
+use dialogs::{AudioChoice, Format, ResourceChoice, SignInAnswer};
 use dock::Dock;
 use gpui_kit::*;
 use launcher::{Card, Environment, Launcher, LauncherEvent, Tab, UpdateState, Updates};
@@ -14,8 +14,10 @@ use win::{monitors::Monitor, single_instance::Receiver};
 use crate::{
     arguments::{Arguments, BadArgument},
     connection::Flags,
-    demo, desktop, install, log_file,
-    servers::{self, Editing},
+    demo, desktop,
+    groups::{self, Shown},
+    install, log_file,
+    servers::Editing,
     sessions::{Sessions, Starts},
     texts, updates,
 };
@@ -194,6 +196,9 @@ impl Client {
                 self.updates.state = UpdateState::Ready("9.9.9".into());
             }
             self.open_launcher(tab, None, cx);
+            if self.arguments.demo_download {
+                self.show_demo_download(cx);
+            }
             if self.arguments.demo_dock {
                 self.show_demo_dock(cx);
             }
@@ -223,7 +228,7 @@ impl Client {
                     return self.ask_about_group(group, self.flags, cx);
                 }
                 Ok(File::Group(group)) => {
-                    self.open_launcher(servers::first_tab(&self.cards), None, cx);
+                    self.open_launcher(Some(Tab::General), None, cx);
                     return self.edit_group(group, path, cx);
                 }
                 Ok(File::One(document)) if !self.arguments.edit => {
@@ -241,12 +246,7 @@ impl Client {
         if self.arguments.server.is_some() {
             return self.connect(cx);
         }
-        let tab = if self.arguments.edit {
-            Some(Tab::General)
-        } else {
-            servers::first_tab(&self.cards)
-        };
-        self.open_launcher(tab, warning, cx);
+        self.open_launcher(Some(Tab::General), warning, cx);
     }
 
     /// What it says is done: it is not for the windows and the connections that follow.
@@ -373,10 +373,10 @@ impl Client {
         self.launcher.is_some()
     }
 
-    /// To the front, on this tab. Opens it when the user had closed it.
+    /// To the front, on this tab. Opens it when the user had closed it, on General unless told otherwise.
     pub(crate) fn show_launcher(&mut self, tab: Option<Tab>, cx: &mut Context<Self>) {
         let Some(launcher) = &mut self.launcher else {
-            return self.open_launcher(tab, None, cx);
+            return self.open_launcher(tab.or(Some(Tab::General)), None, cx);
         };
         launcher.hidden = false;
         let hwnd = launcher.hwnd;
@@ -430,6 +430,22 @@ impl Client {
         if let Some(launcher) = &self.launcher {
             launcher.view.update(cx, |view, cx| view.set_busy(busy, cx));
         }
+    }
+
+    /// The titles follow the language.
+    pub(crate) fn rename_windows(&self, cx: &mut Context<Self>) {
+        let launcher = self.launcher.as_ref().map(|launcher| launcher.window);
+        let open = self.sessions.open.iter();
+        let sessions: Vec<_> = open.map(|open| (open.handle.clone(), open.name.clone())).collect();
+        // The click that chose the language is still being handled there.
+        cx.defer(move |cx| {
+            if let Some(launcher) = launcher {
+                _ = launcher.update(cx, |_, window, _| window.set_window_title(texts::title()));
+            }
+            for (session, name) in sessions {
+                session.set_title(texts::session_title(&name).into(), cx);
+            }
+        });
     }
 
     pub(crate) fn show_updates(&self, cx: &mut Context<Self>) {
@@ -537,6 +553,7 @@ impl Client {
         let demo = self.arguments.demo.is_some();
         match event {
             LauncherEvent::Help => dialogs::usage(self.owner(), cx),
+            LauncherEvent::LanguageChanged => self.save_language(cx),
             LauncherEvent::OpenProject => win::window::open_url(updater::REPOSITORY_URL),
             LauncherEvent::ReportProblem => win::window::open_url(&format!("{}/issues", updater::REPOSITORY_URL)),
             LauncherEvent::OpenRelease => {
@@ -750,10 +767,69 @@ impl Client {
                 document: self.current_document(&self.settings(cx)),
                 ..editing.server.clone()
             };
-            return self.write_server_file(server, cx);
+            return self.write_server_file(server, true, cx);
         }
+        let (shown, count) = self.savable(cx);
+        if count < 2 {
+            return self.save_computer_as(cx);
+        }
+        // One `.rdp` file cannot hold them: the user may mean all of them.
+        let done = answer(cx, move |this: &mut Self, format: Option<Format>, cx| match format {
+            Some(Format::Every(_)) => this.make_group_with(shown, cx),
+            Some(_) => {
+                let title = tr("Enregistrer sous", "Save As");
+                let chosen = win::dialogs::save_for_windows(this.owner(), title, this.file.clone());
+                this.save_to_chosen(chosen, cx);
+            }
+            None => {}
+        });
+        dialogs::format(self.owner(), vec![Format::Every(count), Format::Windows], done, cx);
+    }
+
+    /// What the tabs show, unless it is exactly a saved server, and how many computers there are with those.
+    pub(crate) fn savable(&self, cx: &App) -> (Option<Shown>, usize) {
+        let settings = self.settings(cx);
+        if settings.address.trim().is_empty() {
+            return (None, self.cards.len());
+        }
+        let document = self.current_document(&settings);
+        let mut is_saved = false;
+        for card in &self.cards {
+            let saved = Settings::from_document(&card.server.document);
+            let mut asked = settings.clone();
+            // The tabs only suggest the name.
+            if asked.username.trim().is_empty() {
+                asked.username.clone_from(&saved.username);
+            }
+            if same_address(&saved.address, &asked.address) {
+                asked.address.clone_from(&saved.address);
+            }
+            if asked == saved {
+                return (None, self.cards.len());
+            }
+            let mut asked_document = document.clone();
+            asked.apply_to(&mut asked_document);
+            is_saved |= groups::is_same(&card.server.document, &asked_document);
+        }
+        let shown = Shown {
+            server: rdpfile::Server::new(document),
+            // The same connection with other settings: the user sees it, and does not get it twice unasked.
+            chosen: !is_saved,
+        };
+        (Some(shown), self.cards.len() + usize::from(!is_saved))
+    }
+
+    fn save_computer_as(&mut self, cx: &mut Context<Self>) {
         let title = tr("Enregistrer sous", "Save As");
         let chosen = win::dialogs::save_rdp(self.owner(), title, self.file.clone());
+        self.save_to_chosen(chosen, cx);
+    }
+
+    fn save_to_chosen(
+        &mut self,
+        chosen: impl Future<Output = win::Result<Option<PathBuf>>> + 'static,
+        cx: &mut Context<Self>,
+    ) {
         self.with_chosen_file(chosen, cx, |this, path, cx| {
             this.file = Some(path);
             this.save(cx);

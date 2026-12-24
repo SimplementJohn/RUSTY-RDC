@@ -6,7 +6,7 @@ use crate::pins::{self, Graph, Pins};
 use engine::{Ping, Sample, Traffic};
 use gpui_kit::*;
 use ui_kit::{
-    i18n::{is_french, tr},
+    i18n::{decimal, tr},
     theme,
     widgets::{Handler, checkbox},
 };
@@ -471,8 +471,7 @@ fn unavailable() -> String {
 }
 
 fn number(value: f64, decimals: usize) -> String {
-    let text = format!("{value:.decimals$}");
-    if is_french() { text.replace('.', ",") } else { text }
+    decimal(format!("{value:.decimals$}"))
 }
 
 fn milliseconds(value: f32) -> String {

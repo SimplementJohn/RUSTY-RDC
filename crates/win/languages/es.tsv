@@ -1,0 +1,405 @@
+&Add...	&Agregar...
+&Automatically detect RD Gateway server settings	&Detectar automáticamente la configuración del servidor de puerta de enlace de RD
+&Bypass RD Gateway server for local addresses	&Omitir el servidor de puerta de enlace de RD para direcciones locales
+&Computer:	&Equipo:
+&Copy	&Copiar
+&Copy fingerprint	&Copiar huella
+&Desktop composition	&Composición de escritorio
+&Do not record	N&o grabar
+&Don’t ask me again for connections to this computer	No volver a &preguntarme sobre conexiones a este equipo
+&Download...	&Descargar...
+&Font smoothing	&Suavizado de fuentes
+&Group name:	Nombre del &grupo:
+&Help	&Ayuda
+&Install...	&Instalar...
+&Logon method:	&Método de inicio de sesión:
+&Menu and window animation	Animación de menús y &ventanas
+&More settings...	&Más ajustes...
+&More...	&Más...
+&Name:	&Nombre:
+&No	&No
+&Password:	&Contraseña:
+&Picture...	&Imagen...
+&Play on this computer	&Reproducir en este equipo
+&Ports	&Puertos
+&Remember me	&Recordar mis credenciales
+&Restart now	R&einiciar ahora
+&Save	&Guardar
+&Save the password in Windows	&Guardar la contraseña en Windows
+&Search, or name of a computer:	&Buscar, o nombre de un equipo:
+&Server name:	Nombre del &servidor:
+&Settings...	&Configuración...
+&Show window contents while dragging	&Mostrar contenido de ventanas al arrastrar
+&Smart cards or Windows Hello for Business	&Tarj. inteligentes o Windows Hello empresas
+&Tags, with commas between:	E&tiquetas, separadas por comas:
+&Use all my monitors for the remote session	&Usar todos mis monitores para la sesión remota
+&Use these RD Gateway server settings:	&Usar esta configuración de servidor de puerta de enlace de RD:
+&User name:	&Usuario:
+&Visual styles	&Estilos visuales
+&WebAuthn (Windows Hello or security keys)	&WebAuthn (Windows Hello o claves de seguridad)
+&Yes	&Sí
+, primary	, principal
+/s	/s
+A Remote Desktop client written in Rust	Cliente de Escritorio remoto escrito en Rust
+A double-click on an .rdp file opens another program for now. You can choose RUSTY-RDC instead. The .rrdp files open with it already.\n\nIn the page of Windows that opens:\n1. Click .rdp.\n2. Choose RUSTY-RDC, then “Set default”.\n\nOpen that page?	Por ahora, al hacer doble clic en un archivo .rdp se abre otro programa. Puede elegir RUSTY-RDC en su lugar. Los archivos .rrdp ya se abren con él.\n\nEn la página de Windows que se abre:\n1. Haga clic en .rdp.\n2. Elija RUSTY-RDC y, después, «Establecer como predeterminado».\n\n¿Abrir esa página?
+A double-click opens them all in the dock. RUSTY-RDC only.	Un doble clic los abre todos en el dock. Solo RUSTY-RDC.
+A free Remote Desktop client written in Rust. Independent project, not affiliated with Microsoft.	Cliente de Escritorio remoto libre, escrito en Rust. Proyecto independiente, sin relación con Microsoft.
+A group holds 30 computers at most.	Un grupo contiene 30 equipos como máximo.
+About	Acerca de
+Access requested to this computer:	Acceso solicitado a este equipo:
+Accounting	Contabilidad
+Acrylic	Acrílico
+Add a server...	Agregar un servidor...
+Add to favourites	Agregar a favoritos
+Advanced	Avanzado
+All	Todos
+All files (*.*)	Todos los archivos (*.*)
+Allow 60 pictures a second on “{}”, instead of 30?\n\nA setting of that computer changes (DWMFRAMEINTERVAL), for all its sessions. Windows asks there for administrator rights: accept in the session. Then restart it.	¿Permitir 60 imágenes por segundo en «{}», en lugar de 30?\n\nSe cambia un ajuste de ese equipo (DWMFRAMEINTERVAL), para todas sus sesiones. Windows pide allí derechos de administrador: acepte en la sesión. Después, reinícielo.
+Allow UDP beside TCP	Permitir UDP además de TCP
+Allow me to select later	Permitirme seleccionar más tarde
+Allow the following:	Permitir lo siguiente:
+Also keeps the name, the colour, the logo and the tags. Not the note.	Conserva también el nombre, el color, el logotipo y las etiquetas. La nota, no.
+Also opens with Remote Desktop Connection of Windows.	Se abre también con Conexión a Escritorio remoto de Windows.
+Always &ask for credentials	Pedir &siempre las credenciales
+Appearance	Apariencia
+Apply Windows &key combinations:	Aplicar combinaciones de t&eclas de Windows:
+Ask for password (NTLM)	Pedir contraseña (NTLM)
+Backup at 10 pm	Copia a las 22 h
+Because of a protocol error, this session will be disconnected. Please try connecting to the remote computer again.	Debido a un error de protocolo, se desconectará esta sesión. Intente conectarse de nuevo al equipo remoto.
+C&lipboard	&Portapapeles
+C&onnect	C&onectar
+Can shorten the hitches when packets get lost (Wi-Fi, VPN). Untick it if the connection is unstable. Counts from the next connection on.	Puede reducir los tirones cuando se pierden paquetes (Wi-Fi, VPN). Desactívelo si la conexión es inestable. Se aplica a partir de la próxima conexión.
+Cancel	Cancelar
+Certificate	Certificado
+Certificate errors	Errores de certificado
+Check &now	&Buscar ahora
+Checking for updates...	Buscando actualizaciones...
+Choose a picture	Elegir una imagen
+Choose the &color depth of the remote session.	Elija la &profundidad de color de la sesión remota.
+Choose the &size of your remote desktop. Drag the slider all the way to the right to use the full screen.	Elija el &tamaño del escritorio remoto. Arrastre el control deslizante totalmente a la derecha para usar la pantalla completa.
+Choose the devices and resources on this computer that you want to use in your remote session.	Elija los dispositivos y recursos de este equipo que desea usar en la sesión remota.
+Choose the devices and resources that you want to use in your remote session.	Elija los dispositivos y recursos que desea usar en la sesión remota.
+Choose your connection speed to optimize &performance.	Elija la velocidad de conexión para optimizar el &rendimiento.
+Click for the stats (Ctrl+Alt+S).	Clic para ver los datos (Ctrl+Alt+S).
+Close	Cerrar
+Closed: click to connect	Cerrado: haga clic para conectar
+Co&nnect	Co&nectar
+Colors	Colores
+Configure remote audio settings.	Configurar las opciones de audio remoto.
+Configure settings to connect through Remote Desktop Gateway when I am working remotely.	Configurar la conexión a través de Puerta de enlace de Escritorio remoto cuando trabajo de forma remota.
+Configure with RUSTY-RDC	Configurar con RUSTY-RDC
+Connect	Conectar
+Connect and don’t warn me	Conectarse y no advertirme
+Connect from anywhere	Conectar desde cualquier parte
+Connect to	Conectarse a
+Connecting to: {host}	Conectando a: {host}
+Connection	Escritorio remoto
+Connection attempt:	Intento de conexión:
+Connection files (*.rdp, *.rrdp)	Archivos de conexión (*.rdp, *.rrdp)
+Connection quality-dependent features:	Características que dependen de la calidad de conexión:
+Connection settings	Configuración de conexión
+Connection settings only, one computer a file.	Solo la configuración de conexión, un equipo por archivo.
+Connects to the session for administering the server.	Se conecta a la sesión para administrar el servidor.
+Connects with Remote Guard: your credentials stay on this computer.	Se conecta con Remote Guard: sus credenciales permanecen en este equipo.
+Connects without sending your credentials to the remote computer, which must allow it. You need to be one of its administrators.	Se conecta sin enviar sus credenciales al equipo remoto, que debe permitirlo. Debe ser uno de sus administradores.
+Ctrl+Alt+Del	Ctrl+Alt+Supr
+Database	Base de datos
+Delay measured by the server	Retardo según el servidor
+Delete...	Eliminar...
+Desktop &background	&Fondo de escritorio
+Detect connection quality automatically	Detectar la calidad de conexión automáticamente
+Disconnect	Desconectar
+Display	Pantalla
+Display configuration	Configuración de pantalla
+Display the connection &bar when I use the full screen	Mostrar la &barra de conexión al usar la pantalla completa
+Do &not play	&No reproducir
+Do &not use an RD Gateway server	&No usar un servidor de puerta de enlace de RD
+Do not connect	No conectarse
+Do you want to connect to all of them?	¿Desea conectarse a todos?
+Do you want to connect?	¿Desea conectarse?
+Do you want to delete the credentials saved for this computer?	¿Desea eliminar las credenciales guardadas para este equipo?
+Do you want to delete the server “{}” and its saved password?	¿Desea eliminar el servidor «{}» y su contraseña guardada?
+Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	¿Desea desinstalar RUSTY-RDC? Se conservan la configuración, los archivos de conexión y las credenciales guardadas.
+Download...	Descargar...
+Downloading version {}...	Descargando la versión {}...
+Dri&ves	&Unidades
+Drive	Unidad
+Drives that I plug in la&ter	Unidades que conecte &más tarde
+Duplicate	Duplicar
+Duration	Duración
+Edit...	Editar...
+Enter the computer in the General tab first.	Indique primero el equipo en la pestaña General.
+Enter the name of the remote computer.	Escriba el nombre del equipo remoto.
+Enter your credentials	Escriba sus credenciales
+Estimated bandwidth	Ancho de banda estimado
+Example: ALT+TAB	Ejemplo: ALT+TAB
+Experience	Experiencia
+File of servers	Archivo de servidores
+Files	Archivos
+Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Las carpetas se convierten en etiquetas. Las contraseñas no se importan, y las unidades, los puertos y el micrófono quedan sin compartir.
+Front desk	Recepción
+Full Screen	Pantalla completa
+Gateway:	Puerta de enlace:
+General	General
+GitHub could not be reached. Check your Internet connection.	No se pudo acceder a GitHub. Compruebe su conexión a Internet.
+Gives the remote desktop the monitor layout of this computer.	Da al escritorio remoto la disposición de monitores de este equipo.
+Go to 60 fps...	Pasar a 60 fps...
+Group	Grupo
+Group of servers	Grupo de servidores
+Head office	Sede
+Hide &Options	Ocultar &opciones
+Hide &details	Ocultar &detalles
+Hide automatically	Ocultar automáticamente
+High Color (15 bit)	Color de alta densidad (15 bits)
+High Color (16 bit)	Color de alta densidad (16 bits)
+High-speed broadband (2 Mbps - 10 Mbps)	Banda ancha rápida (2 Mbps - 10 Mbps)
+Highest Quality (32 bit)	Máxima calidad (32 bits)
+If server &authentication fails:	Si falla la au&tenticación del servidor:
+Import ({})	Importar ({})
+Import servers	Importar servidores
+Import...	Importar...
+Initiating remote connection...	Iniciando conexión remota...
+Install updates from GitHub &automatically	Instalar a&utomáticamente las actualizaciones desde GitHub
+Installing version {}...	Instalando la versión {}...
+Issued by:	Emitido por:
+Keep on screen	Fijar en pantalla
+Keep this chart on the screen	Dejar este gráfico en pantalla
+Keyboard	Teclado
+LAN (10 Mbps or higher)	LAN (10 Mbps o más)
+Language of the interface, instead of the one of Windows.	Idioma de la interfaz, en lugar del de Windows.
+Language:	Idioma:
+Large	Más
+Last 60 seconds	Últimos 60 segundos
+Later	Más tarde
+Left out, without an address or for another protocol: {}	Omitidos, por no tener dirección o ser de otro protocolo: {}
+Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Listas de servidores (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
+Lists the monitors of this computer and their identifiers.	Enumera los monitores de este equipo y sus identificadores.
+Local Resources	Recursos locales
+Local devices and resources	Dispositivos y recursos locales
+Lock	Bloquear
+Logon settings	Configuración de inicio de sesión
+Lost packets	Paquetes perdidos
+Low-speed broadband (256 kbps - 2 Mbps)	Banda ancha lenta (256 kbps - 2 Mbps)
+MB	MB
+Make a group...	Crear un grupo...
+Material:	Material:
+Measuring...	Midiendo...
+Minimize	Minimizar
+Modem (56 kbps)	Módem (56 kbps)
+Monitors of this computer:	Monitores de este equipo:
+Move &down	&Bajar
+Move &up	&Subir
+My {} servers in one file (.rrdp)	Mis {} servidores en un archivo (.rrdp)
+N&ote:	N&ota:
+Name in the certificate:	Nombre en el certificado:
+New computer	Nuevo equipo
+No computer to import.	No hay equipos para importar.
+No log could be created.	No se pudo crear ningún registro.
+No ping is possible through the gateway.	Ping no disponible con puerta de enlace.
+No settings folder.	No hay carpeta de configuración.
+No thanks	No, gracias
+None specified	Ninguno especificado
+Not supported. Choose the gateway in the Advanced tab or in an .rdp file.	No se admite. Elija la puerta de enlace en la pestaña Avanzado o en un archivo .rdp.
+Nothing was imported.	No se importó nada.
+On the remote computer	En el equipo remoto
+On this computer	En este equipo
+Only when using the full screen	Solo al usar la pantalla completa
+Op&en...	A&brir...
+Opacity:	Opacidad:
+Open	Abrir
+Open .&rdp files...	Asociar .&rdp...
+Open another session	Abrir otra sesión
+Opens the given .rdp file for editing.	Abre el archivo .rdp indicado para modificarlo.
+Opens with RUSTY-RDC only.	Se abre solo con RUSTY-RDC.
+Other computer...	Otro equipo...
+Performance	Rendimiento
+Persistent bitm&ap caching	Caché persistente de mapas de &bits
+Pictures (*.png, *.jpg, *.ico)	Imágenes (*.png, *.jpg, *.ico)
+Pictures shown	Imágenes mostradas
+Pin the bar	Anclar la barra
+Place of the pinned charts	Lugar de los gráficos anclados
+Play on &remote computer	Reproducir en el equipo re&moto
+Prin&ters	&Impresoras
+Prompts you for your credentials when you connect.	Solicita sus credenciales al conectarse.
+R&econnect if the connection is dropped	Vo&lver a conectar si se interrumpe la conexión
+RD Gateway Server Settings	Configuración del servidor de puerta de enlace de RD
+RDP files (*.rdp)	Archivos RDP (*.rdp)
+RUSTY-RDC cannot sign in with a web account yet. Clear this option in the Advanced tab.	RUSTY-RDC todavía no puede iniciar sesión con una cuenta web. Desactive esta opción en la pestaña Avanzado.
+RUSTY-RDC does not support this option: {}	RUSTY-RDC no admite esta opción: {}
+RUSTY-RDC does not support this setting: {}	RUSTY-RDC no admite este ajuste: {}
+RUSTY-RDC files (*.rrdp)	Archivos RUSTY-RDC (*.rrdp)
+RUSTY-RDC is installed.\n\nFor your .rdp files to open with it too and get its icon, Windows wants you to choose it yourself. Do you want to open that page of the settings?	RUSTY-RDC está instalado.\n\nPara que sus archivos .rdp también se abran con él y tomen su icono, Windows pide que lo elija usted mismo. ¿Desea abrir esa página de la Configuración?
+RUSTY-RDC is uninstalled.	RUSTY-RDC está desinstalado.
+RUSTY-RDC will be copied to your programs and added to the Start menu, without administrator rights. The .rrdp files will open with it. You can uninstall it from the Windows settings.\n\nDo you want to install it?	RUSTY-RDC se copiará en sus programas y se agregará al menú Inicio, sin derechos de administrador. Los archivos .rrdp se abrirán con él. Puede desinstalarlo desde la Configuración de Windows.\n\n¿Desea instalarlo?
+Received	Recibido
+Recommended	Recomendado
+Reconnecting...	Reconectando...
+Reconnections	Reconexiones
+Record &from this computer	&Grabar desde este equipo
+Remote Desktop	Conexión a
+Remote Desktop Connection	Conexión a Escritorio remoto
+Remote Desktop Connection Usage	Uso de Conexión a Escritorio remoto
+Remote Desktop Gateway:	Puerta de enlace de RD:
+Remote Desktop can’t connect to the remote computer for one of these reasons:\n\n1) Remote access to the server is not enabled\n2) The remote computer is turned off\n3) The remote computer is not available on the network\n\nMake sure the remote computer is turned on and connected to the network, and that remote access is enabled.	Escritorio remoto no se puede conectar al equipo remoto por una de estas razones:\n\n1) El acceso remoto al servidor no está habilitado\n2) El equipo remoto está apagado\n3) El equipo remoto no está disponible en la red\n\nAsegúrese de que el equipo remoto esté encendido y conectado a la red, y de que el acceso remoto esté habilitado.
+Remote Desktop can’t find the computer “{host}”. This might mean that “{host}” does not belong to the specified network. Verify the computer name and domain that you are trying to connect to.	Escritorio remoto no encuentra el equipo «{host}». Esto puede significar que «{host}» no pertenece a la red especificada. Compruebe el nombre del equipo y el dominio a los que intenta conectarse.
+Remote audio	Audio remoto
+Remote audio playback	Reproducción de audio remoto
+Remote audio recording	Grabación de audio remoto
+Remote computer:	Equipo remoto:
+Remote computers:	Equipos remotos:
+Remove from favourites	Quitar de favoritos
+Remove from the dock	Quitar del dock
+Restart	Reiniciar
+Restart the remote PC...	Reiniciar el PC remoto...
+Restart “{}”?\n\nEverybody connected to this computer will be disconnected.	¿Reiniciar «{}»?\n\nSe desconectará a todas las personas conectadas a este equipo.
+Restore Down	Restaurar
+Round-trip time:	Tiempo de ida y vuelta:
+Run “rusty-rdc /?” to see every option.	Ejecute «rusty-rdc /?» para ver todas las opciones.
+Runs Remote Desktop in public mode: no session data is saved on this computer.	Ejecuta Escritorio remoto en modo público: no se guarda ningún dato de la sesión en este equipo.
+SHA-256 fingerprint:	Huella digital SHA-256:
+Sa&ve As...	Guardar co&mo...
+Satellite (2 Mbps - 16 Mbps with high latency)	Satélite (2 Mbps - 16 Mbps con latencia alta)
+Save	Guardar
+Save As	Guardar como
+Save all your servers in one .rrdp file, or open a .rrdp or .rdp file.	Guarde todos sus servidores en un solo archivo .rrdp, o abra un archivo .rrdp o .rdp.
+Save as a file...	Guardar en archivo...
+Save as...	Guardar como...
+Save the current connection settings to an RDP file or open a saved connection.	Guarde la configuración de conexión actual en un archivo RDP o abra una conexión guardada.
+Save the current settings to a .rdp or .rrdp file, or open a saved connection.	Guarde la configuración actual en un archivo .rdp o .rrdp, o abra una conexión guardada.
+Save the group	Guardar el grupo
+Save the server	Guardar el servidor
+Save {}?	¿Guardar {}?
+Save...	Guardar...
+Saved credentials will be used to connect to this computer. You can [edit] or [delete] these credentials.	Se usarán las credenciales guardadas para conectarse a este equipo. Puede [editar] o [eliminar] estas credenciales.
+Saved password	Contraseña guardada
+Saved server	Servidor guardado
+Select &all	Seleccionar &todo
+Sent	Enviado
+Sent again:	Reenviado:
+Server authentication	Autenticación del servidor
+Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	La autenticación del servidor comprueba que se está conectando al equipo remoto deseado. El nivel de comprobación necesario para conectarse lo determina la directiva de seguridad del sistema.
+Servers	Servidores
+Sessions are open. Do you want to install the new version when the last one is closed?	Hay sesiones abiertas. ¿Desea instalar la nueva versión cuando se cierre la última?
+Settings of “{}”	Ajustes de «{}»
+Several in one .rrdp	Varios en un .rrdp
+Shop	Tienda
+Shops	Tiendas
+Show	Mostrar
+Show &Options	Mostrar &opciones
+Show &details	Mostrar &detalles
+Shows the interface with made-up data.	Muestra la interfaz con datos ficticios.
+Shows this help.	Muestra esta ayuda.
+Shut down the remote PC...	Apagar el PC remoto...
+Shut down “{}”?\n\nEverybody connected will be disconnected. RUSTY-RDC cannot turn this computer on again: somebody will have to do it there.	¿Apagar «{}»?\n\nSe desconectará a todas las personas conectadas. RUSTY-RDC no puede volver a encender este equipo: alguien tendrá que hacerlo allí mismo.
+Small	Menos
+Smart card or Windows Hello for Business	Tarj. inteligente o Windows Hello empresas
+Solid	Sólido
+Start RUSTY-RDC from the Start menu.	Inicie RUSTY-RDC desde el menú Inicio.
+Starts Remote Desktop in full-screen mode.	Inicia Escritorio remoto en modo de pantalla completa.
+Stats for nerds	Datos para nerds
+Style of the interface for this run.	Estilo de la interfaz para esta ejecución.
+Style:	Estilo:
+TCP delay	Retardo TCP
+TCP throughput	Tráfico TCP
+Take this chart off the screen	Quitar este gráfico de la pantalla
+Task Manager	Administrador de tareas
+The .rdp file to use for the connection.	Archivo .rdp que se usará para la conexión.
+The Remote Desktop Gateway server name is blank. Enter a valid server name.	El nombre del servidor de puerta de enlace de Escritorio remoto está en blanco. Escriba un nombre de servidor válido.
+The author of this connection file is unknown. Connect only if you know where it comes from.	Se desconoce el autor de este archivo de conexión. Conéctese solo si sabe de dónde procede.
+The computer does not answer pings. Losses cannot be measured.	El equipo no responde al ping. Pérdidas no medibles.
+The computer name field is blank. Enter the name of a remote computer.	El nombre del equipo está en blanco. Escriba el nombre de un equipo remoto.
+The computer name is not valid. Examples: server, server.example.com:3390, 192.0.2.10.	El nombre del equipo no es válido. Ejemplos: servidor, servidor.example.com:3390, 192.0.2.10.
+The connection could not start: {}	No se pudo iniciar la conexión: {}
+The connection has been lost. Attempting to reconnect to your session...	Se ha perdido la conexión. Intentando volver a conectar con la sesión...
+The connection has been terminated because the identity of the remote computer could not be verified.	La conexión ha finalizado porque no se pudo comprobar la identidad del equipo remoto.
+The credentials could not be deleted.	No se pudieron eliminar las credenciales.
+The credentials could not be saved.	No se pudieron guardar las credenciales.
+The file dialog cannot open.	No se puede abrir el cuadro de diálogo de archivos.
+The file is too large.	El archivo es demasiado grande.
+The height of the Remote Desktop window.	Alto de la ventana de Escritorio remoto.
+The identity of the Remote Desktop Gateway cannot be verified. Do you want to connect anyway?	No se puede comprobar la identidad de la puerta de enlace de Escritorio remoto. ¿Desea conectarse de todos modos?
+The identity of the remote computer cannot be verified. Do you want to connect anyway?	No se puede comprobar la identidad del equipo remoto. ¿Desea conectarse de todos modos?
+The installation failed.	Error en la instalación.
+The quality of the connection to the remote computer is	La calidad de la conexión con el equipo remoto es
+The remote computer to connect to.	Equipo remoto al que conectarse.
+The same as /multimon in RUSTY-RDC.	Igual que /multimon en RUSTY-RDC.
+The security certificate could not be authenticated. It may be unsafe to proceed.	No se pudo autenticar el certificado de seguridad. Puede que no sea seguro continuar.
+The server could not be deleted.	No se pudo eliminar el servidor.
+The server could not be saved.	No se pudo guardar el servidor.
+The settings could not be saved.	No se pudo guardar la configuración.
+The uninstallation could not finish.	No se pudo completar la desinstalación.
+The width of the Remote Desktop window.	Ancho de la ventana de Escritorio remoto.
+Theme of the interface, instead of the one of Windows.	Tema de la interfaz, en lugar del de Windows.
+These credentials will be used to connect to {host}.	Estas credenciales se usarán para conectarse a {host}.
+This computer, for Windows (.rdp)	Este equipo, para Windows (.rdp)
+This connection file cannot be opened.	No se puede abrir este archivo de conexión.
+This is a demonstration: nothing is saved and no connection is made.	Esto es una demostración: no se guarda nada ni se establece ninguna conexión.
+This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	No se puede usar esta imagen. Elija un archivo PNG, JPG o ICO de 8 MB como máximo.
+This server, with its look (.rrdp)	Este servidor, con su aspecto (.rrdp)
+Tick the computers to put in the file. The passwords are never in it.	Marque los equipos que desea incluir en el archivo. Las contraseñas nunca se incluyen.
+Transport	Transporte
+True Color (24 bit)	Color verdadero (24 bits)
+Unknown or incomplete option: {}	Opción desconocida o incompleta: {}
+Unpin the bar	Desanclar la barra
+Up to {} servers in one file (.rrdp)	Hasta {} servidores en un archivo (.rrdp)
+Updates	Actualizaciones
+Updates have not been checked yet.	Todavía no se han buscado actualizaciones.
+Use a web account to sign in to the remote computer	Usar una cuenta web para iniciar sesión en el equipo remoto
+Use all monitors	Usar todos los monitores
+Use my RD Gateway &credentials for the remote computer	Usar mis &credenciales de puerta de enlace de RD para el equipo remoto
+Use this monitor only	Usar solo este monitor
+User authentication	Autenticación de usuario
+User name:	Usuario:
+Version {} could not be installed. You can download it yourself.	No se pudo instalar la versión {}. Puede descargarla usted mismo.
+Version {} is available.	La versión {} está disponible.
+Version {} is installed. It will run at the next start.	La versión {} está instalada. Se ejecutará en el próximo inicio.
+Version {} is ready.	La versión {} está lista.
+Version {} is ready: restart	Versión {} lista: reiniciar
+WAN (10 Mbps or higher with high latency)	WAN (10 Mbps o más con latencia alta)
+Warehouse	Almacén
+Warn me	Advertirme
+Warning: this file turns off the warning shown when the identity of a remote computer cannot be verified.	Advertencia: este archivo desactiva el aviso que se muestra cuando no se puede comprobar la identidad de un equipo remoto.
+Warning: this file turns off the warning shown when the identity of the remote computer cannot be verified.	Advertencia: este archivo desactiva el aviso que se muestra cuando no se puede comprobar la identidad del equipo remoto.
+What do you want to save? Passwords are never in the file.	¿Qué desea guardar? Las contraseñas nunca se incluyen en el archivo.
+What's new	Novedades
+Windows Security	Seguridad de Windows
+You choose which ones. Keeps their names, colours and logos.	Usted elige cuáles. Conserva nombres, colores y logotipos.
+You have the latest version.	Tiene la versión más reciente.
+You will be asked for credentials when you connect.	Se le pedirán las credenciales al conectarse.
+You will be asked for credentials when you connect. To use saved credentials, clear the following check box.	Se le pedirán las credenciales al conectarse. Para usar las credenciales guardadas, desactive la siguiente casilla.
+Your .rdp files open with RUSTY-RDC already: double-click one.	Sus archivos .rdp ya se abren con RUSTY-RDC: basta con hacer doble clic.
+Your Remote Desktop Services session ended, possibly for one of the following reasons:\n\nThe administrator has ended the session.\nAnother connection to the remote computer replaced yours.\nA network problem occurred.\n\nFor help, contact your administrator.	La sesión de Servicios de Escritorio remoto ha finalizado, posiblemente por una de las siguientes razones:\n\nEl administrador finalizó la sesión.\nOtra conexión al equipo remoto reemplazó la suya.\nSe produjo un problema de red.\n\nPara obtener ayuda, póngase en contacto con el administrador.
+Your computer can’t connect to the remote computer because an error occurred with the Remote Desktop Gateway server. Contact your network administrator for assistance.	El equipo no se puede conectar al equipo remoto porque se produjo un error en el servidor de puerta de enlace de Escritorio remoto. Póngase en contacto con el administrador de red para obtener ayuda.
+Your credentials did not work	Sus credenciales no funcionaron
+Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	Sus credenciales no funcionaron.\n\nLas credenciales usadas para conectarse a {host} no funcionaron. Escriba credenciales nuevas.
+Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	No se puede leer la configuración guardada. RUSTY-RDC se inicia con la configuración predeterminada.
+[Code]  -  [Report a problem]  -  [Logs]	[Código]  -  [Notificar un error]  -  [Registros]
+already saved	ya guardado
+avg	med
+by	por
+clipboard	portapapeles
+delay	retardo
+drawing	dibujo
+drives	unidades
+excellent	excelente
+fair	regular
+gateway	puerta de enlace
+good	buena
+it holds too many computers.	contiene demasiados equipos.
+it is damaged near line {}.	está dañado cerca de la línea {}.
+it is too large.	es demasiado grande.
+jitter	jitter
+kB	kB
+lost	perdido
+microphone	micrófono
+not available	no disponible
+of	de
+pixels	píxeles
+poor	mala
+printers	impresoras
+security keys	claves de seguridad
+serial ports	puertos serie
+smart cards	tarjetas inteligentes
+the whole file is encrypted. Save it again in mRemoteNG without full file encryption.	todo el archivo está cifrado. Vuelva a guardarlo en mRemoteNG sin el cifrado completo del archivo.
+this is not a list of servers we know.	no es una lista de servidores conocida.
+{} (copy)	{} (copia)

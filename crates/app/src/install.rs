@@ -126,11 +126,20 @@ impl Client {
 
     /// After an update.
     pub(crate) fn refresh_installation(&self, cx: &Context<Self>) {
+        Self::update_installation(Installation::refresh, cx);
+    }
+
+    /// After a change of language.
+    pub(crate) fn translate_installation(&self, cx: &Context<Self>) {
+        Self::update_installation(Installation::translate, cx);
+    }
+
+    fn update_installation(write: fn(&Installation, &str) -> std::io::Result<()>, cx: &Context<Self>) {
         cx.background_executor()
-            .spawn(async {
+            .spawn(async move {
                 let refreshed = Installation::for_user().and_then(|installation| {
                     if installation.is_running() {
-                        installation.refresh(version())
+                        write(&installation, version())
                     } else {
                         Ok(())
                     }

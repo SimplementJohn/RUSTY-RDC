@@ -8,10 +8,15 @@ use ui_kit::{
     i18n::tr,
     theme,
     tile::{Picture, tile},
-    widgets::{Popup, hint_view, label, popup, pressable},
+    widgets::{Popup, button, file_kinds, hint_view, label, popup, pressable},
 };
+use win::icons::Icon;
 
-use crate::{Launcher, LauncherEvent};
+use crate::{
+    Launcher, LauncherEvent,
+    layout::{place, y},
+    pages::{group, page, paragraph_about_files, picture},
+};
 
 /// What a card shows.
 #[derive(Clone)]
@@ -327,7 +332,50 @@ impl Launcher {
                             .children(cards),
                     ),
             )
+            .child(self.files(window, cx))
             .children(menu)
+    }
+
+    /// All the servers in one file, with the buttons of the General tab.
+    fn files(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        // Their access keys are those of the General tab; here one of them is that of the search field.
+        let plain = |label: &str| label.replace('&', "");
+        page()
+            .flex_none()
+            .h(y(49))
+            .child(group((0, 0, 245, 49), tr("Fichier de serveurs", "File of servers")))
+            .child(picture(11, 12, Icon::ConnectionFile, window))
+            .child(paragraph_about_files(
+                (41, 11, 200, 16),
+                tr(
+                    "Enregistrez tous vos serveurs dans un seul fichier .rrdp, ou ouvrez un fichier .rrdp ou .rdp.",
+                    "Save all your servers in one .rrdp file, or open a .rrdp or .rdp file.",
+                ),
+            ))
+            .child(place(
+                (103, 30, 65, 14),
+                button(
+                    "save-servers",
+                    &plain(tr("En&registrer sous...", "Sa&ve As...")),
+                    false,
+                    !self.busy && !self.servers.is_empty(),
+                    Self::send(cx, || LauncherEvent::MakeGroup),
+                    window,
+                    cx,
+                ),
+            ))
+            .child(place(
+                (172, 30, 65, 14),
+                button(
+                    "open-file",
+                    &plain(tr("Ou&vrir...", "Op&en...")),
+                    false,
+                    !self.busy,
+                    Self::send(cx, || LauncherEvent::Open),
+                    window,
+                    cx,
+                ),
+            ))
     }
 
     fn card(&self, card: &Card, highlighted: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -440,6 +488,14 @@ fn face(highlighted: bool) -> Div {
         .hover(|style| style.bg(theme::button_hover()).border_color(theme::focus_border()))
 }
 
+/// One line, cut with an ellipsis, with `.rdp` and `.rrdp` in bold.
+fn line_about_files(text: &'static str) -> Div {
+    let bold = file_kinds(text)
+        .into_iter()
+        .map(|range| (range, FontWeight::BOLD.into()));
+    line("", theme::disabled_text()).child(StyledText::new(text).with_highlights(bold))
+}
+
 /// One line, cut with an ellipsis.
 fn line(text: impl Into<SharedString>, color: Rgba) -> Div {
     div()
@@ -486,10 +542,7 @@ fn group_card(window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
             .flex_1()
             .min_w_0()
             .child(line(tr("Créer un groupe...", "Make a group..."), theme::text()))
-            .child(line(
-                tr("Plusieurs dans un .rrdp", "Several in one .rrdp"),
-                theme::disabled_text(),
-            )),
+            .child(line_about_files(tr("Plusieurs dans un .rrdp", "Several in one .rrdp"))),
     );
     pressable("make-group", content, window, cx)
         .on_click(cx.listener(|_, _, _, cx| cx.emit(LauncherEvent::MakeGroup)))
@@ -502,7 +555,7 @@ fn import_card(window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
             .flex_1()
             .min_w_0()
             .child(line(tr("Importer...", "Import..."), theme::text()))
-            .child(line("RDCMan, mRemoteNG, .rdp", theme::disabled_text())),
+            .child(line_about_files("RDCMan, mRemoteNG, .rdp")),
     );
     pressable("import-servers", content, window, cx)
         .on_click(cx.listener(|_, _, _, cx| cx.emit(LauncherEvent::ImportServers)))

@@ -59,9 +59,6 @@ fn run_with(arguments: Result<Arguments, BadArgument>, store: Option<Store>, sta
         Ok(arguments) => (arguments, None),
         Err(problem) => (Arguments::default(), Some(problem)),
     };
-    if let Some(french) = arguments.french {
-        i18n::set_french(french);
-    }
     theme::force_dark(arguments.dark);
     // Made-up data must stay free of the user's own.
     let store = store.filter(|_| arguments.demo.is_none());
@@ -69,6 +66,8 @@ fn run_with(arguments: Result<Arguments, BadArgument>, store: Option<Store>, sta
         log_file::start(store.folder());
         theme::set_appearance(updates::saved_appearance(store));
     }
+    let saved = store.as_ref().and_then(updates::saved_language);
+    i18n::choose(arguments.language.or(saved));
     if let Some(style) = arguments.style {
         theme::set_appearance(theme::Appearance {
             style,

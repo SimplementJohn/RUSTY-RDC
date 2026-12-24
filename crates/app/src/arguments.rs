@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use launcher::Tab;
-use ui_kit::theme::Style;
+use ui_kit::{i18n::Language, theme::Style};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Arguments {
@@ -22,7 +22,7 @@ pub struct Arguments {
     pub all_monitors: bool,
     pub list_monitors: bool,
     pub help: bool,
-    pub french: Option<bool>,
+    pub language: Option<Language>,
     pub dark: Option<bool>,
     /// `/style:`, for this run only unless the user changes the look.
     pub style: Option<Style>,
@@ -34,6 +34,8 @@ pub struct Arguments {
     pub demo_stats: bool,
     /// `--demo:update`: as if a new version were ready.
     pub demo_update: bool,
+    /// `--demo:download`: as if a new version were on its way.
+    pub demo_download: bool,
     /// `--demo:dock`: with made-up sessions.
     pub demo_dock: bool,
 }
@@ -65,8 +67,7 @@ impl Arguments {
                 ("v", Some(server)) => parsed.server = Some(server.to_owned()),
                 ("w", Some(_)) => parsed.width = Some(number()?),
                 ("h", Some(_)) => parsed.height = Some(number()?),
-                ("lang", Some("fr")) => parsed.french = Some(true),
-                ("lang", Some("en")) => parsed.french = Some(false),
+                ("lang", Some(code)) => parsed.language = Some(Language::from_code(code).ok_or_else(unknown)?),
                 ("theme", Some("dark")) => parsed.dark = Some(true),
                 ("theme", Some("light")) => parsed.dark = Some(false),
                 ("style", Some("mica")) => parsed.style = Some(Style::Mica),
@@ -79,6 +80,10 @@ impl Arguments {
                 ("demo", Some("update")) => {
                     parsed.demo = Some(None);
                     parsed.demo_update = true;
+                }
+                ("demo", Some("download")) => {
+                    parsed.demo = Some(Some(Tab::GitHub));
+                    parsed.demo_download = true;
                 }
                 ("demo", Some("dock")) => {
                     parsed.demo = Some(None);
@@ -145,7 +150,7 @@ mod tests {
         assert_eq!(parsed.server.as_deref(), Some("srv.example:3390"));
         assert_eq!((parsed.width, parsed.height), (Some(1280), Some(720)));
         assert!(parsed.admin && parsed.prompt && !parsed.full_screen);
-        assert_eq!(parsed.french, Some(false));
+        assert_eq!(parsed.language, Some(Language::English));
 
         let parsed = parse("/edit office.rdp").unwrap();
         assert!(parsed.edit);
@@ -161,7 +166,7 @@ mod tests {
             "/w:wide",
             "/h:70000",
             "/f:1",
-            "/lang:de",
+            "/lang:xx",
             "a.rdp b.rdp",
             "/demo:other",
         ] {
@@ -175,6 +180,7 @@ mod tests {
         assert_eq!(parse("--demo").unwrap().demo, Some(None));
         assert!(!parse("--demo").unwrap().demo_stats && parse("--demo:stats").unwrap().demo_stats);
         assert!(parse("--demo:update").unwrap().demo_update);
+        assert!(parse("--demo:download").unwrap().demo_download);
         assert!(parse("--demo:dock").unwrap().demo_dock);
         assert!(parse("--demo").unwrap().stands_alone() && !parse("a.rdp /edit").unwrap().stands_alone());
         assert_eq!(parse("--demo:github").unwrap().demo, Some(Some(Tab::GitHub)));

@@ -1,20 +1,22 @@
-//! Two languages, chosen once from Windows. Texts stay next to the widget that shows them:
-//! `tr("Connexion", "Connect")`.
+//! The language of the texts. They stay next to the widget that shows them: `tr("Connexion", "Connect")`.
 
-use std::sync::OnceLock;
+pub use win::i18n::{Language, choose, chosen, language, of_windows, tr};
 
-static FRENCH: OnceLock<bool> = OnceLock::new();
-
-pub fn tr(french: &'static str, english: &'static str) -> &'static str {
-    if is_french() { french } else { english }
+/// For the few layouts of `mstsc` that leave more room to longer texts: every language but English.
+pub fn is_long() -> bool {
+    language() != Language::English
 }
 
-/// For the few layouts that depend on the length of the texts.
-pub fn is_french() -> bool {
-    *FRENCH.get_or_init(win::locale::is_french)
+/// With the decimal comma of the language.
+pub fn decimal(number: String) -> String {
+    if language() == Language::English {
+        number
+    } else {
+        number.replace('.', ",")
+    }
 }
 
-/// Forces a language, for `--lang` and tests. Only the first call, before any [`tr`], counts.
+/// For tests and examples, whatever Windows speaks.
 pub fn set_french(french: bool) {
-    let _ = FRENCH.set(french);
+    choose(Some(if french { Language::French } else { Language::English }));
 }

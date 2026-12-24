@@ -55,24 +55,42 @@ pub struct Line {
 
 impl Line {
     pub fn new(text: &str, window: &Window) -> Self {
-        let run = TextRun {
-            len: text.len(),
-            font: font(theme::font()),
+        Self::with_bold(text, &[], window)
+    }
+
+    /// `bold`: byte ranges, in order.
+    fn with_bold(text: &str, bold: &[Range<usize>], window: &Window) -> Self {
+        let run = |len: usize, weight: FontWeight| TextRun {
+            len,
+            font: Font {
+                weight,
+                ..font(theme::font())
+            },
             color: black(),
             background_color: None,
             underline: None,
             strikethrough: None,
         };
+        let mut runs = Vec::with_capacity(2 * bold.len() + 1);
+        let mut end = 0;
+        for range in bold {
+            runs.push(run(range.start - end, FontWeight::NORMAL));
+            runs.push(run(range.len(), FontWeight::BOLD));
+            end = range.end;
+        }
+        runs.push(run(text.len() - end, FontWeight::NORMAL));
+        runs.retain(|run| run.len > 0);
         let layout =
             window
                 .text_system()
-                .layout_line(SharedString::from(text.to_owned()), theme::text_size(), &[run], None);
+                .layout_line(SharedString::from(text.to_owned()), theme::text_size(), &runs, None);
         let mut x = px(0.);
         let mut stops = Vec::with_capacity(text.len() + 1);
         for (index, character) in text.char_indices() {
             stops.push((index, x));
-            // The Rusty style keeps the widths of its font.
-            let advance = gdi_advance(character).filter(|_| !theme::is_rusty());
+            // The Rusty style keeps the widths of its font, and the table has none for bold characters.
+            let is_bold = bold.iter().any(|range| range.contains(&index));
+            let advance = gdi_advance(character).filter(|_| !theme::is_rusty() && !is_bold);
             x += advance.map_or_else(
                 || layout.x_for_index(index + character.len_utf8()) - layout.x_for_index(index),
                 px,
@@ -153,8 +171,29 @@ pub fn parse_label(label: &str) -> (String, Option<usize>) {
     (text, access)
 }
 
+/// Where a text names the kinds of files, `.rdp` and `.rrdp`.
+pub fn file_kinds(text: &str) -> Vec<Range<usize>> {
+    let mut found: Vec<_> = [".rdp", ".rrdp"]
+        .into_iter()
+        .flat_map(|kind| text.match_indices(kind))
+        .map(|(start, kind)| start..start + kind.len())
+        .collect();
+    found.sort_by_key(|range| range.start);
+    found
+}
+
+/// The parts of `ranges` that are in `line`, counted from its start.
+fn within(ranges: &[Range<usize>], line: &Range<usize>) -> Vec<Range<usize>> {
+    ranges
+        .iter()
+        .map(|range| range.start.max(line.start)..range.end.min(line.end))
+        .filter(|range| !range.is_empty())
+        .map(|range| range.start - line.start..range.end - line.start)
+        .collect()
+}
+
 /// The byte ranges of the lines `text` takes in `width`, without the spaces around the breaks.
-fn wrap(text: &str, width: Pixels, measure: impl Fn(&str) -> Pixels) -> Vec<Range<usize>> {
+fn wrap(text: &str, width: Pixels, measure: impl Fn(Range<usize>) -> Pixels) -> Vec<Range<usize>> {
     let mut lines = Vec::new();
     let mut start = 0;
     for hard_line in text.split('\n') {
@@ -162,7 +201,7 @@ fn wrap(text: &str, width: Pixels, measure: impl Fn(&str) -> Pixels) -> Vec<Rang
         let mut end = start;
         for (offset, _) in hard_line.match_indices(' ').chain([(hard_line.len(), "")]) {
             let next = hard_end - hard_line.len() + offset;
-            if end > start && measure(&text[start..next]) > width {
+            if end > start && measure(start..next) > width {
                 lines.push(start..end);
                 start = end + 1;
             }
@@ -183,6 +222,7 @@ pub struct Paragraph {
     color: Hsla,
     align: TextAlign,
     underlined: Option<usize>,
+    bold: Vec<Range<usize>>,
     links: Vec<(Range<usize>, Option<LinkArea>)>,
 }
 
@@ -193,6 +233,7 @@ impl Paragraph {
             color: color.into(),
             align: TextAlign::Left,
             underlined: None,
+            bold: Vec::new(),
             links: Vec::new(),
         }
     }
@@ -205,6 +246,12 @@ impl Paragraph {
     /// Underlines the character at this byte offset.
     pub fn underlined(mut self, index: Option<usize>) -> Self {
         self.underlined = index;
+        self
+    }
+
+    /// Byte ranges, in order.
+    pub fn bold(mut self, ranges: Vec<Range<usize>>) -> Self {
+        self.bold = ranges;
         self
     }
 
@@ -239,18 +286,19 @@ impl Element for Paragraph {
         window: &mut Window,
         _: &mut App,
     ) -> (LayoutId, ()) {
-        let text = self.text.clone();
+        let (text, bold) = (self.text.clone(), self.bold.clone());
         let layout = window.request_measured_layout(Style::default(), move |known, available, window, _| {
             let width = known.width.unwrap_or(match available.width {
                 AvailableSpace::Definite(width) => width,
                 AvailableSpace::MinContent => theme::dp(0.),
                 AvailableSpace::MaxContent => Pixels::MAX,
             });
-            let measure = |part: &str| Line::new(part, window).width();
+            let measure =
+                |part: Range<usize>| Line::with_bold(&text[part.clone()], &within(&bold, &part), window).width();
             let lines = wrap(&text, width, measure);
             let widest = lines
                 .iter()
-                .map(|range| measure(&text[range.clone()]))
+                .map(|range| measure(range.clone()))
                 .max()
                 .unwrap_or_default();
             size(
@@ -272,12 +320,12 @@ impl Element for Paragraph {
     ) -> Self::PrepaintState {
         // A rounding error in the layout must not wrap a line that was measured to fit.
         let ranges = wrap(&self.text, bounds.size.width + theme::dp(0.5), |part| {
-            Line::new(part, window).width()
+            Line::with_bold(&self.text[part.clone()], &within(&self.bold, &part), window).width()
         });
         let mut top = bounds.origin.y;
         let mut lines = Vec::with_capacity(ranges.len());
         for range in ranges {
-            let line = Line::new(&self.text[range.clone()], window);
+            let line = Line::with_bold(&self.text[range.clone()], &within(&self.bold, &range), window);
             let slack = bounds.size.width - line.width();
             let left = match self.align {
                 TextAlign::Left => theme::dp(0.),
@@ -350,11 +398,11 @@ impl Element for Paragraph {
 
 #[cfg(test)]
 mod tests {
-    use super::{gdi_advance, parse_label, wrap};
+    use super::{file_kinds, gdi_advance, parse_label, within, wrap};
     use gpui_kit::px;
 
     fn lines(text: &str, width: f32) -> Vec<&str> {
-        let measure = |part: &str| px(part.chars().filter_map(gdi_advance).sum());
+        let measure = |part: std::ops::Range<usize>| px(text[part].chars().filter_map(gdi_advance).sum());
         wrap(text, px(width), measure)
             .into_iter()
             .map(|range| &text[range])
@@ -366,6 +414,16 @@ mod tests {
         assert_eq!(parse_label("Or&dinateur"), ("Ordinateur".into(), Some(2)));
         assert_eq!(parse_label("Son && image"), ("Son & image".into(), None));
         assert_eq!(parse_label("Aide"), ("Aide".into(), None));
+    }
+
+    #[test]
+    fn kinds_of_files_are_found_in_each_line() {
+        let text = "un .rdp ou\nun .rrdp";
+        let found = file_kinds(text);
+        assert_eq!(found, [3..7, 14..19]);
+        assert_eq!(within(&found, &(0..10)).first(), Some(&(3..7)));
+        assert_eq!(within(&found, &(11..19)).first(), Some(&(3..8)));
+        assert!(file_kinds("RDP").is_empty());
     }
 
     /// The references break this text there, in the 300 pixels of its Win32 control.

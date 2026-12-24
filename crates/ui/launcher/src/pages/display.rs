@@ -13,7 +13,7 @@ use super::{group, page, paragraph, picture};
 use crate::{
     Launcher,
     layout::{place, x, y},
-    sign_in::if_french,
+    sign_in::if_long,
 };
 
 const DEPTHS: [ColorDepth; 4] = [
@@ -45,7 +45,7 @@ impl Launcher {
                 format!("{width} {} {height} {}", tr("par", "by"), tr("pixels", "pixels"))
             }
         };
-        let label_bounds = if_french((73, 57, 78, 10), (47, 57, 125, 10));
+        let label_bounds = if_long((73, 57, 78, 10), (47, 57, 125, 10));
 
         page()
             .child(group(
@@ -54,7 +54,7 @@ impl Launcher {
             ))
             .child(picture(13, 16, Icon::DisplayConfig, window))
             .child(place(
-                (43, 16, if_french(203, 194), 16),
+                (43, 16, if_long(203, 194), 16),
                 label(
                     tr(
                         "Choisissez la &taille de votre Bureau à distance. Déplacez le curseur à l’extrême droite pour \

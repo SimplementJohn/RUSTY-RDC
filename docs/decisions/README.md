@@ -30,3 +30,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0014](0014-actions-on-the-remote-computer.md) | Actions on the remote computer |
 | [0015](0015-two-kinds-of-files.md) | Two kinds of files, and the user chooses |
 | [0016](0016-pinned-charts.md) | Charts that stay on the screen |
+| [0017](0017-languages.md) | More languages than two |
