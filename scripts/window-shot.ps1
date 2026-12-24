@@ -22,6 +22,7 @@ Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
 public static class Shot {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr deviceContext, uint flags);
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool repaint);
@@ -38,6 +39,8 @@ public static class Shot {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
 }
 '@
+# Per monitor: else Windows gives smaller sizes on a scaled monitor, and the picture is cut.
+[void][Shot]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $startInfo = @{ FilePath = $Exe; PassThru = $true }
 if ($Arguments -ne "") { $startInfo.ArgumentList = $Arguments }
 $process = Start-Process @startInfo
