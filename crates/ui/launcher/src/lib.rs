@@ -53,7 +53,14 @@ pub enum UpdateState {
     Latest,
     /// There is one, which this program cannot install itself: the button opens its page.
     Available(SharedString),
-    Downloading(SharedString),
+    /// Then it is checked and installed, which takes a moment more.
+    Downloading {
+        version: SharedString,
+        /// In bytes.
+        received: u64,
+        /// `None` until the server said it.
+        total: Option<u64>,
+    },
     /// Installed: the next start runs it.
     Ready(SharedString),
     CheckFailed,

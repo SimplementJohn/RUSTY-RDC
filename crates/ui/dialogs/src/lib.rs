@@ -79,6 +79,8 @@ pub struct GroupAnswer {
 /// The kind of file a saved server goes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
+    /// One `.rrdp` for this many servers.
+    Every(usize),
     /// `.rrdp`, with its name and its look.
     Rusty,
     /// `.rdp`, the settings alone.
@@ -145,12 +147,13 @@ pub fn group(
     );
 }
 
-pub fn format(owner: isize, done: Done<Format>, cx: &mut App) {
+/// The first of `choices` is the recommended one.
+pub fn format(owner: isize, choices: Vec<Format>, done: Done<Format>, cx: &mut App) {
     open(
         Closer::new(owner, done),
-        tr("Enregistrer un serveur", "Save a server"),
+        tr("Enregistrer sous", "Save As"),
         format::WIDTH,
-        move |closer, _, _| format::FormatForm::new(closer),
+        move |closer, _, _| format::FormatForm::new(choices, closer),
         cx,
     );
 }

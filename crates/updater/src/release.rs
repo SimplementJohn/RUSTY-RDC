@@ -1,4 +1,4 @@
-use std::io::Read;
+use std::io::{self, Read};
 use std::time::Duration;
 
 use reqwest::blocking::{Client, Response};
@@ -44,13 +44,38 @@ fn client() -> Result<Client, Error> {
         .build()?)
 }
 
-fn read(response: Response, limit: u64) -> Result<Vec<u8>, Error> {
+/// What arrived so far, and the size of the whole file if the server says it.
+pub type Progress<'a> = &'a dyn Fn(u64, Option<u64>);
+
+/// Tells how much was read.
+struct Told<'a, R> {
+    from: R,
+    received: u64,
+    total: Option<u64>,
+    progress: Progress<'a>,
+}
+
+impl<R: Read> Read for Told<'_, R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let count = self.from.read(buffer)?;
+        self.received += count as u64;
+        (self.progress)(self.received, self.total);
+        Ok(count)
+    }
+}
+
+fn read(response: Response, limit: u64, progress: Progress) -> Result<Vec<u8>, Error> {
+    let response = response.error_for_status()?;
     let mut bytes = Vec::new();
-    response
-        .error_for_status()?
-        .take(limit + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| Error::Feed(error.to_string()))?;
+    Told {
+        received: 0,
+        total: response.content_length(),
+        progress,
+        from: response,
+    }
+    .take(limit + 1)
+    .read_to_end(&mut bytes)
+    .map_err(|error| Error::Feed(error.to_string()))?;
     if bytes.len() as u64 > limit {
         return Err(Error::Feed("the file is too large".into()));
     }
@@ -66,7 +91,7 @@ pub fn check(running: &str) -> Result<Option<Release>, Error> {
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
     }
-    newer(running, &read(response, MAX_TEXT)?)
+    newer(running, &read(response, MAX_TEXT, &|_, _| ())?)
 }
 
 fn newer(running: &str, feed: &[u8]) -> Result<Option<Release>, Error> {
@@ -93,12 +118,12 @@ fn newer(running: &str, feed: &[u8]) -> Result<Option<Release>, Error> {
     }))
 }
 
-/// The new program, only once its signature is verified.
-pub fn download(release: &Release) -> Result<Vec<u8>, Error> {
+/// The new program, only once its signature is verified. `progress` is about the program, not its signature.
+pub fn download(release: &Release, progress: Progress) -> Result<Vec<u8>, Error> {
     let client = client()?;
-    let signature = read(client.get(&release.signature).send()?, MAX_TEXT)?;
+    let signature = read(client.get(&release.signature).send()?, MAX_TEXT, &|_, _| ())?;
     let signature = String::from_utf8(signature).map_err(|_| Error::Signature)?;
-    let program = read(client.get(&release.program).send()?, MAX_PROGRAM)?;
+    let program = read(client.get(&release.program).send()?, MAX_PROGRAM, progress)?;
     signature::verify(PUBLIC_KEY, &release.version, ARCH, &program, &signature)?;
     Ok(program)
 }
@@ -120,6 +145,25 @@ mod tests {
     fn names(version: &str) -> [String; 2] {
         let name = format!("rusty-rdc-{version}-windows-{ARCH}.exe");
         [name.clone(), format!("{name}.sig")]
+    }
+
+    #[test]
+    fn the_progress_ends_with_the_file() {
+        let told = std::cell::RefCell::new(Vec::new());
+        let file = vec![7; 100_000];
+        let mut bytes = Vec::new();
+        Told {
+            from: file.as_slice(),
+            received: 0,
+            total: Some(100_000),
+            progress: &|received, total| told.borrow_mut().push((received, total)),
+        }
+        .read_to_end(&mut bytes)
+        .unwrap();
+        assert_eq!(bytes, file);
+        let told = told.borrow();
+        assert!(told.len() > 1 && told.is_sorted());
+        assert_eq!(told.last(), Some(&(100_000, Some(100_000))));
     }
 
     #[test]

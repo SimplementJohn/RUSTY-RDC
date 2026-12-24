@@ -3,7 +3,7 @@
 use std::{path::PathBuf, time::Instant};
 
 use credentials::Kind;
-use dialogs::{AudioChoice, ResourceChoice, SignInAnswer};
+use dialogs::{AudioChoice, Format, ResourceChoice, SignInAnswer};
 use dock::Dock;
 use gpui_kit::*;
 use launcher::{Card, Environment, Launcher, LauncherEvent, Tab, UpdateState, Updates};
@@ -194,6 +194,9 @@ impl Client {
                 self.updates.state = UpdateState::Ready("9.9.9".into());
             }
             self.open_launcher(tab, None, cx);
+            if self.arguments.demo_download {
+                self.show_demo_download(cx);
+            }
             if self.arguments.demo_dock {
                 self.show_demo_dock(cx);
             }
@@ -750,10 +753,46 @@ impl Client {
                 document: self.current_document(&self.settings(cx)),
                 ..editing.server.clone()
             };
-            return self.write_server_file(server, cx);
+            return self.write_server_file(server, true, cx);
         }
+        let (extra, count) = self.savable(cx);
+        if count < 2 {
+            return self.save_computer_as(cx);
+        }
+        // One `.rdp` file cannot hold them: the user may mean all of them.
+        let done = answer(cx, move |this: &mut Self, format: Option<Format>, cx| match format {
+            Some(Format::Every(_)) => this.make_group_with(extra, cx),
+            Some(_) => {
+                let title = tr("Enregistrer sous", "Save As");
+                let chosen = win::dialogs::save_for_windows(this.owner(), title, this.file.clone());
+                this.save_to_chosen(chosen, cx);
+            }
+            None => {}
+        });
+        dialogs::format(self.owner(), vec![Format::Every(count), Format::Windows], done, cx);
+    }
+
+    /// The computer of the tabs if it is not a saved server, and how many there are with those.
+    pub(crate) fn savable(&self, cx: &App) -> (Option<rdpfile::Server>, usize) {
+        let settings = self.settings(cx);
+        let saved = |card: &Card| same_address(card.server.address(), &settings.address);
+        let is_new = !settings.address.trim().is_empty() && !self.cards.iter().any(saved);
+        let extra = is_new.then(|| rdpfile::Server::new(self.current_document(&settings)));
+        let count = self.cards.len() + usize::from(is_new);
+        (extra, count)
+    }
+
+    fn save_computer_as(&mut self, cx: &mut Context<Self>) {
         let title = tr("Enregistrer sous", "Save As");
         let chosen = win::dialogs::save_rdp(self.owner(), title, self.file.clone());
+        self.save_to_chosen(chosen, cx);
+    }
+
+    fn save_to_chosen(
+        &mut self,
+        chosen: impl Future<Output = win::Result<Option<PathBuf>>> + 'static,
+        cx: &mut Context<Self>,
+    ) {
         self.with_chosen_file(chosen, cx, |this, path, cx| {
             this.file = Some(path);
             this.save(cx);

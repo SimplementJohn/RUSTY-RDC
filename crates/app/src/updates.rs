@@ -1,6 +1,9 @@
 //! Updates and the look of the windows: what the GitHub tab changes.
 
-use std::time::{Duration, Instant};
+use std::{
+    sync::{Arc, Mutex, PoisonError},
+    time::{Duration, Instant},
+};
 
 use dock::Dock;
 use gpui_kit::*;
@@ -12,6 +15,7 @@ use updater::{Paths, Release};
 use crate::client::Client;
 
 const AUTOMATIC: &str = "automatic-updates";
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 /// Nobody touches the mouse or the keyboard any more: the window may close and come back.
 const QUIET: Duration = Duration::from_secs(15);
@@ -129,7 +133,7 @@ impl Client {
     pub(crate) fn check_for_updates(&mut self, cx: &mut Context<Self>) {
         let busy = matches!(
             self.updates.state,
-            UpdateState::Checking | UpdateState::Downloading(_) | UpdateState::Ready(_)
+            UpdateState::Checking | UpdateState::Downloading { .. } | UpdateState::Ready(_)
         );
         if busy || self.arguments.demo.is_some() {
             return;
@@ -153,12 +157,18 @@ impl Client {
                 Ok(None) => Found::Nothing,
                 Ok(Some(release)) if can_install => {
                     let version = release.version.to_string().into();
-                    _ = this.update(cx, |this, cx| {
-                        if !proposes {
-                            this.set_update_state(UpdateState::Downloading(version), cx);
-                        }
+                    let arrived = Arc::new(Mutex::new((0, None)));
+                    let _shown = (!proposes).then(|| {
+                        let (this, arrived) = (this.clone(), arrived.clone());
+                        // Stops when it goes, before the next state is shown.
+                        cx.spawn(async move |cx| show_download(&this, version, &arrived, cx).await)
                     });
-                    cx.background_executor().spawn(async move { install(release) }).await
+                    let work = cx.background_executor().spawn(async move {
+                        install(release, &|received, total| {
+                            *arrived.lock().unwrap_or_else(PoisonError::into_inner) = (received, total);
+                        })
+                    });
+                    work.await
                 }
                 Ok(Some(release)) => Found::ToDownload(release),
                 Err(error) => {
@@ -181,6 +191,30 @@ impl Client {
                 this.set_update_state(state, cx);
                 this.restart_when_quiet(cx);
             });
+        })
+        .detach();
+    }
+
+    /// `--demo:download`: a made-up download, from the check to the end.
+    pub(crate) fn show_demo_download(&self, cx: &mut Context<Self>) {
+        const TOTAL: u64 = 38_200_000;
+        cx.spawn(async move |this, cx| {
+            let mut states = vec![(UpdateState::Checking, 1500)];
+            states.extend((0..=60).map(|step| {
+                let state = UpdateState::Downloading {
+                    version: "9.9.9".into(),
+                    received: TOTAL * step / 60,
+                    total: Some(TOTAL),
+                };
+                (state, 100)
+            }));
+            states.push((UpdateState::Ready("9.9.9".into()), 0));
+            for (state, wait) in states {
+                if this.update(cx, |this, cx| this.set_update_state(state, cx)).is_err() {
+                    break;
+                }
+                cx.background_executor().timer(Duration::from_millis(wait)).await;
+            }
         })
         .detach();
     }
@@ -260,8 +294,33 @@ impl Client {
     }
 }
 
-fn install(release: Release) -> Found {
-    let installed = updater::download(&release).and_then(|program| Ok(updater::install(&Paths::current()?, &program)?));
+/// What arrived, and the size of the whole.
+type Arrived = Mutex<(u64, Option<u64>)>;
+
+/// Often enough for a bar that glides.
+async fn show_download(this: &WeakEntity<Client>, version: SharedString, arrived: &Arrived, cx: &mut AsyncApp) {
+    loop {
+        let (received, total) = *arrived.lock().unwrap_or_else(PoisonError::into_inner);
+        let state = UpdateState::Downloading {
+            version: version.clone(),
+            received,
+            total,
+        };
+        let shown = this.update(cx, |this, cx| {
+            if this.updates.state != state {
+                this.set_update_state(state, cx);
+            }
+        });
+        if shown.is_err() {
+            break;
+        }
+        cx.background_executor().timer(PROGRESS_EVERY).await;
+    }
+}
+
+fn install(release: Release, progress: updater::Progress) -> Found {
+    let installed =
+        updater::download(&release, progress).and_then(|program| Ok(updater::install(&Paths::current()?, &program)?));
     match installed {
         Ok(()) => {
             log::info!("version {} is installed for the next start", release.version);

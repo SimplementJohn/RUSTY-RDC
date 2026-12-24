@@ -47,7 +47,7 @@ The program has no Authenticode signature yet: Windows may show "Windows protect
 
 Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, the settings to an `.rdp` file that `mstsc` can open.
 
-Right-click a server and choose **Save as a file...** to take it with you. Two kinds of file:
+Right-click a server and choose **Save as a file...** to take it with you, or **Save As...** in the General tab to put all your servers in one file. Two kinds of file:
 
 ![The choice between the two kinds of file](docs/images/format.png)
 
@@ -186,7 +186,7 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/lang:fr`, `/lang:en` | Language of the interface |
 | `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
 | `/style:mica`, `/style:original`, `/style:rusty` | Style for this run |
-| `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel, `--demo:update` a new version |
+| `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel, `--demo:update` a new version, `--demo:download` one on its way |
 | `/edit <file.rdp>` | Open the file in the launcher |
 | `/l` | List the monitors |
 | `/?` | Help |
@@ -298,7 +298,7 @@ RUSTY-RDC connects to the computers you ask for, pings them once a second while 
 > **État : tout début.** Le logiciel n'est testé pour l'instant qu'avec son propre petit serveur RDP local. Il n'a **pas encore été vérifié avec de vrais ordinateurs Windows**. Gardez `mstsc` sous la main.
 
 - **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Pour le garder, cliquez sur « Installer... » dans l'onglet GitHub : menu Démarrer, désinstallation depuis les Paramètres, sans droits d'administrateur. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
-- **Fichiers** : une fois installé, les fichiers `.rrdp` s'ouvrent avec RUSTY-RDC et portent son icône. Ils contiennent un ordinateur, comme un `.rdp`, ou un groupe. Pour les `.rdp`, Windows vous laisse choisir vous-même : bouton « Associer les .rdp... » dans l'onglet GitHub, qui explique quoi choisir. Clic droit sur un serveur, « Enregistrer en fichier... » : `.rrdp` garde nom, couleur, logo et étiquettes, `.rdp` reste lisible par Windows.
+- **Fichiers** : une fois installé, les fichiers `.rrdp` s'ouvrent avec RUSTY-RDC et portent son icône. Ils contiennent un ordinateur, comme un `.rdp`, ou un groupe. Pour les `.rdp`, Windows vous laisse choisir vous-même : bouton « Associer les .rdp... » dans l'onglet GitHub, qui explique quoi choisir. « Enregistrer sous... » dans l'onglet Général propose un seul `.rrdp` avec tous vos serveurs. Clic droit sur un serveur, « Enregistrer en fichier... » : `.rrdp` garde nom, couleur, logo et étiquettes, `.rdp` reste lisible par Windows.
 - **Serveurs** : enregistrez chaque ordinateur avec un nom, une couleur, un logo ou votre image, et ses identifiants. Un clic connecte. Tapez pour chercher, glissez pour ranger, clic droit pour le reste.
 - **Groupes** : « Créer un groupe... » met plusieurs serveurs dans un seul fichier `.rrdp`, avec leurs couleurs et leurs logos. Un double-clic les connecte tous et remplit le dock. Jamais de mot de passe dans le fichier. Pour le modifier : clic droit sur le fichier, « Configurer avec RUSTY-RDC » (sous Windows 11, dans « Afficher plus d'options »).
 - **Importer** : les listes de RDCMan et mRemoteNG, et vos fichiers `.rdp`, avec un aperçu avant d'enregistrer. Les dossiers deviennent des étiquettes. Les mots de passe ne sont jamais lus.

@@ -258,12 +258,13 @@ impl Client {
 
     pub(crate) fn export_server(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(card) = self.card(id) {
-            self.write_server_file(card.server, cx);
+            self.write_server_file(card.server, false, cx);
         }
     }
 
     /// `mstsc` has no place for a name or a logo: the user chooses between a file with them, and one it reads.
-    pub(crate) fn write_server_file(&mut self, server: Server, cx: &mut Context<Self>) {
+    /// `or_every`: or one file with every saved server.
+    pub(crate) fn write_server_file(&mut self, server: Server, or_every: bool, cx: &mut Context<Self>) {
         // Neither kind of file could be opened again.
         if server.address().trim().is_empty() {
             let text = tr(
@@ -277,6 +278,7 @@ impl Client {
             let owner = this.owner();
             let title = tr("Enregistrer le serveur", "Save the server");
             match format {
+                Format::Every(_) => this.make_group(cx),
                 Format::Rusty => {
                     let suggested = Some(dialogs::file_name(server.title(), "rrdp").into());
                     let chosen = win::dialogs::save_group(owner, title, suggested);
@@ -295,7 +297,11 @@ impl Client {
                 }
             }
         });
-        dialogs::format(self.owner(), done, cx);
+        let mut choices = vec![Format::Rusty, Format::Windows];
+        if or_every && self.cards.len() > 1 {
+            choices.insert(0, Format::Every(self.cards.len()));
+        }
+        dialogs::format(self.owner(), choices, done, cx);
     }
 
     /// A group of one: the only file with a name, a colour and a logo.

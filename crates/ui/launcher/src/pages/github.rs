@@ -2,10 +2,10 @@ use std::rc::Rc;
 
 use gpui_kit::*;
 use ui_kit::{
-    i18n::tr,
+    i18n::{is_french, tr},
     icon::logo,
     theme::{self, Appearance, Material, Style},
-    widgets::{Handler, button, checkbox, dropdown, slider, text, text_with_links},
+    widgets::{Handler, button, checkbox, dropdown, progress_bar, slider, text, text_with_links},
 };
 
 use super::{group, page};
@@ -71,7 +71,7 @@ impl Launcher {
                     cx,
                 ),
             ))
-            .child(place((10, 90, 137, 24), text(self.update_status(), theme::text())))
+            .children(self.update_progress(window, cx))
             .child(place((150, 95, 95, 14), self.update_button(window, cx)))
             .children(self.appearance_group(window, cx))
     }
@@ -163,6 +163,27 @@ impl Launcher {
         )
     }
 
+    /// The state in words, and a bar while something goes on.
+    fn update_progress(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
+        let status = text(self.update_status(), theme::text());
+        let (share, detail) = match &self.updates.state {
+            UpdateState::Checking => (None, None),
+            UpdateState::Downloading { received, total, .. } => {
+                let share = total
+                    .filter(|total| *total > 0)
+                    .map(|total| *received as f32 / total as f32);
+                (share, amount(*received, *total))
+            }
+            _ => return vec![place((10, 90, 137, 24), status)],
+        };
+        let detail = detail.map(|detail| place((10, 106, 137, 8), text(detail, theme::disabled_text())));
+        let bar = progress_bar("update-progress", share, window, cx);
+        [place((10, 90, 137, 8), status), place((10, 101, 132, 4), bar)]
+            .into_iter()
+            .chain(detail)
+            .collect()
+    }
+
     fn update_status(&self) -> SharedString {
         let with = |french, english, version: &SharedString| tr(french, english).replace("{}", version).into();
         match &self.updates.state {
@@ -176,7 +197,14 @@ impl Launcher {
             UpdateState::Available(version) => {
                 with("La version {} est disponible.", "Version {} is available.", version)
             }
-            UpdateState::Downloading(version) => with(
+            UpdateState::Downloading {
+                version,
+                received,
+                total,
+            } if Some(*received) == *total => {
+                with("Installation de la version {}...", "Installing version {}...", version)
+            }
+            UpdateState::Downloading { version, .. } => with(
                 "Téléchargement de la version {}...",
                 "Downloading version {}...",
                 version,
@@ -220,7 +248,7 @@ impl Launcher {
             UpdateState::Ready(_) => (tr("&Redémarrer maintenant", "&Restart now"), true, || {
                 LauncherEvent::Restart
             }),
-            UpdateState::Checking | UpdateState::Downloading(_) => {
+            UpdateState::Checking | UpdateState::Downloading { .. } => {
                 (tr("&Rechercher maintenant", "Check &now"), false, || {
                     LauncherEvent::CheckForUpdates
                 })
@@ -232,5 +260,42 @@ impl Launcher {
             }
         };
         button("update", label, false, enabled, Self::send(cx, event), window, cx)
+    }
+}
+
+/// `12,4 / 38,0 Mo  -  33 %`. Nothing before the first byte.
+fn amount(received: u64, total: Option<u64>) -> Option<String> {
+    let megabytes = |bytes: u64| {
+        let text = format!("{:.1}", bytes as f64 / 1e6);
+        if is_french() { text.replace('.', ",") } else { text }
+    };
+    let unit = tr("Mo", "MB");
+    match total {
+        _ if received == 0 => None,
+        Some(total) if total > 0 => {
+            let percent = (received.min(total) as f64 / total as f64 * 100.) as u32;
+            Some(format!(
+                "{} / {} {unit}  -  {percent} %",
+                megabytes(received),
+                megabytes(total)
+            ))
+        }
+        _ => Some(format!("{} {unit}", megabytes(received))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::amount;
+
+    #[test]
+    fn the_amount_is_readable() {
+        ui_kit::i18n::set_french(true);
+        assert_eq!(amount(0, Some(38_000_000)), None);
+        assert_eq!(
+            amount(12_400_000, Some(38_000_000)).as_deref(),
+            Some("12,4 / 38,0 Mo  -  32 %")
+        );
+        assert_eq!(amount(2_000_000, None).as_deref(), Some("2,0 Mo"));
     }
 }

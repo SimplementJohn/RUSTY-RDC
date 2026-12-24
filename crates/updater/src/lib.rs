@@ -8,7 +8,7 @@ mod release;
 mod signature;
 
 pub use install::{Paths, clean_up, install, restart};
-pub use release::{Release, check, download};
+pub use release::{Progress, Release, check, download};
 
 pub const REPOSITORY_URL: &str = "https://github.com/SimplementJohn/RUSTY-RDC";
 

@@ -35,7 +35,17 @@ fn is_same(saved: &Document, asked: &Document) -> bool {
 
 impl Client {
     pub(crate) fn make_group(&mut self, cx: &mut Context<Self>) {
-        self.group_dialog(Group::default(), None, true, cx);
+        self.make_group_with(None, cx);
+    }
+
+    /// With a computer that is not saved.
+    pub(crate) fn make_group_with(&mut self, extra: Option<Server>, cx: &mut Context<Self>) {
+        let member = |server| Member { server, picture: None };
+        let group = Group {
+            members: extra.map(member).into_iter().collect(),
+            ..Group::default()
+        };
+        self.group_dialog(group, None, true, cx);
     }
 
     pub(crate) fn edit_group(&mut self, group: Group, path: PathBuf, cx: &mut Context<Self>) {
@@ -250,6 +260,26 @@ mod tests {
                 other.set(key, value);
                 assert_eq!(client.saved_server(&other), None, "{key}");
             }
+        });
+    }
+
+    #[gpui_kit::test]
+    fn saving_proposes_every_server_and_the_computer_of_the_tabs(cx: &mut TestAppContext) {
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        client.update(cx, |client, cx| {
+            let card = |address| Card {
+                server: server(address),
+                picture: None,
+            };
+            client.cards = vec![card("a.example"), card("b.example")];
+            assert_eq!(client.savable(cx), (None, 2));
+            client.document = server("A.example").document;
+            assert_eq!(client.savable(cx), (None, 2), "saved already");
+            client.document = server("c.example").document;
+            let (extra, count) = client.savable(cx);
+            assert_eq!((extra.unwrap().address(), count), ("c.example", 3));
+            client.cards.clear();
+            assert_eq!(client.savable(cx).1, 1);
         });
     }
 

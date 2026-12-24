@@ -34,6 +34,8 @@ pub struct Arguments {
     pub demo_stats: bool,
     /// `--demo:update`: as if a new version were ready.
     pub demo_update: bool,
+    /// `--demo:download`: as if a new version were on its way.
+    pub demo_download: bool,
     /// `--demo:dock`: with made-up sessions.
     pub demo_dock: bool,
 }
@@ -79,6 +81,10 @@ impl Arguments {
                 ("demo", Some("update")) => {
                     parsed.demo = Some(None);
                     parsed.demo_update = true;
+                }
+                ("demo", Some("download")) => {
+                    parsed.demo = Some(Some(Tab::GitHub));
+                    parsed.demo_download = true;
                 }
                 ("demo", Some("dock")) => {
                     parsed.demo = Some(None);
@@ -175,6 +181,7 @@ mod tests {
         assert_eq!(parse("--demo").unwrap().demo, Some(None));
         assert!(!parse("--demo").unwrap().demo_stats && parse("--demo:stats").unwrap().demo_stats);
         assert!(parse("--demo:update").unwrap().demo_update);
+        assert!(parse("--demo:download").unwrap().demo_download);
         assert!(parse("--demo:dock").unwrap().demo_dock);
         assert!(parse("--demo").unwrap().stands_alone() && !parse("a.rdp /edit").unwrap().stands_alone());
         assert_eq!(parse("--demo:github").unwrap().demo, Some(Some(Tab::GitHub)));
