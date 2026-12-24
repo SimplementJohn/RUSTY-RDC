@@ -472,3 +472,49 @@ fn dock_server(card: &Card) -> dock::Server {
         face: face(card),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    // Not everything: GPUI has a `test` macro of its own.
+    use gpui_kit::{AppContext, TestAppContext};
+
+    use super::{Arguments, Client};
+
+    #[gpui_kit::test]
+    fn a_later_start_waits_for_the_attempt_in_progress(cx: &mut TestAppContext) {
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        client.update(cx, |client, cx| {
+            client.working = true;
+            let line = |server: &str| vec!["C:\\".into(), format!("/v:{server}"), "/f".into()];
+            client.start_again(line("a.example"), cx);
+            client.start_again(line("b.example"), cx);
+            let asked = client.sessions.waiting.iter().map(|attempt| &attempt.settings);
+            let asked: Vec<_> = asked.map(|settings| settings.address.as_str()).collect();
+            assert_eq!(asked, ["a.example", "b.example"]);
+            // It stays what it was for the main window.
+            assert!(client.arguments.server.is_none());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_file_of_a_later_start_is_in_its_folder_and_asks_first(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("a.rdp"), "full address:s:srv.example\r\n").unwrap();
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        let line = |more: &[&str]| {
+            let folder = folder.path().to_string_lossy().into_owned();
+            let more = more.iter().map(|argument| (*argument).to_owned());
+            std::iter::once(folder).chain(more).collect::<Vec<_>>()
+        };
+        client.update(cx, |client, cx| client.start_again(line(&["a.rdp"]), cx));
+        cx.run_until_parked();
+        assert_eq!(cx.windows().len(), 1, "the question");
+        client.update(cx, |client, cx| {
+            assert!(!client.working && client.sessions.waiting.is_empty());
+            client.start_again(line(&["a.rdp", "/edit"]), cx);
+            assert_eq!(client.file, Some(folder.path().join("a.rdp")));
+            assert_eq!(client.document.str("full address"), Some("srv.example"));
+        });
+    }
+}
