@@ -22,12 +22,13 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | Dark theme | Follows Windows, live. Same layout as the light one. Colours come from `crates/ui/ui-kit/src/theme.rs`, never from a view. |
 | GitHub tab | Version, project links and updates. See `docs/decisions/0006`. |
 | Saved servers | The first tab. Colours and logos are ours, the settings are an `.rdp` file. The original style does not start on it. See `docs/decisions/0010`. |
+| Groups | Several computers in one `.rrdp` file. The question before connecting names every one of them. See `docs/decisions/0012`. |
 | Strip | Above the banner, one at a time, always with a way to close it: a new version, or a computer worth saving. |
 | Several sessions | One program holds them all. The dock at the edge of the main monitor leads from one to another, hides by itself, never takes the keyboard and moves only when Windows allows animations. `Ctrl+Alt+Left` and `Right` do the same. See `docs/decisions/0011`. |
 | Mica style | The default. Layout and sizes of the original one, with the orange of the logo, our icons and Mica behind the windows. |
 | Rusty style | Its own look, chosen in the GitHub tab. Same windows, texts, order and behaviour. |
 | Stats for nerds | Ctrl+Alt+S, or the signal icon. The ping goes only to the computer the user connects to, and only while the panel is open. What cannot be measured says so. See `docs/decisions/0008`. |
-| Installing | From the GitHub tab, for the current user only. `.rrdp` files are ours, with the content of an `.rdp` file. For `.rdp` files we are only offered to the user: never take them from `mstsc`. See `docs/decisions/0009`. |
+| Installing | From the GitHub tab, for the current user only. `.rrdp` files are ours, with the content of an `.rdp` file or a group. For `.rdp` files we are only offered to the user: never take them from `mstsc`. See `docs/decisions/0009`. |
 | Connection bar | It can be dragged to another monitor, and has a button for all monitors. Dragged down, or with a double-click, it makes the session a window, as the title bar of a maximized window does. |
 | Logo | Ours, in the title bar, the taskbar and the banner. |
 | Icons | Our own in the Mica and Rusty styles. The original style reads those of the local `mstsc`, with a plain drawing where there is none. |

@@ -14,7 +14,7 @@ use crate::{
     arguments::Arguments,
     client::{Client, answer, same_address},
     desktop, log_file,
-    sessions::{Open, face},
+    sessions::Open,
     texts,
 };
 
@@ -27,6 +27,8 @@ pub(crate) struct Attempt {
     pub document: Document,
     /// The saved one, when it comes from there.
     pub server: Option<Server>,
+    /// Its place in the open group.
+    pub member: Option<u64>,
     /// A `.rdp` file, which only "Save" changes.
     pub from_file: bool,
     pub flags: Flags,
@@ -69,6 +71,7 @@ impl Client {
         let server = server.filter(|server| same_address(server.address(), &settings.address));
         let attempt = Attempt {
             server: server.cloned(),
+            member: None,
             document: self.current_document(&settings),
             settings,
             // The settings of a saved server are not those of the user either.
@@ -88,6 +91,7 @@ impl Client {
             settings: Settings::from_document(&card.server.document),
             document: card.server.document.clone(),
             server: Some(card.server),
+            member: None,
             from_file: false,
             flags: self.flags,
         };
@@ -117,6 +121,7 @@ impl Client {
         if let Some(server) = &attempt.server {
             log_file::hide(&server.name);
         }
+        self.sessions.attempting = attempt.member;
         self.working = true;
         self.set_busy(true, cx);
         self.find_sign_in(Rc::new(attempt), false, cx);
@@ -125,6 +130,7 @@ impl Client {
     /// The attempt is over: back to the launcher, or the end when there is nothing left.
     pub(crate) fn stop_working(&mut self, cx: &mut Context<Self>) {
         self.working = false;
+        self.sessions.attempting = None;
         self.set_busy(false, cx);
         self.refresh_environment(cx);
         while !self.working
@@ -333,14 +339,17 @@ impl Client {
         log::info!("the session opens");
         self.remember(connection, cx);
         self.hide_launcher(cx);
-        let id = self.sessions.new_id();
+        let member = connection.attempt.member;
+        let id = member.unwrap_or_else(|| self.sessions.new_id());
         connection.id = Some(id);
         let settings = connection.attempt.settings.clone();
         let host = settings.address.clone();
         let server = connection.attempt.server.as_ref();
-        let name = server.map_or(host.as_str(), Server::title).to_owned();
+        let of_group = member.and_then(|id| self.sessions.member(id));
+        let name = of_group.map(|member| &member.server).or(server);
+        let name = name.map_or(host.as_str(), Server::title).to_owned();
         let server = server.map(|server| server.id.clone());
-        let card = server.as_ref().and_then(|id| self.card(id));
+        let face = self.face_of(member, server.as_deref());
         let this = cx.weak_entity();
         let options = session::Options {
             title: format!("{name} - {}", texts::title()).into(),
@@ -349,7 +358,7 @@ impl Client {
             all_monitors: win::monitors::all,
             udp: self.uses_udp(),
             set_udp: self.udp_setter(cx),
-            face: card.as_ref().map(face),
+            face,
             switch: Rc::new({
                 let this = this.clone();
                 move |next, cx| _ = this.update(cx, |this, cx| this.switch_from(id, next, cx))
@@ -404,7 +413,7 @@ impl Client {
             log::warn!("the computer is not remembered: {error}");
         }
         // As mstsc: an open file is only changed by "Save". The same goes for a saved server.
-        if server.is_some() {
+        if server.is_some() || connection.attempt.member.is_some() {
             return;
         }
         if self.has_launcher() {

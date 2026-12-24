@@ -3,11 +3,13 @@
 //! No password ever goes through this crate: [`Document`] never keeps the secret keys.
 
 mod document;
+mod groups;
 mod servers;
 mod settings;
 pub mod store;
 
 pub use document::{Document, ParseError, Value};
+pub use groups::{Group, Member};
 pub use servers::{Logo, Server, without_our_keys};
 pub use settings::{
     AudioCapture, AudioPlayback, AudioQuality, Authentication, ColorDepth, ConnectionSpeed, DisplaySize, Drives,

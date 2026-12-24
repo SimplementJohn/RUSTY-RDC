@@ -171,6 +171,9 @@ impl Launcher {
         }
         if search.is_empty() {
             cards.push(add_card(window, cx));
+            if !self.servers.is_empty() {
+                cards.push(group_card(window, cx));
+            }
         } else {
             cards.push(typed_card(search, found.is_empty(), window, cx));
         }
@@ -377,6 +380,22 @@ fn add_card(window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
     );
     pressable("add-server", content, window, cx)
         .on_click(cx.listener(|_, _, _, cx| cx.emit(LauncherEvent::AddServer)))
+        .into_any_element()
+}
+
+fn group_card(window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
+    let content = face(false).child(sign("≡")).child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .child(line(tr("Créer un groupe...", "Make a group..."), theme::text()))
+            .child(line(
+                tr("Plusieurs dans un .rrdp", "Several in one .rrdp"),
+                theme::disabled_text(),
+            )),
+    );
+    pressable("make-group", content, window, cx)
+        .on_click(cx.listener(|_, _, _, cx| cx.emit(LauncherEvent::MakeGroup)))
         .into_any_element()
 }
 

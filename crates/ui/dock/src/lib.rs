@@ -43,6 +43,8 @@ pub struct Item {
     pub name: SharedString,
     pub address: SharedString,
     pub face: Face,
+    /// `false` for a computer of a group without a session: a click connects.
+    pub open: bool,
     /// `false` while the connection is lost.
     pub connected: bool,
 }
@@ -56,7 +58,7 @@ pub struct Server {
 }
 
 pub enum DockEvent {
-    /// Brings a session to the front.
+    /// Brings a session to the front, or connects.
     Activate(u64),
     Minimize(u64),
     Close(u64),
@@ -693,6 +695,7 @@ impl Dock {
                 .border_2()
                 .border_color(theme::dock())
                 .bg(theme::session_dot(item.connected));
+            let open = item.open;
             let tile = div()
                 .id(("session", id as usize))
                 .absolute()
@@ -700,8 +703,8 @@ impl Dock {
                 .top(px(top))
                 .size(px(side))
                 .child(item.face.tile(side, window))
-                .when(!item.connected, |tile| tile.opacity(0.6))
-                .child(dot)
+                .when(!item.connected, |tile| tile.opacity(if item.open { 0.6 } else { 0.4 }))
+                .children(item.open.then_some(dot))
                 .on_mouse_move(cx.listener(move |this, _, _, cx| this.hover_session(id, cx)))
                 .on_mouse_down(
                     MouseButton::Left,
@@ -717,7 +720,9 @@ impl Dock {
                 )
                 .on_mouse_down(
                     MouseButton::Right,
-                    cx.listener(move |this, _, _, cx| this.set_panel(Some(Panel::Menu(id)), cx)),
+                    cx.listener(move |this, _, _, cx| {
+                        this.set_panel(Some(Panel::Menu { id, open }), cx);
+                    }),
                 )
                 .into_any_element();
             if is_dragged {

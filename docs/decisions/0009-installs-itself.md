@@ -13,7 +13,7 @@ Saved connections have the icon of `mstsc`, and the program is a single `.exe` t
 
 - No separate installer. A button of the GitHub tab copies the program to `%LOCALAPPDATA%\Programs\RUSTY-RDC`, for the current user, and registers it. Its updates go on as before.
 - The program is offered for `.rdp` files, and a button opens the page of the Windows settings where the user can choose it.
-- `.rrdp` is an extension of our own, with the content of an `.rdp` file. It opens with RUSTY-RDC without a choice. "Save As" still proposes `.rdp` first, because `mstsc` opens it.
+- `.rrdp` is an extension of our own, with the content of an `.rdp` file, or a group of computers (ADR 0012). It opens with RUSTY-RDC without a choice. "Save As" still proposes `.rdp` first, because `mstsc` opens it.
 - "Uninstall" in the Windows settings runs `rusty-rdc.exe /uninstall`. The settings, connection files and sign-ins of the user stay.
 
 ## Consequences

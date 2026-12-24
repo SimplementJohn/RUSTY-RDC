@@ -99,6 +99,8 @@ pub enum LauncherEvent {
     /// Every id, in the new order.
     OrderServers(Vec<String>),
     AddServer,
+    /// Several servers in one file.
+    MakeGroup,
     /// Saves the computer of [`Launcher::set_offer`].
     KeepServer,
     /// Back from the settings of a saved server, without saving them.

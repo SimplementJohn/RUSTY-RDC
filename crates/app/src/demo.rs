@@ -35,16 +35,17 @@ pub fn environment() -> Environment {
     }
 }
 
-/// Some of the cards, connected.
+/// Some of the cards, connected but for the last one.
 pub fn sessions(cards: &[Card]) -> Vec<Item> {
     (1..)
-        .zip(cards.iter().take(4))
+        .zip(cards.iter().take(5))
         .map(|(id, card)| Item {
             id,
             name: card.server.title().to_owned().into(),
             address: card.server.address().to_owned().into(),
             face: face(card),
-            connected: id != 3,
+            open: id != 5,
+            connected: id != 3 && id != 5,
         })
         .collect()
 }

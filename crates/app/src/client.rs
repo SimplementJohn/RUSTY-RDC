@@ -7,7 +7,7 @@ use dialogs::{AudioChoice, ResourceChoice, SignInAnswer};
 use dock::Dock;
 use gpui_kit::*;
 use launcher::{Card, Environment, Launcher, LauncherEvent, Tab, UpdateState, Updates};
-use rdpfile::{DisplaySize, Document, Settings, Store};
+use rdpfile::{DisplaySize, Document, Group, Settings, Store};
 use ui_kit::i18n::tr;
 use win::{monitors::Monitor, single_instance::Receiver};
 
@@ -214,11 +214,18 @@ impl Client {
         }
         if let Some(path) = self.arguments.file.clone() {
             match read_file(&path) {
-                Ok(document) if !self.arguments.edit => {
+                Ok(File::Group(group)) if !self.arguments.edit => {
+                    return self.ask_about_group(group, self.flags, cx);
+                }
+                Ok(File::Group(group)) => {
+                    self.open_launcher(servers::first_tab(&self.cards), None, cx);
+                    return self.edit_group(group, path, cx);
+                }
+                Ok(File::One(document)) if !self.arguments.edit => {
                     let arguments = self.arguments.clone();
                     return self.ask_about_file(document, &arguments, cx);
                 }
-                Ok(document) => {
+                Ok(File::One(document)) => {
                     self.document = document;
                     self.file = Some(path);
                 }
@@ -546,6 +553,7 @@ impl Client {
                 }
             }
             LauncherEvent::AddServer => self.add_server(cx),
+            LauncherEvent::MakeGroup => self.make_group(cx),
             LauncherEvent::EditServer(id) => {
                 if let Some(card) = self.card(id) {
                     self.edit(card, cx);
@@ -793,7 +801,8 @@ impl Client {
     fn open_file(&mut self, cx: &mut Context<Self>) {
         let chosen = win::dialogs::open_rdp(self.owner(), tr("Ouvrir", "Open"));
         self.with_chosen_file(chosen, cx, |this, path, cx| match read_file(&path) {
-            Ok(document) => this.show_file(document, path, cx),
+            Ok(File::One(document)) => this.show_file(document, path, cx),
+            Ok(File::Group(group)) => this.edit_group(group, path, cx),
             Err(error) => this.tell(&cannot_open(&error), cx),
         });
     }
@@ -815,15 +824,25 @@ pub(crate) fn same_address(a: &str, b: &str) -> bool {
     a.trim().eq_ignore_ascii_case(b.trim())
 }
 
-pub(crate) fn read_file(path: &std::path::Path) -> Result<Document, String> {
-    /// Far more than any `.rdp` file: a wrong file must not fill the memory.
-    const MAX_BYTES: u64 = 1024 * 1024;
+/// What a `.rdp` or `.rrdp` file holds.
+pub(crate) enum File {
+    One(Document),
+    Group(Group),
+}
+
+pub(crate) fn read_file(path: &std::path::Path) -> Result<File, String> {
     let size = std::fs::metadata(path).map_err(|error| error.to_string())?.len();
-    if size > MAX_BYTES {
+    // A wrong file must not fill the memory.
+    if size > Group::MAX_BYTES {
         return Err(tr("Le fichier est trop grand.", "The file is too large.").into());
     }
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
-    Document::from_bytes(&bytes).map_err(|error| error.to_string())
+    let read = if Group::is_group(&bytes) {
+        Group::from_bytes(&bytes).map(File::Group)
+    } else {
+        Document::from_bytes(&bytes).map(File::One)
+    };
+    read.map_err(|error| error.to_string())
 }
 
 pub(crate) fn cannot_open(error: &dyn std::fmt::Display) -> String {
@@ -834,7 +853,7 @@ pub(crate) fn cannot_open(error: &dyn std::fmt::Display) -> String {
     )
 }
 
-fn cannot_save(error: &dyn std::fmt::Display) -> String {
+pub(crate) fn cannot_save(error: &dyn std::fmt::Display) -> String {
     texts::error(
         "Les réglages n’ont pas pu être enregistrés.",
         "The settings could not be saved.",

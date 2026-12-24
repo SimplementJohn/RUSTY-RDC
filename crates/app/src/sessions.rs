@@ -2,11 +2,11 @@
 
 use std::{collections::VecDeque, path::PathBuf, rc::Rc};
 
-use dock::{Dock, DockEvent, Item, Place};
+use dock::{Dock, DockEvent, Item};
 use engine::Failure;
 use gpui_kit::*;
 use launcher::{Card, Tab, UpdateState};
-use rdpfile::{Document, Logo, Settings};
+use rdpfile::{Document, Logo, Server, Settings};
 use session::SessionHandle;
 use tokio::sync::mpsc;
 use ui_kit::{i18n::tr, tile::Face};
@@ -14,7 +14,7 @@ use win::{foreground, single_instance::Receiver};
 
 use crate::{
     arguments::Arguments,
-    client::{Client, answer, cannot_open, read_file},
+    client::{Client, File, answer, cannot_open, read_file},
     connection::{Attempt, Flags},
     demo, texts,
 };
@@ -34,10 +34,23 @@ pub(crate) struct Open {
     pub connected: bool,
 }
 
+/// A computer of an open group. It keeps its place in the dock without a session.
+pub(crate) struct Place {
+    pub id: u64,
+    pub server: Server,
+    pub face: Face,
+    pub flags: Flags,
+}
+
 #[derive(Default)]
 pub(crate) struct Sessions {
     /// In the order of the dock.
     pub open: Vec<Open>,
+    pub group: Vec<Place>,
+    /// The ids of both, as in the dock.
+    order: Vec<u64>,
+    /// The place in the group the attempt in progress is for.
+    pub attempting: Option<u64>,
     last_id: u64,
     /// The one that was in front last.
     active: Option<u64>,
@@ -80,6 +93,27 @@ impl Sessions {
         self.open.iter().position(|open| open.id == id)
     }
 
+    pub fn member(&self, id: u64) -> Option<&Place> {
+        self.group.iter().find(|member| member.id == id)
+    }
+
+    /// The dock and the keyboard go through the sessions in the same order.
+    pub fn sort(&mut self) {
+        let Self { open, group, order, .. } = self;
+        let ids: Vec<u64> = group
+            .iter()
+            .map(|member| member.id)
+            .chain(open.iter().map(|open| open.id))
+            .collect();
+        order.retain(|id| ids.contains(id));
+        for id in ids {
+            if !order.contains(&id) {
+                order.push(id);
+            }
+        }
+        open.sort_by_key(|open| order.iter().position(|id| *id == open.id));
+    }
+
     /// Nothing to wait for.
     pub fn are_over(&self) -> bool {
         self.open.is_empty() && self.notices == 0
@@ -99,7 +133,8 @@ impl Client {
         self.sessions_changed(cx);
     }
 
-    fn sessions_changed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn sessions_changed(&mut self, cx: &mut Context<Self>) {
+        self.sessions.sort();
         let several = self.sessions.open.len() > 1;
         for open in &self.sessions.open {
             open.handle.set_can_switch(several, cx);
@@ -145,6 +180,10 @@ impl Client {
     }
 
     pub(crate) fn after_sessions(&mut self, cx: &mut Context<Self>) {
+        if self.sessions.are_over() && !self.working {
+            self.sessions.group.clear();
+            self.sessions.sort();
+        }
         if self.sessions.restart && self.sessions.are_over() && !self.working {
             self.sessions.restart = false;
             return self.restart(cx);
@@ -185,7 +224,7 @@ impl Client {
         id.is_some()
     }
 
-    fn switch_to(&mut self, id: u64, cx: &mut Context<Self>) {
+    pub(crate) fn switch_to(&mut self, id: u64, cx: &mut Context<Self>) {
         let sessions = &self.sessions;
         let from = sessions.active.and_then(|active| sessions.position(active));
         if let Some(to) = sessions.position(id) {
@@ -247,7 +286,7 @@ impl Client {
             return;
         }
         let place = self.store.as_ref().and_then(|store| store.preference(DOCK));
-        let place = place.map_or_else(Place::default, |place| Place::from_text(&place));
+        let place = place.map_or_else(dock::Place::default, |place| dock::Place::from_text(&place));
         self.sessions.dock = self.new_dock(place, cx);
 
         let (sender, mut changes) = mpsc::unbounded_channel();
@@ -266,7 +305,7 @@ impl Client {
         });
     }
 
-    fn new_dock(&self, place: Place, cx: &mut Context<Self>) -> Option<Entity<Dock>> {
+    fn new_dock(&self, place: dock::Place, cx: &mut Context<Self>) -> Option<Entity<Dock>> {
         let this = cx.weak_entity();
         let preview = Rc::new(move |id, cx: &App| {
             let this = this.upgrade()?;
@@ -284,18 +323,29 @@ impl Client {
         if self.arguments.demo.is_some() {
             return;
         }
-        let items = self
-            .sessions
-            .open
-            .iter()
-            .map(|open| Item {
-                id: open.id,
-                name: open.name.clone().into(),
-                address: open.host.clone().into(),
-                face: self.face_of(open.server.as_deref()),
-                connected: open.connected,
+        let item = |id: &u64| {
+            if let Some(index) = self.sessions.position(*id) {
+                let open = &self.sessions.open[index];
+                return Some(Item {
+                    id: open.id,
+                    name: open.name.clone().into(),
+                    address: open.host.clone().into(),
+                    face: self.face_of(Some(open.id), open.server.as_deref()).unwrap_or_default(),
+                    open: true,
+                    connected: open.connected,
+                });
+            }
+            let member = self.sessions.member(*id)?;
+            Some(Item {
+                id: member.id,
+                name: member.server.title().to_owned().into(),
+                address: member.server.address().to_owned().into(),
+                face: member.face.clone(),
+                open: false,
+                connected: false,
             })
-            .collect();
+        };
+        let items = self.sessions.order.iter().filter_map(item).collect();
         let servers = self.cards.iter().map(dock_server).collect();
         let update = match &self.updates.state {
             UpdateState::Ready(version) => Some(version.clone()),
@@ -319,16 +369,18 @@ impl Client {
         });
     }
 
-    fn face_of(&self, server: Option<&str>) -> Face {
+    /// As the group shows it, else as its card does.
+    pub(crate) fn face_of(&self, member: Option<u64>, server: Option<&str>) -> Option<Face> {
+        let member = member.and_then(|id| self.sessions.member(id));
         let card = server.and_then(|id| self.cards.iter().find(|card| card.server.id == id));
-        card.map(face).unwrap_or_default()
+        member.map(|member| member.face.clone()).or_else(|| card.map(face))
     }
 
     /// `--demo:dock`.
     pub(crate) fn show_demo_dock(&mut self, cx: &mut Context<Self>) {
-        let place = Place {
+        let place = dock::Place {
             pinned: true,
-            ..Place::default()
+            ..dock::Place::default()
         };
         self.sessions.dock = self.new_dock(place, cx);
         self.fill_demo_dock(1, cx);
@@ -359,13 +411,15 @@ impl Client {
             Some(self.sessions.open[index].handle.clone())
         };
         match event {
+            DockEvent::Activate(id) if self.sessions.position(*id).is_none() => self.connect_member(*id, cx),
             DockEvent::Activate(id) => self.switch_to(*id, cx),
             DockEvent::Minimize(id) => _ = handle(id).map(|handle| handle.minimize(cx)),
+            DockEvent::Close(id) if self.sessions.position(*id).is_none() => self.leave_group(*id, cx),
             // Its end comes back here.
             DockEvent::Close(id) => _ = handle(id).map(|handle| cx.defer(move |cx| handle.close(cx))),
             DockEvent::Reorder(ids) => {
-                let place = |open: &Open| ids.iter().position(|id| *id == open.id);
-                self.sessions.open.sort_by_key(|open| place(open).unwrap_or(ids.len()));
+                self.sessions.order.clone_from(ids);
+                self.sessions.sort();
                 self.show_dock(cx);
             }
             DockEvent::Connect(id) => self.connect_server(id, cx),
@@ -415,11 +469,16 @@ impl Client {
         cx.spawn(async move |this, cx| {
             let read = read.await;
             _ = this.update(cx, |this, cx| match read {
-                Ok(document) if arguments.edit => {
+                Ok(File::Group(group)) if arguments.edit => {
+                    this.show_launcher(None, cx);
+                    this.edit_group(group, path, cx);
+                }
+                Ok(File::Group(group)) => this.ask_about_group(group, Flags::of(&arguments), cx),
+                Ok(File::One(document)) if arguments.edit => {
                     this.show_file(document, path, cx);
                     this.show_launcher(Some(Tab::General), cx);
                 }
-                Ok(document) => this.ask_about_file(document, &arguments, cx),
+                Ok(File::One(document)) => this.ask_about_file(document, &arguments, cx),
                 Err(error) => this.tell(&cannot_open(&error), cx),
             });
         })
@@ -438,6 +497,7 @@ impl Client {
                 settings,
                 document,
                 server: None,
+                member: None,
                 from_file: false,
                 flags: Flags::of(arguments),
             };
@@ -457,6 +517,7 @@ impl Client {
             settings: self.settings_for(&document, arguments),
             document,
             server: None,
+            member: None,
             from_file: true,
             flags: Flags::of(arguments),
         };
