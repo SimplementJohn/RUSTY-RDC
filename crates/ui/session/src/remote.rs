@@ -578,7 +578,7 @@ impl Remote {
         } else {
             self.fullscreen = true;
             // The window may have been moved to another monitor meanwhile.
-            let monitor = self.current_monitor();
+            let monitor = self.current_monitor().or(self.windows[0].monitor);
             self.windows[0].monitor = monitor;
             self.options.monitors = monitor.into_iter().collect();
         }
