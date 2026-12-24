@@ -15,12 +15,14 @@ pub const REPOSITORY_URL: &str = "https://github.com/SimplementJohn/RUSTY-RDC";
 /// The Buy Me a Coffee page. `None` until there is one: the GitHub tab then greys the link out.
 pub const DONATION_URL: Option<&str> = None;
 
-/// Base64 of the raw 32-byte Ed25519 public key.
-const PUBLIC_KEY: Option<&str> = option_env!("RUSTY_RDC_UPDATE_PUBLIC_KEY");
+/// What the release workflow signs with has this public half: base64 of the raw 32-byte Ed25519 key. It is not a
+/// secret, and the workflow checks that it is the one it uses.
+const PUBLIC_KEY: &str = "DKVgV7Yu01UIwg6GDQRzPWTyrJ2MNim7FCgsIN62L9o=";
 
-/// Whether this build can install updates, or only point at them.
-pub fn can_install() -> bool {
-    PUBLIC_KEY.is_some_and(|key| !key.is_empty())
+/// Whether the release workflow built this program. A local build only replaces itself once the user installed it: the
+/// output of a compiler is not ours to change.
+pub fn is_official() -> bool {
+    option_env!("RUSTY_RDC_UPDATE_PUBLIC_KEY").is_some_and(|key| !key.is_empty())
 }
 
 #[derive(Debug, thiserror::Error)]

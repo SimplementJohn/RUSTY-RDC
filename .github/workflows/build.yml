@@ -42,7 +42,7 @@ jobs:
       # The exe is all we ship: without this it needs the Visual C++ runtime, which a fresh Windows lacks.
       RUSTFLAGS: -C target-feature=+crt-static
       CMAKE_TOOLCHAIN_FILE: ${{ github.workspace }}/.github/static-crt.cmake
-      # Public half of the update signing key. A build without it reports new versions but installs none.
+      # Public half of the update signing key. It also marks the build as ours: see `is_official` in crates/updater.
       RUSTY_RDC_UPDATE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,7 +134,8 @@ jobs:
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           (umask 077; printf '%s\n' "$RELEASE_SIGNING_KEY" > "$work/key")
-          # The public key is the one compiled into the app, so a mismatched secret fails here.
+          # The app checks with the key in its source, so another variable or secret fails here.
+          grep -qF "\"$PUBLIC_KEY\"" crates/updater/src/lib.rs
           { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; printf '%s' "$PUBLIC_KEY" | base64 -d; } |
             openssl pkey -pubin -inform DER -out "$work/public"
           for arch in x64 arm64; do

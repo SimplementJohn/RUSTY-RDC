@@ -2,9 +2,10 @@
 
 use std::time::{Duration, Instant};
 
+use dock::Dock;
 use gpui_kit::*;
 use launcher::UpdateState;
-use rdpfile::Store;
+use rdpfile::{Settings, Store};
 use ui_kit::theme::{Appearance, Material, Style};
 use updater::{Paths, Release};
 
@@ -12,6 +13,10 @@ use crate::client::Client;
 
 const AUTOMATIC: &str = "automatic-updates";
 const FIRST_CHECK: Duration = Duration::from_secs(5);
+/// Nobody touches the mouse or the keyboard any more: the window may close and come back.
+const QUIET: Duration = Duration::from_secs(15);
+/// The preference with the last version the program restarted for by itself.
+const RESTARTED: &str = "restarted-for";
 const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 /// After a session, when the last check is older.
 const AFTER_SESSION: Duration = Duration::from_secs(60 * 60);
@@ -74,7 +79,7 @@ pub fn are_automatic(store: &Store) -> bool {
 
 enum Found {
     Nothing,
-    /// This build has no key, so the user downloads it.
+    /// A local build that is not installed: the user downloads it.
     ToDownload(Release),
     Installed(Release),
     NotInstalled(Release),
@@ -138,6 +143,7 @@ impl Client {
         if !proposes {
             self.set_update_state(UpdateState::Checking, cx);
         }
+        let can_install = updater::is_official() || self.updates.installed;
         cx.spawn(async move |this, cx| {
             let found = cx
                 .background_executor()
@@ -145,7 +151,7 @@ impl Client {
                 .await;
             let state = match found {
                 Ok(None) => Found::Nothing,
-                Ok(Some(release)) if updater::can_install() => {
+                Ok(Some(release)) if can_install => {
                     let version = release.version.to_string().into();
                     _ = this.update(cx, |this, cx| {
                         if !proposes {
@@ -171,7 +177,10 @@ impl Client {
                 Found::Installed(release) => UpdateState::Ready(release.version.to_string().into()),
                 Found::NotInstalled(release) => UpdateState::InstallFailed(release.version.to_string().into()),
             };
-            _ = this.update(cx, |this, cx| this.set_update_state(state, cx));
+            _ = this.update(cx, |this, cx| {
+                this.set_update_state(state, cx);
+                this.restart_when_quiet(cx);
+            });
         })
         .detach();
     }
@@ -179,6 +188,62 @@ impl Client {
     fn set_update_state(&mut self, state: UpdateState, cx: &mut Context<Self>) {
         self.updates.state = state;
         self.show_updates(cx);
+    }
+
+    /// Goes on to the new version by itself, at a moment when the user loses nothing and sees little of it.
+    fn restart_when_quiet(&self, cx: &mut Context<Self>) {
+        let UpdateState::Ready(version) = self.updates.state.clone() else {
+            return;
+        };
+        // Once for each version: a new one that does not start well must not go round in circles.
+        let done = self.store.as_ref().and_then(|store| store.preference(RESTARTED));
+        if done.as_deref() == Some(version.as_ref()) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(QUIET / 5).await;
+                let goes_on = this.update(cx, |this, cx| {
+                    if !this.updates.automatic || win::foreground::idle() < QUIET || !this.can_restart_unasked(cx) {
+                        return true;
+                    }
+                    let noted = this
+                        .store
+                        .as_ref()
+                        .map(|store| store.set_preference(RESTARTED, &version));
+                    if matches!(noted, Some(Ok(()))) {
+                        log::info!("restarting for version {version}");
+                        this.restart(cx);
+                    }
+                    false
+                });
+                if !goes_on.unwrap_or(false) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Nothing is open but the main window, and what it shows comes back.
+    fn can_restart_unasked(&self, cx: &App) -> bool {
+        let windows = cx.windows();
+        let others = windows.iter().filter(|window| window.downcast::<Dock>().is_none());
+        if self.working || !self.sessions.are_over() || !self.has_launcher() || others.count() != 1 {
+            return false;
+        }
+        if self.file.is_some() || self.editing.is_some() || self.offer.is_some() {
+            return false;
+        }
+        let Some(Ok(saved)) = self.store.as_ref().map(Store::load) else {
+            return false;
+        };
+        let (mut shown, saved) = (self.settings(cx), Settings::from_document(&saved));
+        // The program may have found the name by itself.
+        if shown.username == self.suggested_username {
+            shown.username.clone_from(&saved.username);
+        }
+        shown == saved
     }
 
     /// Never during a session.

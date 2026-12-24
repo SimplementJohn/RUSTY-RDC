@@ -1,12 +1,13 @@
 //! Which window the user works with.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use windows::Win32::{
     Foundation::HWND,
-    System::Threading::GetCurrentProcessId,
+    System::{SystemInformation::GetTickCount, Threading::GetCurrentProcessId},
     UI::{
         Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent},
+        Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
         WindowsAndMessaging::{
             EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, GetForegroundWindow,
             GetWindowThreadProcessId, IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow, WINEVENT_OUTOFCONTEXT,
@@ -65,6 +66,22 @@ unsafe extern "system" fn event(_: HWINEVENTHOOK, event: u32, _: HWND, _: i32, _
     if let Some(changed) = changed {
         changed();
     }
+}
+
+/// How long ago the user last touched the mouse or the keyboard, in any program.
+pub fn idle() -> Duration {
+    let mut last = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `cbSize` is set. Both times are milliseconds that start again from 0 after 49 days.
+    let elapsed = unsafe {
+        if !GetLastInputInfo(&mut last).as_bool() {
+            return Duration::ZERO;
+        }
+        GetTickCount().wrapping_sub(last.dwTime)
+    };
+    Duration::from_millis(elapsed.into())
 }
 
 /// The window in front, 0 when there is none.
