@@ -3,7 +3,7 @@
 # Usage: powershell -ExecutionPolicy Bypass -File window-shot.ps1 -Exe C:\x\rusty-rdc.exe -Out C:\x\shot.png [-Arguments "--demo"] [-WaitSeconds 6] [-Width 720 -Height 640] [-Keys "^k","plat"] [-PostKeys DOWN,ENTER]
 # -Keys are SendKeys strings sent to the focused window before the shot.
 # -AllWindows composes every visible top-level window of the process (dialogs, connection bar) onto a primary-screen canvas.
-# -PostKeys (UP, DOWN, ENTER, TAB, ESC, BACK or characters) go straight to the window as messages, no foreground needed.
+# -PostKeys (UP, DOWN, ENTER, TAB, ESC, BACK, F2 or characters) go straight to the window as messages, no foreground needed.
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
     [Parameter(Mandatory = $true)][string]$Out,
@@ -58,7 +58,7 @@ if ($Keys.Count -gt 0) {
     foreach ($key in $Keys) { [System.Windows.Forms.SendKeys]::SendWait($key); Start-Sleep -Milliseconds 400 }
     Start-Sleep -Seconds 1
 }
-$virtualKeys = @{ UP = 0x26; DOWN = 0x28; ENTER = 0x0D; TAB = 0x09; ESC = 0x1B; BACK = 0x08 }
+$virtualKeys = @{ UP = 0x26; DOWN = 0x28; ENTER = 0x0D; TAB = 0x09; ESC = 0x1B; F2 = 0x71; BACK = 0x08 }
 foreach ($key in ($PostKeys | ForEach-Object { $_ -split ',' })) {
     if ($virtualKeys.ContainsKey($key)) {
         [void][Shot]::PostMessage($process.MainWindowHandle, 0x100, [IntPtr]$virtualKeys[$key], [IntPtr]0x01000001)

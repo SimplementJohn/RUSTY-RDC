@@ -1,20 +1,22 @@
 //! The launcher window, and one connection at a time: sign-in, progress, certificate, session, and back.
 
-use std::{path::PathBuf, rc::Rc};
+use std::{path::PathBuf, rc::Rc, time::Instant};
 
 use credentials::Kind;
 use dialogs::{AudioChoice, Progress, ResourceChoice, SignInAnswer};
 use engine::{CertificateInfo, CertificateReply, Event, Events, Failure, FailureKind, Request, Session, SignIn};
 use gpui_kit::*;
-use launcher::{Environment, Launcher, LauncherEvent, Tab, Updates};
-use rdpfile::{DisplaySize, Document, GatewayUsage, Settings, Store};
+use launcher::{Card, Environment, Launcher, LauncherEvent, Tab, UpdateState, Updates};
+use rdpfile::{DisplaySize, Document, GatewayUsage, Server, Settings, Store};
 use session::SessionHandle;
 use ui_kit::i18n::tr;
 use win::monitors::Monitor;
 
 use crate::{
     arguments::{Arguments, BadArgument},
-    demo, desktop, install, log_file, texts, updates,
+    demo, desktop, install, log_file,
+    servers::{self, Editing},
+    texts, updates,
 };
 
 /// The name of the preference.
@@ -26,9 +28,16 @@ pub struct Client {
     pub(crate) store: Option<Store>,
     pub(crate) updates: Updates,
     /// What was loaded, with the keys the launcher does not show.
-    document: Document,
+    pub(crate) document: Document,
     /// The `.rdp` file "Save" writes to. `None`: our own settings.
-    file: Option<PathBuf>,
+    pub(crate) file: Option<PathBuf>,
+    /// The saved servers, in the order of the user.
+    pub(crate) cards: Vec<Card>,
+    /// Instead of the file: a saved server.
+    pub(crate) editing: Option<Editing>,
+    /// The settings of a computer that worked and is not saved.
+    pub(crate) offer: Option<Document>,
+    pub(crate) last_check: Option<Instant>,
     /// `None` when the program was started to connect at once.
     launcher: Option<OpenLauncher>,
     /// The user name we wrote into the launcher ourselves: another computer may replace it.
@@ -56,6 +65,8 @@ impl Global for Running {}
 struct Attempt {
     settings: Settings,
     document: Document,
+    /// The saved one, when it comes from there.
+    server: Option<Server>,
 }
 
 /// Sign-ins to keep once the server accepted them.
@@ -67,7 +78,21 @@ struct ToSave {
 
 impl Client {
     pub fn start(arguments: Arguments, problem: Option<BadArgument>, store: Option<Store>, cx: &mut App) {
-        let client = cx.new(|_| Self {
+        let client = cx.new(|_| Self::new(arguments, store));
+        cx.on_window_closed({
+            let client = client.downgrade();
+            move |cx, _| {
+                _ = client.update(cx, |client, cx| client.quit_when_done(cx));
+            }
+        })
+        .detach();
+        client.update(cx, |client, cx| client.open_first_window(problem, cx));
+        cx.set_global(Running { _client: client });
+    }
+
+    /// Without a window.
+    pub(crate) fn new(arguments: Arguments, store: Option<Store>) -> Self {
+        Self {
             updates: Updates {
                 version: updates::version_and_architecture().into(),
                 automatic: store.as_ref().is_none_or(updates::are_automatic),
@@ -79,20 +104,15 @@ impl Client {
             store,
             document: Document::default(),
             file: None,
+            cards: Vec::new(),
+            editing: None,
+            offer: None,
+            last_check: None,
             launcher: None,
             suggested_username: String::new(),
             working: false,
             gateway_refused: false,
-        });
-        cx.on_window_closed({
-            let client = client.downgrade();
-            move |cx, _| {
-                _ = client.update(cx, |client, cx| client.quit_when_done(cx));
-            }
-        })
-        .detach();
-        client.update(cx, |client, cx| client.open_first_window(problem, cx));
-        cx.set_global(Running { _client: client });
+        }
     }
 
     fn quit_when_done(&mut self, cx: &mut Context<Self>) {
@@ -124,6 +144,7 @@ impl Client {
             self.follow_updates(cx);
         }
 
+        self.reload_servers(cx);
         let mut warning = None;
         if self.arguments.demo_stats {
             session::open_stats_demo(texts::title().into(), cx);
@@ -132,6 +153,9 @@ impl Client {
         }
         if let Some(tab) = self.arguments.demo {
             self.document = demo::document();
+            if self.arguments.demo_update {
+                self.updates.state = UpdateState::Ready("9.9.9".into());
+            }
             return self.open_launcher(tab, None, cx);
         }
         if let Some(path) = self.arguments.file.clone() {
@@ -163,7 +187,12 @@ impl Client {
         if self.arguments.server.is_some() {
             return self.connect(cx);
         }
-        self.open_launcher(self.arguments.edit.then_some(Tab::General), warning, cx);
+        let tab = if self.arguments.edit {
+            Some(Tab::General)
+        } else {
+            servers::first_tab(&self.cards)
+        };
+        self.open_launcher(tab, warning, cx);
     }
 
     /// The settings of the document, with those of the command line on top.
@@ -197,6 +226,7 @@ impl Client {
         }
         let environment = self.environment(&settings.address);
         let updates = self.updates.clone();
+        let cards = self.cards.clone();
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, Launcher::window_size(false), cx)),
             titlebar: Some(TitlebarOptions {
@@ -212,6 +242,7 @@ impl Client {
             cx.new(|cx| {
                 let mut launcher = Launcher::new(settings, environment, window, cx);
                 launcher.set_updates(updates, cx);
+                launcher.set_servers(cards, cx);
                 launcher
             })
         });
@@ -224,8 +255,8 @@ impl Client {
                     return;
                 }
             };
-            let size = Launcher::window_size(false);
-            let Ok((hwnd, width, height)) = window.update(cx, |_, window, _| {
+            let Ok((hwnd, width, height)) = window.update(cx, |_, window, cx| {
+                let size = view.read(cx).size();
                 let physical = |length: Pixels| (length.as_f32() * window.scale_factor()).round() as u32;
                 (win::window::hwnd(window), physical(size.width), physical(size.height))
             }) else {
@@ -265,14 +296,14 @@ impl Client {
         dialogs::message(self.owner(), texts::title(), text, Box::new(|_, _| {}), cx);
     }
 
-    fn settings(&self, cx: &App) -> Settings {
+    pub(crate) fn settings(&self, cx: &App) -> Settings {
         match &self.launcher {
             Some(launcher) => launcher.view.read(cx).settings().clone(),
             None => self.first_settings(),
         }
     }
 
-    fn set_settings(&self, settings: Settings, cx: &mut Context<Self>) {
+    pub(crate) fn set_settings(&self, settings: Settings, cx: &mut Context<Self>) {
         let Some(launcher) = &self.launcher else { return };
         let view = launcher.view.clone();
         _ = launcher.window.update(cx, |_, window, cx| {
@@ -299,6 +330,35 @@ impl Client {
         }
     }
 
+    pub(crate) fn show_servers(&self, cx: &mut Context<Self>) {
+        if let Some(launcher) = &self.launcher {
+            let cards = self.cards.clone();
+            launcher.view.update(cx, |view, cx| view.set_servers(cards, cx));
+        }
+    }
+
+    pub(crate) fn show_editing(&self, name: Option<SharedString>, cx: &mut Context<Self>) {
+        if let Some(launcher) = &self.launcher {
+            launcher.view.update(cx, |view, cx| view.set_editing(name, cx));
+        }
+    }
+
+    pub(crate) fn show_offer(&self, cx: &mut Context<Self>) {
+        if let Some(launcher) = &self.launcher {
+            let address = self.offer.as_ref().and_then(|document| document.str("full address"));
+            let address = address.map(|address| address.to_owned().into());
+            launcher.view.update(cx, |view, cx| view.set_offer(address, cx));
+        }
+    }
+
+    pub(crate) fn show_tab(&self, tab: Tab, cx: &mut Context<Self>) {
+        let Some(launcher) = &self.launcher else { return };
+        let view = launcher.view.clone();
+        _ = launcher.window.update(cx, |_, window, cx| {
+            view.update(cx, |view, cx| view.show_options(Some(tab), window, cx));
+        });
+    }
+
     fn environment(&self, address: &str) -> Environment {
         if self.arguments.demo.is_some() {
             return demo::environment();
@@ -312,12 +372,15 @@ impl Client {
         }
         Environment {
             recent,
-            has_saved_sign_in: matches!(credentials::load(Kind::Server, address), Ok(Some(_))),
+            has_saved_sign_in: {
+                let (kind, host) = self.sign_in_place(address);
+                matches!(credentials::load(kind, &host), Ok(Some(_)))
+            },
             sizes: desktop::window_sizes(self.monitor()),
         }
     }
 
-    fn refresh_environment(&self, cx: &mut Context<Self>) {
+    pub(crate) fn refresh_environment(&self, cx: &mut Context<Self>) {
         if let Some(launcher) = &self.launcher {
             let environment = self.environment(&self.settings(cx).address);
             launcher
@@ -383,14 +446,28 @@ impl Client {
                     log::warn!("the look is not saved: {error}");
                 }
             }
+            LauncherEvent::AddServer => self.add_server(cx),
+            LauncherEvent::EditServer(id) => {
+                if let Some(card) = self.card(id) {
+                    self.edit(card, cx);
+                }
+            }
             // Everything below reads or changes something of this computer.
-            _ if demo => self.tell(
-                tr(
-                    "Ceci est une démonstration : rien n’est enregistré et aucune connexion n’est établie.",
-                    "This is a demonstration: nothing is saved and no connection is made.",
-                ),
-                cx,
-            ),
+            _ if demo => self.tell(texts::demo(), cx),
+            LauncherEvent::ConnectTo(address) => {
+                // Not with the settings of a server that is being changed, and not into them.
+                self.leave_server(cx);
+                self.change_settings(|settings| settings.address.clone_from(address), cx);
+                self.address_changed(address, cx);
+                self.connect(cx);
+            }
+            LauncherEvent::ConnectServer(id) => self.connect_server(id, cx),
+            LauncherEvent::DuplicateServer(id) => self.duplicate_server(id, cx),
+            LauncherEvent::ExportServer(id) => self.export_server(id, cx),
+            LauncherEvent::DeleteServer(id) => self.delete_server(id, cx),
+            LauncherEvent::OrderServers(ids) => self.order_servers(ids, cx),
+            LauncherEvent::KeepServer => self.keep_server(cx),
+            LauncherEvent::LeaveServer => self.leave_server(cx),
             LauncherEvent::OpenLogs => match log_file::folder() {
                 Some(folder) => win::process::open_folder(folder),
                 None => self.tell(tr("Aucun journal n’a pu être créé.", "No log could be created."), cx),
@@ -419,12 +496,20 @@ impl Client {
         self.refresh_environment(cx);
     }
 
+    /// Where the sign-in of the tabs is saved.
+    fn sign_in_place(&self, address: &str) -> (Kind, String) {
+        match &self.editing {
+            Some(editing) => (Kind::Saved, editing.server.id.clone()),
+            None => (Kind::Server, address.to_owned()),
+        }
+    }
+
     fn edit_sign_in(&mut self, cx: &mut Context<Self>) {
         let settings = self.settings(cx);
-        let host = settings.address.clone();
+        let (kind, host) = self.sign_in_place(&settings.address);
         let done = answer(cx, move |this: &mut Self, given: Option<SignInAnswer>, cx| {
             let Some(given) = given else { return };
-            let saved = credentials::save(Kind::Server, &host, &given.sign_in.username, &given.sign_in.password);
+            let saved = credentials::save(kind, &host, &given.sign_in.username, &given.sign_in.password);
             if let Err(error) = saved {
                 this.tell(&cannot_save_sign_in(&error), cx);
             }
@@ -436,12 +521,12 @@ impl Client {
     }
 
     fn delete_sign_in(&mut self, cx: &mut Context<Self>) {
-        let host = self.settings(cx).address;
+        let (kind, host) = self.sign_in_place(&self.settings(cx).address);
         let done = answer(cx, move |this: &mut Self, yes: Option<()>, cx| {
             if yes.is_none() {
                 return;
             }
-            if let Err(error) = credentials::delete(Kind::Server, &host) {
+            if let Err(error) = credentials::delete(kind, &host) {
                 let text = texts::error(
                     "Les informations d’identification n’ont pas pu être supprimées.",
                     "The credentials could not be deleted.",
@@ -529,6 +614,9 @@ impl Client {
 
     fn save(&mut self, cx: &mut Context<Self>) {
         let document = self.current_document(&self.settings(cx));
+        if self.editing.is_some() {
+            return self.save_editing(document, cx);
+        }
         let saved = match (&self.file, &self.store) {
             (Some(file), _) => std::fs::write(file, document.to_bytes()).map_err(|error| error.to_string()),
             (None, Some(store)) => store.save(&document).map_err(|error| error.to_string()),
@@ -544,13 +632,21 @@ impl Client {
         let title = tr("Enregistrer sous", "Save As");
         let chosen = win::dialogs::save_rdp(self.owner(), title, self.file.clone());
         self.with_chosen_file(chosen, cx, |this, path, cx| {
+            if this.editing.is_some() {
+                // A copy: "Save" goes on writing to the saved server.
+                let document = rdpfile::without_our_keys(&this.current_document(&this.settings(cx)));
+                if let Err(error) = std::fs::write(path, document.to_bytes()) {
+                    this.tell(&cannot_save(&error), cx);
+                }
+                return;
+            }
             this.file = Some(path);
             this.save(cx);
         });
     }
 
     /// `working` meanwhile: no second dialog, no connection, and the program outlives its window until the answer.
-    fn with_chosen_file(
+    pub(crate) fn with_chosen_file(
         &mut self,
         chosen: impl Future<Output = win::Result<Option<PathBuf>>> + 'static,
         cx: &mut Context<Self>,
@@ -588,6 +684,8 @@ impl Client {
         self.with_chosen_file(chosen, cx, |this, path, cx| match read_file(&path) {
             Ok(document) => {
                 let settings = Settings::from_document(&document);
+                this.editing = None;
+                this.show_editing(None, cx);
                 this.document = document;
                 this.file = Some(path);
                 this.suggested_username.clear();
@@ -611,20 +709,45 @@ impl Client {
     }
 
     fn connect(&mut self, cx: &mut Context<Self>) {
+        let settings = self.settings(cx);
+        // At another address it is not that server any more, and its password must not go there.
+        let server = self.editing.as_ref().map(|editing| &editing.server);
+        let server = server.filter(|server| same_address(server.address(), &settings.address));
+        let attempt = Attempt {
+            server: server.cloned(),
+            document: self.current_document(&settings),
+            settings,
+        };
+        self.try_to_connect(attempt, cx);
+    }
+
+    fn connect_server(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(card) = self.card(id) else { return };
+        let attempt = Attempt {
+            settings: Settings::from_document(&card.server.document),
+            document: card.server.document.clone(),
+            server: Some(card.server),
+        };
+        self.try_to_connect(attempt, cx);
+    }
+
+    fn try_to_connect(&mut self, attempt: Attempt, cx: &mut Context<Self>) {
         if self.working {
             return;
         }
-        let settings = self.settings(cx);
+        let settings = &attempt.settings;
         if settings.address.trim().is_empty() {
             return self.tell(&texts::request_error(&engine::RequestError::NoAddress), cx);
         }
         for name in [&settings.address, &settings.username, &settings.gateway.host] {
             log_file::hide(name);
         }
+        if let Some(server) = &attempt.server {
+            log_file::hide(&server.name);
+        }
         self.working = true;
         self.set_busy(true, cx);
-        let document = self.current_document(&settings);
-        self.find_sign_in(Rc::new(Attempt { settings, document }), false, cx);
+        self.find_sign_in(Rc::new(attempt), false, cx);
     }
 
     /// Back to the launcher, or the end when there is none.
@@ -640,11 +763,14 @@ impl Client {
     fn find_sign_in(&mut self, attempt: Rc<Attempt>, refused: bool, cx: &mut Context<Self>) {
         let settings = &attempt.settings;
         if !refused && !settings.always_ask_credentials && !self.arguments.prompt {
-            let saved = credentials::load(Kind::Server, &settings.address).ok().flatten();
             let wanted = &settings.username;
             // Another name than the saved one is a choice of the user.
-            if let Some(saved) = saved.filter(|saved| wanted.is_empty() || wanted.eq_ignore_ascii_case(&saved.username))
-            {
+            let load = |kind, host: &str| {
+                let saved = credentials::load(kind, host).ok().flatten();
+                saved.filter(|saved| wanted.is_empty() || wanted.eq_ignore_ascii_case(&saved.username))
+            };
+            let of_server = attempt.server.as_ref().and_then(|server| load(Kind::Saved, &server.id));
+            if let Some(saved) = of_server.or_else(|| load(Kind::Server, &settings.address)) {
                 let sign_in = SignIn {
                     username: saved.username,
                     password: saved.password,
@@ -829,8 +955,13 @@ impl Client {
                 .detach();
         }
         let settings = connection.attempt.settings.clone();
+        let host = settings.address.clone();
+        let name = match &connection.attempt.server {
+            Some(server) => server.title(),
+            None => &host,
+        };
         let options = session::Options {
-            title: format!("{} - {}", settings.address, texts::title()).into(),
+            title: format!("{name} - {}", texts::title()).into(),
             settings,
             monitors: std::mem::take(&mut connection.monitors),
             all_monitors: win::monitors::all,
@@ -839,7 +970,7 @@ impl Client {
         };
         let this = cx.weak_entity();
         let ended = Box::new(move |failure, cx: &mut App| {
-            _ = this.update(cx, |this, cx| this.session_ended(failure, cx));
+            _ = this.update(cx, |this, cx| this.session_ended(&host, failure, cx));
         });
         session::open(connection.session.clone(), options, ended, cx)
     }
@@ -851,8 +982,13 @@ impl Client {
             return;
         }
         let settings = &connection.attempt.settings;
+        let server = connection.attempt.server.as_ref();
+        if let (Some(server), Some(sign_in)) = (server, &to_save.server) {
+            self.remember_username(&server.id, &sign_in.username, cx);
+        }
+        let (kind, host) = server.map_or((Kind::Server, &settings.address), |server| (Kind::Saved, &server.id));
         for (kind, host, sign_in) in [
-            (Kind::Server, &settings.address, to_save.server),
+            (kind, host, to_save.server),
             (Kind::Gateway, &settings.gateway.host, to_save.gateway),
         ] {
             if let Some(sign_in) = sign_in
@@ -865,7 +1001,14 @@ impl Client {
         if let Err(error) = store.add_recent(&settings.address, &connection.username) {
             log::warn!("the computer is not remembered: {error}");
         }
-        // As mstsc: an open file is only changed by "Save".
+        // As mstsc: an open file is only changed by "Save". The same goes for a saved server.
+        if server.is_some() {
+            return;
+        }
+        if self.launcher.is_some() {
+            self.offer_to_keep(connection.attempt.document.clone(), &connection.username, cx);
+        }
+        let Some(store) = &self.store else { return };
         if self.file.is_none() {
             let mut settings = settings.clone();
             settings.username.clone_from(&connection.username);
@@ -881,14 +1024,14 @@ impl Client {
         }
     }
 
-    fn session_ended(&mut self, failure: Option<Failure>, cx: &mut Context<Self>) {
-        let host = self.settings(cx).address;
+    fn session_ended(&mut self, host: &str, failure: Option<Failure>, cx: &mut Context<Self>) {
         let hwnd = self.owner();
         if hwnd != 0 {
             cx.spawn(async move |_, _| win::window::set_visible(hwnd, true))
                 .detach();
         }
-        self.finish(&host, failure, cx);
+        self.check_again_after_session(cx);
+        self.finish(host, failure, cx);
     }
 
     /// Before the session window opened.
@@ -969,6 +1112,11 @@ pub(crate) fn answer<T: 'static>(
     Box::new(move |given, cx| {
         _ = client.update(cx, |client, cx| then(client, given, cx));
     })
+}
+
+/// Case does not matter to a computer name.
+pub(crate) fn same_address(a: &str, b: &str) -> bool {
+    a.trim().eq_ignore_ascii_case(b.trim())
 }
 
 fn read_file(path: &std::path::Path) -> Result<Document, String> {

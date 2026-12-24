@@ -5,4 +5,5 @@ pub mod icon;
 mod keys;
 mod text;
 pub mod theme;
+pub mod tile;
 pub mod widgets;

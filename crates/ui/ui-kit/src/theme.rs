@@ -351,6 +351,24 @@ roles! {
     /// Under the content of a group box. The classic one is only a line.
     card: 0xf9f9f9, 0x1c1c1e; rgba(0xffffff99), rgba(0xffffff0d)
         => rgba(0xffffff80), rgba(0xffffff0a);
+    /// The strip at the top of the main window, and its main button.
+    notice: 0x0063b1, 0x1f5f99; rgba(0x202020ff), rgba(0x383838ff)
+        => rgb(0xb04a18), rgb(0x8f3f17);
+    on_notice: 0xffffff, 0xffffff; rgba(0xffffffff), rgba(0xffffffff);
+    notice_button: 0xffffff, 0xffffff; rgba(0xffffffff), rgba(0xffffffff);
+    on_notice_button: 0x003e6f, 0x003e6f; rgba(0x202020ff), rgba(0x202020ff)
+        => rgb(0x7a2f0c), rgb(0x7a2f0c);
+}
+
+/// How many colours a saved server can have.
+pub const SERVER_COLORS: u8 = 10;
+
+/// White reads on each of them. Their order is saved: never change it.
+pub fn server_color(index: u8) -> Rgba {
+    const COLORS: [u32; SERVER_COLORS as usize] = [
+        0xc4531c, 0xc42b1c, 0xb83280, 0x7c4dcc, 0x4a5fd0, 0x1f6fc0, 0x0f7b7b, 0x2e7d32, 0x8a6100, 0x5b6470,
+    ];
+    rgb(COLORS[usize::from(index % SERVER_COLORS)])
 }
 
 /// The "Stats for nerds" panel, over the remote picture: nearly opaque, or the text would be hard to read.
@@ -485,12 +503,22 @@ mod tests {
                 ("accent", on_accent(), accent()),
                 ("link", link(), over(card(), face())),
                 ("bar", on_bar(), bar()),
+                ("notice", on_notice(), notice()),
+                ("notice button", on_notice_button(), notice_button()),
                 ("disabled", disabled_text(), over(card(), face())),
             ] {
                 let ratio = contrast(over(front, back), back);
                 // The selection of Windows itself is a hair below.
                 assert!(ratio >= 4.3, "{name}, {style:?}, dark: {dark}, {ratio}");
             }
+        }
+    }
+
+    #[test]
+    fn a_white_logo_shows_on_every_server_colour() {
+        for index in 0..SERVER_COLORS {
+            let ratio = contrast(rgb(0xffffff), server_color(index));
+            assert!(ratio >= 4.3, "{index}: {ratio}");
         }
     }
 }

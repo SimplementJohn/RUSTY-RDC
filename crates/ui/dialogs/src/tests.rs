@@ -15,7 +15,8 @@ use windows::{
 };
 
 use super::{
-    AudioChoice, Done, ResourceChoice, audio, certificate, confirm, gateway, message, progress, resources, sign_in,
+    AudioChoice, Done, PasswordChange, ResourceChoice, audio, certificate, confirm, gateway, message, progress,
+    resources, server, sign_in,
 };
 
 /// A real, invisible window: the dialogs disable it.
@@ -268,4 +269,43 @@ fn a_gateway_without_a_name_is_refused(cx: &mut TestAppContext) {
     assert_eq!(answer.host, "gw.example");
     assert_eq!(answer.usage, GatewayUsage::Use { bypass_local: true });
     assert_eq!(answer.logon, GatewayLogon::SmartCard);
+}
+
+#[gpui_kit::test]
+fn a_server_is_filled_in_with_the_keyboard(cx: &mut TestAppContext) {
+    let new = rdpfile::Server::new(rdpfile::Document::default());
+    let (answers, mut window) = show(cx, |done, cx| server(0, new, None, false, done, cx));
+    // Without an address there is nothing to save.
+    window.simulate_input("Paie");
+    window.simulate_keystrokes("enter");
+    assert!(answers.borrow().is_empty());
+    window.simulate_input("srv.example");
+    window.simulate_keystrokes("tab tab");
+    window.simulate_input("not-a-password");
+    // A password needs a user name: the focus goes there.
+    window.simulate_keystrokes("enter");
+    assert!(answers.borrow().is_empty());
+    window.simulate_input("alice");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(
+        (answer.server.title(), answer.server.address()),
+        ("Paie", "srv.example")
+    );
+    assert_eq!(answer.server.document.str("username"), Some("alice"));
+    assert!(!answer.more && answer.picture.is_none());
+    assert!(!format!("{answer:?}").contains("not-a-password"));
+    assert!(matches!(answer.password, PasswordChange::Replace(password) if *password == "not-a-password"));
+}
+
+#[gpui_kit::test]
+fn an_untouched_password_is_kept(cx: &mut TestAppContext) {
+    let mut known = rdpfile::Server::new(rdpfile::Document::default());
+    known
+        .document
+        .set("full address", rdpfile::Value::Str("srv.example".into()));
+    let (answers, mut window) = show(cx, |done, cx| server(0, known, None, true, done, cx));
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert!(matches!(answer.password, PasswordChange::Keep));
 }

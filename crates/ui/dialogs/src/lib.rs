@@ -11,14 +11,16 @@ mod native;
 mod parts;
 mod progress;
 mod resources;
+mod server;
 mod sign_in;
 mod usage;
 
 use engine::{CertificateInfo, CertificateReply, Failure, SignIn};
 use gpui_kit::*;
-use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway};
+use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, Server};
 use tokio::sync::oneshot;
-use ui_kit::i18n::tr;
+use ui_kit::{i18n::tr, tile::Picture};
+use zeroize::Zeroizing;
 
 use frame::{Closer, open};
 
@@ -43,6 +45,50 @@ pub struct ResourceChoice {
 pub struct SignInAnswer {
     pub sign_in: SignIn,
     pub remember: bool,
+}
+
+#[derive(Debug)]
+pub struct ServerAnswer {
+    pub server: Server,
+    /// A PNG file, when the user chose another picture.
+    pub picture: Option<Vec<u8>>,
+    pub password: PasswordChange,
+    /// The user goes on with the settings the dialog does not have.
+    pub more: bool,
+}
+
+pub enum PasswordChange {
+    Keep,
+    Replace(Zeroizing<String>),
+    Delete,
+}
+
+impl std::fmt::Debug for PasswordChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Keep => "Keep",
+            Self::Replace(_) => "Replace(..)",
+            Self::Delete => "Delete",
+        })
+    }
+}
+
+/// A saved server, or a new one. `picture`: the one it has. `has_password`: one is saved for it.
+pub fn server(
+    owner: isize,
+    server: Server,
+    picture: Option<Picture>,
+    has_password: bool,
+    done: Done<ServerAnswer>,
+    cx: &mut App,
+) {
+    open(
+        Closer::new(owner, done),
+        tr("Serveur enregistré", "Saved server"),
+        server::WIDTH,
+        move |closer, window, cx| server::ServerForm::new(server, picture, has_password, closer, window, cx),
+        cx,
+    );
 }
 
 /// `retry`: the previous sign-in was refused.
