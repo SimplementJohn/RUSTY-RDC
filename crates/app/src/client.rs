@@ -120,6 +120,11 @@ impl Client {
         }
 
         let mut warning = None;
+        if self.arguments.demo_stats {
+            session::open_stats_demo(texts::title().into(), cx);
+            cx.on_window_closed(|cx, _| cx.quit()).detach();
+            return;
+        }
         if let Some(tab) = self.arguments.demo {
             self.document = demo::document();
             return self.open_launcher(tab, None, cx);
@@ -793,6 +798,21 @@ impl Client {
         choice.as_deref() != Some("off")
     }
 
+    fn udp_setter(&self, cx: &Context<Self>) -> session::SetUdp {
+        let this = cx.weak_entity();
+        Rc::new(move |on, cx| {
+            _ = this.update(cx, |this, _| {
+                let saved = this
+                    .store
+                    .as_ref()
+                    .map(|store| store.set_preference(UDP, if on { "on" } else { "off" }));
+                if let Some(Err(error)) = saved {
+                    log::warn!("the choice of UDP is not saved: {error}");
+                }
+            });
+        })
+    }
+
     fn connected(&mut self, connection: &mut Connection, cx: &mut Context<Self>) -> SessionHandle {
         self.gateway_refused = false;
         log::info!("the session opens");
@@ -806,6 +826,8 @@ impl Client {
             title: format!("{} - {}", settings.address, texts::title()).into(),
             settings,
             monitors: std::mem::take(&mut connection.monitors),
+            udp: self.uses_udp(),
+            set_udp: self.udp_setter(cx),
         };
         let this = cx.weak_entity();
         let ended = Box::new(move |failure, cx: &mut App| {

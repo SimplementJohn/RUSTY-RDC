@@ -22,6 +22,7 @@ use crate::certificate::Trust;
 use crate::devices::Devices;
 use crate::input::Input;
 use crate::link::Link;
+use crate::stats::Counters;
 use crate::{Event, Failure, FailureKind, Framebuffer, Pointer, Rect, failure};
 
 /// Events waiting for us. The library waits when it is full, so it also bounds the memory.
@@ -45,6 +46,7 @@ pub(crate) struct Shared {
     pub(crate) framebuffer: Arc<Mutex<Framebuffer>>,
     /// An [`Event::Frame`] was sent and not taken yet.
     pub(crate) frame_sent: AtomicBool,
+    pub(crate) counters: Arc<Counters>,
     pub(crate) wanted_size: watch::Sender<Option<Size>>,
     input: Mutex<Input>,
     input_ready: Notify,
@@ -310,7 +312,11 @@ impl Pump {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .write(rect, update.buffer());
+        self.shared
+            .counters
+            .updated(u64::from(rect.width) * u64::from(rect.height));
         if !self.shared.frame_sent.swap(true, Ordering::SeqCst) {
+            self.shared.counters.announced();
             self.send(Event::Frame);
         }
     }

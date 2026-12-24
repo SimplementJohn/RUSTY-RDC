@@ -53,6 +53,8 @@ fn start(monitors: Vec<Monitor>, cx: &mut TestAppContext) -> (SessionHandle, End
             title: SharedString::from("srv-demo.example"),
             settings,
             monitors,
+            udp: true,
+            set_udp: Rc::new(|_, _| {}),
         };
         let ends = ends.clone();
         let ended = move |failure: Option<Failure>, cx: &mut gpui_kit::App| {

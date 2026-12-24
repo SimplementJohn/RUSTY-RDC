@@ -16,11 +16,18 @@ use crate::{
     shortcuts::{Action, Shortcuts},
 };
 
+/// What a combination asks of the windows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toggle {
+    Fullscreen,
+    Stats,
+}
+
 pub struct Input {
     session: Rc<Session>,
     /// Shared by the windows of the session.
     cursor: Rc<RefCell<Cursor>>,
-    toggle_fullscreen: UnboundedSender<()>,
+    toggles: UnboundedSender<Toggle>,
     shortcuts: RefCell<Shortcuts>,
     placement: Cell<Placement>,
     /// The session is connected. Otherwise keys and mouse are for the window itself.
@@ -31,11 +38,11 @@ pub struct Input {
 }
 
 impl Input {
-    pub fn new(session: Rc<Session>, cursor: Rc<RefCell<Cursor>>, toggle_fullscreen: UnboundedSender<()>) -> Self {
+    pub fn new(session: Rc<Session>, cursor: Rc<RefCell<Cursor>>, toggles: UnboundedSender<Toggle>) -> Self {
         Self {
             session,
             cursor,
-            toggle_fullscreen,
+            toggles,
             shortcuts: RefCell::default(),
             placement: Cell::default(),
             live: Cell::new(true),
@@ -60,7 +67,8 @@ impl Input {
             Action::Send => self.session.key(key.scancode, key.extended, key.extended1, key.pressed),
             Action::Ignore => {}
             // Fails once the session is over.
-            Action::ToggleFullscreen => _ = self.toggle_fullscreen.send(()),
+            Action::ToggleFullscreen => _ = self.toggles.send(Toggle::Fullscreen),
+            Action::ToggleStats => _ = self.toggles.send(Toggle::Stats),
             Action::CtrlAltDel => self.session.ctrl_alt_del(),
         }
         Verdict::Consumed

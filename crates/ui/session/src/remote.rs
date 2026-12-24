@@ -4,7 +4,7 @@ use std::{
     cell::{Cell, RefCell},
     rc::Rc,
     sync::PoisonError,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use engine::{Event, Failure, FailureKind, Pointer, Session};
@@ -14,9 +14,11 @@ use win::monitors::{self, Monitor};
 
 use crate::{
     Ended, Options,
+    input::Toggle,
     native::{self, Cursor, CursorImage},
     picture::Picture,
     placement::Placement,
+    stats::{Facts, History},
     view::SessionView,
 };
 
@@ -31,11 +33,16 @@ pub struct Remote {
     pub options: Options,
     pub picture: Picture,
     pub cursor: Rc<RefCell<Cursor>>,
-    pub toggle: mpsc::UnboundedSender<()>,
+    pub toggle: mpsc::UnboundedSender<Toggle>,
     pub fullscreen: bool,
     /// Attempt and maximum, while the connection is lost.
     pub reconnecting: Option<(u32, u32)>,
     pub round_trip: Option<u32>,
+    bandwidth: Option<u32>,
+    reconnections: u32,
+    started: Instant,
+    /// While the panel is open.
+    stats: Option<OpenStats>,
     /// The first is the main one. The others exist with several monitors only.
     windows: Vec<OpenWindow>,
     main_hwnd: Rc<Cell<isize>>,
@@ -50,6 +57,12 @@ pub struct Remote {
     _patience: Option<Task<()>>,
     _toggles: Task<()>,
     _closed: Subscription,
+}
+
+struct OpenStats {
+    history: Rc<RefCell<History>>,
+    /// Stops the measures when it goes.
+    _measures: Task<()>,
 }
 
 struct OpenWindow {
@@ -82,6 +95,10 @@ impl Remote {
             toggle,
             reconnecting: None,
             round_trip: None,
+            bandwidth: None,
+            reconnections: 0,
+            started: Instant::now(),
+            stats: None,
             windows: Vec::new(),
             main_hwnd,
             asked: None,
@@ -91,8 +108,12 @@ impl Remote {
             _opening: None,
             _patience: None,
             _toggles: cx.spawn(async move |this, cx| {
-                while toggles.recv().await.is_some() {
-                    if this.update(cx, |remote, cx| remote.toggle_fullscreen(cx)).is_err() {
+                while let Some(toggle) = toggles.recv().await {
+                    let ran = this.update(cx, |remote, cx| match toggle {
+                        Toggle::Fullscreen => remote.toggle_fullscreen(cx),
+                        Toggle::Stats => remote.toggle_stats(cx),
+                    });
+                    if ran.is_err() {
                         break;
                     }
                 }
@@ -197,9 +218,13 @@ impl Remote {
             }
             Event::Reconnected => {
                 self.reconnecting = None;
+                self.reconnections += 1;
                 self.refresh_cursors(None, cx);
             }
-            Event::Network { round_trip, .. } => self.round_trip = Some(round_trip),
+            Event::Network { round_trip, bandwidth } => {
+                self.round_trip = Some(round_trip);
+                self.bandwidth = bandwidth.or(self.bandwidth);
+            }
             Event::Ended(failure) => return self.finish(failure, cx),
         }
         cx.notify();
@@ -238,6 +263,47 @@ impl Remote {
             drop(old);
         })
         .detach();
+    }
+
+    pub fn toggle_stats(&mut self, cx: &mut Context<Self>) {
+        self.stats = match self.stats.take() {
+            Some(_) => None,
+            None => {
+                let history = Rc::new(RefCell::new(History::default()));
+                let mut measures = self.session.measure();
+                Some(OpenStats {
+                    history: history.clone(),
+                    _measures: cx.spawn(async move |this, cx| {
+                        while let Some(sample) = measures.next().await {
+                            history.borrow_mut().push(sample);
+                            if this.update(cx, |_, cx| cx.notify()).is_err() {
+                                break;
+                            }
+                        }
+                    }),
+                })
+            }
+        };
+        cx.notify();
+    }
+
+    pub fn stats(&self) -> Option<(Rc<RefCell<History>>, Facts)> {
+        let stats = self.stats.as_ref()?;
+        let facts = Facts {
+            desktop: self.picture.size(),
+            round_trip: self.round_trip,
+            bandwidth: self.bandwidth,
+            lasted: self.started.elapsed(),
+            reconnections: self.reconnections,
+            udp: self.options.udp,
+        };
+        Some((stats.history.clone(), facts))
+    }
+
+    pub fn set_udp(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.options.udp = on;
+        (self.options.set_udp.clone())(on, cx);
+        cx.notify();
     }
 
     pub fn toggle_fullscreen(&mut self, cx: &mut Context<Self>) {
@@ -297,6 +363,7 @@ impl Remote {
         let Some(ended) = self.ended.take() else { return };
         self._opening = None;
         self._patience = None;
+        self.stats = None;
         self.session.disconnect();
         let windows = std::mem::take(&mut self.windows);
         self.main_hwnd.set(0);
