@@ -2,7 +2,10 @@
 
 use std::time::{Duration, Instant};
 
-use engine::{CertificateReply, Desktop, Event, Events, Failure, FailureKind, MouseButton, Request, Session, SignIn};
+use engine::{
+    CertificateReply, Desktop, DesktopMonitor, Event, Events, Failure, FailureKind, MouseButton, Request, Session,
+    SignIn,
+};
 use rdpfile::{AudioPlayback, Authentication, Document, Settings};
 use test_server::{PASSWORD, Seen, TestServer, USERNAME};
 
@@ -420,4 +423,43 @@ fn a_running_session_is_measured() {
         }
         assert!(start.elapsed() < PATIENCE, "nothing is measured");
     }
+}
+
+#[test]
+fn other_monitors_during_the_session() {
+    let server = TestServer::start(800, 600, 30).unwrap();
+    let mut client = Client::connected(&server);
+    let monitor = |left, primary| DesktopMonitor {
+        left,
+        top: 0,
+        width: 800,
+        height: 600,
+        primary,
+        scale: 100,
+    };
+    let both = Desktop::Monitors(vec![monitor(0, true), monitor(-800, false)]);
+    client.session.set_desktop(both);
+    client.wait(|event| {
+        matches!(
+            event,
+            Event::Resized {
+                width: 1600,
+                height: 600
+            }
+        )
+    });
+    client.session.set_desktop(Desktop::Single {
+        width: 800,
+        height: 600,
+        scale: 100,
+    });
+    client.wait(|event| {
+        matches!(
+            event,
+            Event::Resized {
+                width: 800,
+                height: 600
+            }
+        )
+    });
 }

@@ -1,6 +1,6 @@
 //! Which size and monitors a session gets.
 
-use engine::{Desktop, DesktopMonitor};
+use engine::Desktop;
 use rdpfile::{DisplaySize, Document, Settings};
 use win::monitors::Monitor;
 
@@ -18,7 +18,7 @@ pub fn choose(
             if !chosen.iter().any(|monitor| monitor.primary) {
                 chosen[0].primary = true;
             }
-            return (Desktop::Monitors(relative(&chosen)), chosen);
+            return (session::desktop_over(&chosen), chosen);
         }
     }
     let single = |width: u32, height: u32| Desktop::Single {
@@ -43,25 +43,6 @@ fn selected(document: &Document, monitors: &[Monitor]) -> Vec<Monitor> {
         .filter_map(|id| monitors.get(id.trim().parse::<usize>().ok()?).copied())
         .collect();
     if chosen.is_empty() { monitors.to_vec() } else { chosen }
-}
-
-/// The protocol wants the primary monitor at 0, 0.
-fn relative(monitors: &[Monitor]) -> Vec<DesktopMonitor> {
-    let origin = monitors
-        .iter()
-        .find(|monitor| monitor.primary)
-        .map_or((0, 0), |primary| (primary.left, primary.top));
-    monitors
-        .iter()
-        .map(|monitor| DesktopMonitor {
-            left: monitor.left - origin.0,
-            top: monitor.top - origin.1,
-            width: monitor.width,
-            height: monitor.height,
-            primary: monitor.primary,
-            scale: monitor.scale,
-        })
-        .collect()
 }
 
 /// The sizes the Display tab offers, smaller than the monitor.

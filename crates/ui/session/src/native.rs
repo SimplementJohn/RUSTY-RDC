@@ -21,7 +21,7 @@ use windows::{
             WindowsAndMessaging::{
                 CallWindowProcW, CreateIconIndirect, DefWindowProcW, DestroyCursor, GWL_EXSTYLE, GWLP_HWNDPARENT,
                 GWLP_WNDPROC, GetClientRect, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
-                HCURSOR, HTCLIENT, ICONINFO, SW_HIDE, SW_SHOW, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+                HCURSOR, HTCLIENT, ICONINFO, IsZoomed, SW_HIDE, SW_SHOW, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
                 SWP_NOZORDER, SendMessageW, SetCursor, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
                 ShowWindow, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_SETCURSOR, WNDPROC,
                 WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WindowFromPoint,
@@ -201,6 +201,21 @@ pub fn refresh_cursor(hwnd: isize) {
             let hit = LPARAM((WM_MOUSEMOVE << 16 | HTCLIENT) as isize);
             SendMessageW(hwnd, WM_SETCURSOR, Some(WPARAM(hwnd.0 as usize)), Some(hit));
         }
+    }
+}
+
+/// Puts a window that is on another monitor in the middle of this one, unless it is maximized. From a task.
+pub fn bring_to(hwnd: isize, on: (i32, i32)) {
+    let mut client = RECT::default();
+    // SAFETY: plain queries, the output is valid.
+    let elsewhere = unsafe {
+        let wanted = MonitorFromPoint(POINT { x: on.0, y: on.1 }, MONITOR_DEFAULTTONEAREST);
+        wanted != MonitorFromWindow(handle(hwnd), MONITOR_DEFAULTTONEAREST)
+            && !IsZoomed(handle(hwnd)).as_bool()
+            && GetClientRect(handle(hwnd), &mut client).is_ok()
+    };
+    if elsewhere {
+        place(hwnd, (client.right as u32, client.bottom as u32), Some(on));
     }
 }
 

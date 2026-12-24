@@ -99,6 +99,16 @@ impl SessionView {
     }
 
     fn mouse_moved(&mut self, event: &MouseMoveEvent, free: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let width = window.viewport_size().width.as_f32();
+        if let Some(bar) = self.bar.as_mut().filter(|bar| bar.is_grabbed()) {
+            if event.pressed_button == Some(MouseButton::Left) {
+                bar.drag(event.position.x.as_f32(), width);
+                self.remote.update(cx, |remote, cx| remote.follow_mouse(cx));
+                return cx.notify();
+            }
+            // The release went to another program.
+            bar.release();
+        }
         let (x, y) = physical(event.position, window);
         if self.input.mouse_move(x, y, free) {
             let hwnd = self.hwnd;
@@ -109,7 +119,6 @@ impl SessionView {
             return;
         }
         let now = Instant::now();
-        let width = window.viewport_size().width.as_f32();
         if bar.mouse_move(event.position.x.as_f32(), event.position.y.as_f32(), width, now) {
             self.bar_leaves = bar.leaves_in(now).map(|delay| {
                 cx.spawn(async move |this, cx| {
@@ -135,6 +144,7 @@ impl SessionView {
             .visible(placement, client, window.scale_factor());
         let input = self.input.clone();
         let view = cx.weak_entity();
+        let released = view.clone();
         canvas(
             |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
             move |_, hitbox, window, _| {
@@ -157,8 +167,13 @@ impl SessionView {
                         }
                     }
                 });
-                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, _| {
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble {
+                        _ = released.update(cx, |view, _| {
+                            if let Some(bar) = &mut view.bar {
+                                bar.release();
+                            }
+                        });
                         let (x, y) = physical(event.position, window);
                         input.mouse_up(button(event.button), x, y);
                     }
@@ -190,6 +205,16 @@ impl SessionView {
             stats: Box::new(cx.listener(|view, _, _, cx| {
                 view.remote.update(cx, |remote, cx| remote.toggle_stats(cx));
             })),
+            grab: Box::new(cx.listener(|view, event: &MouseDownEvent, window, _| {
+                if let Some(bar) = &mut view.bar {
+                    bar.grab(event.position.x.as_f32(), window.viewport_size().width.as_f32());
+                }
+            })),
+            all_monitors: remote.can_span().then(|| {
+                Box::new(cx.listener(|view, _: &ClickEvent, _, cx| {
+                    view.remote.update(cx, |remote, cx| remote.toggle_all_monitors(cx));
+                })) as _
+            }),
             minimize: Box::new(|_, window, _| window.minimize_window()),
             restore: Box::new(cx.listener(|view, _, _, cx| {
                 view.remote.update(cx, |remote, cx| remote.toggle_fullscreen(cx));
@@ -198,9 +223,15 @@ impl SessionView {
                 view.remote.update(cx, |remote, cx| remote.finish(None, cx));
             })),
         };
-        let title = remote.options.title.clone();
-        let position = bar.position(now);
-        (position > 0.).then(|| bar::draw(title, remote.round_trip, bar.is_pinned(), position, actions))
+        let look = bar::Look {
+            title: remote.options.title.clone(),
+            round_trip: remote.round_trip,
+            pinned: bar.is_pinned(),
+            position: bar.position(now),
+            left: bar.left(window.viewport_size().width.as_f32()),
+            on_all_monitors: remote.spans(),
+        };
+        (look.position > 0.).then(|| bar::draw(look, actions))
     }
 
     /// In the main window.

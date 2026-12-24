@@ -1,7 +1,24 @@
 //! Where the remote desktop is in a window, in physical pixels.
 
-use engine::Rect;
+use engine::{Desktop, DesktopMonitor, Rect};
 use win::monitors::Monitor;
+
+/// One desktop over these monitors. The protocol wants a primary one, at 0, 0: the first when there is none.
+pub fn desktop_over(monitors: &[Monitor]) -> Desktop {
+    let primary = monitors.iter().position(|monitor| monitor.primary).unwrap_or(0);
+    let origin = monitors
+        .get(primary)
+        .map_or((0, 0), |monitor| (monitor.left, monitor.top));
+    let relative = monitors.iter().enumerate().map(|(index, monitor)| DesktopMonitor {
+        left: monitor.left - origin.0,
+        top: monitor.top - origin.1,
+        width: monitor.width,
+        height: monitor.height,
+        primary: index == primary,
+        scale: monitor.scale,
+    });
+    Desktop::Monitors(relative.collect())
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Placement {
@@ -10,6 +27,22 @@ pub struct Placement {
     /// Window pixels for one remote pixel.
     pub scale: f32,
     pub desktop: (u32, u32),
+}
+
+/// The size of the desktop that covers them all.
+pub fn extent(monitors: &[Monitor]) -> (u32, u32) {
+    let span = |start: fn(&Monitor) -> i32, length: fn(&Monitor) -> u32| {
+        let end = monitors
+            .iter()
+            .map(|monitor| start(monitor) + length(monitor) as i32)
+            .max();
+        let start = monitors.iter().map(start).min();
+        end.zip(start).map_or(0, |(end, start)| (end - start) as u32)
+    };
+    (
+        span(|monitor| monitor.left, |monitor| monitor.width),
+        span(|monitor| monitor.top, |monitor| monitor.height),
+    )
 }
 
 impl Placement {
@@ -39,11 +72,8 @@ impl Placement {
     pub fn on_monitor(desktop: (u32, u32), monitors: &[Monitor], index: usize) -> Self {
         let left = monitors.iter().map(|monitor| monitor.left).min().unwrap_or(0);
         let top = monitors.iter().map(|monitor| monitor.top).min().unwrap_or(0);
-        let right = monitors.iter().map(|monitor| monitor.left + monitor.width as i32).max();
-        let bottom = monitors.iter().map(|monitor| monitor.top + monitor.height as i32).max();
-        let all = right.zip(bottom).map(|(right, bottom)| (right - left, bottom - top));
         let monitor = monitors[index];
-        if all == Some((desktop.0 as i32, desktop.1 as i32)) {
+        if extent(monitors) == desktop {
             Self::unscaled(desktop, (left - monitor.left, top - monitor.top))
         } else if index == 0 {
             // The server made a desktop for one monitor only.

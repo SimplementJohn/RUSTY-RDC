@@ -826,6 +826,7 @@ impl Client {
             title: format!("{} - {}", settings.address, texts::title()).into(),
             settings,
             monitors: std::mem::take(&mut connection.monitors),
+            all_monitors: win::monitors::all,
             udp: self.uses_udp(),
             set_udp: self.udp_setter(cx),
         };
