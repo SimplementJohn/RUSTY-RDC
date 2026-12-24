@@ -116,6 +116,14 @@ pub enum LauncherEvent {
     ImportServers,
     /// Saves the computer of [`Launcher::set_offer`].
     KeepServer,
+    /// To every computer of the file of [`Launcher::set_file`].
+    ConnectFile,
+    /// This computer of the file starts with it, or no longer does.
+    StartServer(String),
+    /// Some of the saved ones, to that file.
+    AddSavedServers,
+    /// Back to the saved servers.
+    CloseFile,
     /// Back from the settings of a saved server, without saving them.
     LeaveServer,
 }
@@ -171,6 +179,10 @@ pub struct Launcher {
     /// Of a card.
     menu: Option<servers::Menu>,
     editing: Option<SharedString>,
+    /// Where the list of servers is.
+    list: ScrollHandle,
+    /// The servers are those of this file.
+    file: Option<SharedString>,
     offer: Option<SharedString>,
     /// The version the user does not want to hear about before the next start.
     postponed: Option<SharedString>,
@@ -246,6 +258,8 @@ impl Launcher {
             tag: None,
             menu: None,
             editing: None,
+            list: ScrollHandle::new(),
+            file: None,
             offer: None,
             postponed: None,
             has_strip: false,

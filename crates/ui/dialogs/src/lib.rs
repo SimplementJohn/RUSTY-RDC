@@ -111,18 +111,23 @@ impl std::fmt::Debug for PasswordChange {
     }
 }
 
-/// A saved server, or a new one. `picture`: the one it has. `has_password`: one is saved for it.
+/// A saved server, or a new one. `picture`: the one it has. `has_password`: one is saved for it; `None` for a server of
+/// a file, which holds none.
 pub fn server(
     owner: isize,
     server: Server,
     picture: Option<Picture>,
-    has_password: bool,
+    has_password: Option<bool>,
     done: Done<ServerAnswer>,
     cx: &mut App,
 ) {
     open(
         Closer::new(owner, done),
-        tr("Serveur enregistré", "Saved server"),
+        if has_password.is_some() {
+            tr("Serveur enregistré", "Saved server")
+        } else {
+            tr("Serveur du fichier", "Server of the file")
+        },
         server::WIDTH,
         move |closer, window, cx| server::ServerForm::new(server, picture, has_password, closer, window, cx),
         cx,

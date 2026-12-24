@@ -32,6 +32,7 @@
 &Settings...	&Instellingen...
 &Show window contents while dragging	Venster&inhoud tonen tijdens slepen
 &Smart cards or Windows Hello for Business	S&martcards of Windows Hello voor Bedrijven
+&Start when the file opens	&Starten bij openen van het bestand
 &Tags, with commas between:	&Labels, gescheiden door komma’s:
 &Use all my monitors for the remote session	&Alle monitors gebruiken voor de externe sessie
 &Use these RD Gateway server settings:	&Deze instellingen voor RD-gatewayserver gebruiken:
@@ -53,6 +54,7 @@ Accounting	Boekhouding
 Acrylic	Acryl
 Add a server...	Server toevoegen...
 Add to favourites	Naar favorieten
+Added to this file	Aan dit bestand toegevoegd
 Advanced	Geavanceerd
 All	Alle
 All files (*.*)	Alle bestanden (*.*)
@@ -84,6 +86,7 @@ Choose the devices and resources that you want to use in your remote session.	Ki
 Choose your connection speed to optimize &performance.	Kies uw verbindingssnelheid om de &prestaties te optimaliseren.
 Click for the stats (Ctrl+Alt+S).	Klik voor de statistieken (Ctrl+Alt+S).
 Close	Sluiten
+Close the file	Bestand sluiten
 Closed: click to connect	Gesloten: klik om te verbinden
 Co&nnect	Ver&binden
 Colors	Kleuren
@@ -91,6 +94,7 @@ Configure remote audio settings.	Instellingen voor externe audio configureren.
 Configure settings to connect through Remote Desktop Gateway when I am working remotely.	Instellingen configureren om verbinding te maken via Extern-bureaubladgateway wanneer ik op afstand werk.
 Configure with RUSTY-RDC	Configureren met RUSTY-RDC
 Connect	Verbinden
+Connect all	Alles verbinden
 Connect and don’t warn me	Verbinding maken zonder waarschuwing
 Connect from anywhere	Overal verbinding maken
 Connect to	Verbinden met
@@ -117,10 +121,12 @@ Display the connection &bar when I use the full screen	&Verbindingsbalk weergeve
 Do &not play	&Niet afspelen
 Do &not use an RD Gateway server	&Geen RD-gatewayserver gebruiken
 Do not connect	Geen verbinding maken
+Do not start with the file	Niet starten met het bestand
 Do you want to connect to all of them?	Wilt u met alle computers verbinding maken?
 Do you want to connect?	Wilt u verbinding maken?
 Do you want to delete the credentials saved for this computer?	Wilt u de referenties verwijderen die voor deze computer zijn opgeslagen?
 Do you want to delete the server “{}” and its saved password?	Wilt u de server “{}” en het opgeslagen wachtwoord verwijderen?
+Do you want to remove the server “{}” from this file?	Wilt u de server '{}' uit dit bestand verwijderen?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Wilt u RUSTY-RDC verwijderen? Uw instellingen, verbindingsbestanden en opgeslagen referenties blijven behouden.
 Download...	Downloaden...
 Downloading version {}...	Versie {} downloaden...
@@ -137,8 +143,10 @@ Estimated bandwidth	Geschatte bandbreedte
 Example: ALT+TAB	Voorbeeld: ALT+TAB
 Experience	Ervaring
 File of servers	Serverbestand
+File “{}”	Bestand '{}'
 Files	Bestanden
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Mappen worden labels. Wachtwoorden worden niet overgenomen, en stations, poorten en de microfoon worden niet gedeeld.
+From my servers...	Uit mijn servers...
 Front desk	Receptie
 Full Screen	Volledig scherm
 Gateway:	Gateway:
@@ -285,6 +293,7 @@ Sent	Verzonden
 Sent again:	Herzonden:
 Server authentication	Serververificatie
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	Met serververificatie wordt gecontroleerd of u verbinding maakt met de bedoelde externe computer. Hoe streng de verificatie moet zijn om verbinding te maken, wordt bepaald door het beveiligingsbeleid van uw systeem.
+Server of the file	Server van het bestand
 Servers	Servers
 Sessions are open. Do you want to install the new version when the last one is closed?	Er zijn sessies geopend. Wilt u de nieuwe versie installeren wanneer de laatste wordt gesloten?
 Settings of “{}”	Instellingen van “{}”
@@ -303,7 +312,9 @@ Smart card or Windows Hello for Business	Smartcard of Windows Hello voor Bedrijv
 Solid	Dekkend
 Start RUSTY-RDC from the Start menu.	Start RUSTY-RDC via het menu Start.
 Start RUSTY-RDC from the menu of your applications.	Start RUSTY-RDC vanuit het toepassingenmenu.
+Start with the file	Starten met het bestand
 Starts Remote Desktop in full-screen mode.	Start Extern bureaublad op volledig scherm.
+Starts when the file opens	Start bij het openen van het bestand
 Stats for nerds	Nerdstatistieken
 Style of the interface for this run.	Stijl van de interface voor deze keer.
 Style:	Stijl:
@@ -338,6 +349,7 @@ The settings could not be saved.	De instellingen kunnen niet worden opgeslagen.
 The uninstallation could not finish.	Het verwijderen kan niet worden voltooid.
 The width of the Remote Desktop window.	De breedte van het venster van Extern bureaublad.
 Theme of the interface, instead of the one of the system.	Thema van de interface in plaats van dat van het systeem.
+There is no other saved server to add to this file.	Er is geen andere opgeslagen server om aan dit bestand toe te voegen.
 These credentials will be used to connect to {host}.	Deze referenties worden gebruikt om verbinding te maken met {host}.
 This computer, for Windows (.rdp)	Deze computer, voor Windows (.rdp)
 This connection file cannot be opened.	Dit verbindingsbestand kan niet worden geopend.
@@ -348,6 +360,7 @@ This system takes care of the program. To remove it: sudo apt remove rusty-rdc	H
 Tick the computers to put in the file. The passwords are never in it.	Vink de computers voor het bestand aan. De wachtwoorden staan er nooit in.
 Transport	Transport
 True Color (24 bit)	Ware kleuren (24-bits)
+Turn on those that start with the .rrdp. The others wait for a click in the dock.	Zet aan wat met de .rrdp start. De andere wachten op een klik in het dock.
 Unknown or incomplete option: {}	Onbekende of onvolledige optie: {}
 Unpin the bar	Balk losmaken
 Up to {} servers in one file (.rrdp)	Tot {} servers in één bestand (.rrdp)
@@ -365,6 +378,7 @@ Version {} is installed. It will run at the next start.	Versie {} is geïnstalle
 Version {} is ready.	Versie {} is klaar.
 Version {} is ready: restart	Versie {} is klaar: herstarten
 WAN (10 Mbps or higher with high latency)	WAN (10 Mbps of hoger met hoge latentie)
+Waits for a click in the dock when the file opens	Wacht bij het openen van het bestand op een klik in het dock
 Warehouse	Magazijn
 Warn me	Waarschuwen
 Warning: this file turns off the warning shown when the identity of a remote computer cannot be verified.	Waarschuwing: dit bestand schakelt de waarschuwing uit die verschijnt wanneer de identiteit van een externe computer niet kan worden geverifieerd.
@@ -383,6 +397,7 @@ Your credentials did not work	Uw referenties werken niet
 Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	Uw referenties werken niet.\n\nDe referenties die zijn gebruikt om verbinding te maken met {host}, werken niet. Voer nieuwe referenties in.
 Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	Uw opgeslagen instellingen kunnen niet worden gelezen. RUSTY-RDC start met de standaardinstellingen.
 [Code]  -  [Report a problem]  -  [Logs]	[Code]  -  [Een probleem melden]  -  [Logboeken]
+after a click in the dock	na een klik in het dock
 already saved	al opgeslagen
 avg	gem.
 by	bij

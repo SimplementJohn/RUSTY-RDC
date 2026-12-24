@@ -32,6 +32,7 @@
 &Settings...	&Configurações...
 &Show window contents while dragging	&Mostrar conteúdo da janela ao arrastar
 &Smart cards or Windows Hello for Business	&Cartões intel. ou Windows Hello Empresas
+&Start when the file opens	&Iniciar ao abrir o arquivo
 &Tags, with commas between:	&Marcas, separadas por vírgulas:
 &Use all my monitors for the remote session	&Usar todos os meus monitores para a sessão remota
 &Use these RD Gateway server settings:	&Usar estas configurações de servidor de Gateway de RD:
@@ -53,6 +54,7 @@ Accounting	Contabilidade
 Acrylic	Acrílico
 Add a server...	Adicionar servidor...
 Add to favourites	Adicionar a favoritos
+Added to this file	Adicionados a este arquivo
 Advanced	Avançado
 All	Todos
 All files (*.*)	Todos os arquivos (*.*)
@@ -84,6 +86,7 @@ Choose the devices and resources that you want to use in your remote session.	Es
 Choose your connection speed to optimize &performance.	Escolha a velocidade da conexão para otimizar o &desempenho.
 Click for the stats (Ctrl+Alt+S).	Clique para ver os dados (Ctrl+Alt+S).
 Close	Fechar
+Close the file	Fechar o arquivo
 Closed: click to connect	Fechado: clique para conectar
 Co&nnect	Co&nectar
 Colors	Cores
@@ -91,6 +94,7 @@ Configure remote audio settings.	Definir configurações de áudio remoto.
 Configure settings to connect through Remote Desktop Gateway when I am working remotely.	Definir configurações para conexão pelo Gateway de Área de Trabalho Remota quando eu estiver trabalhando remotamente.
 Configure with RUSTY-RDC	Configurar com o RUSTY-RDC
 Connect	Conectar
+Connect all	Conectar todos
 Connect and don’t warn me	Conectar e não me avisar
 Connect from anywhere	Conectar de qualquer lugar
 Connect to	Conectar-se a
@@ -117,10 +121,12 @@ Display the connection &bar when I use the full screen	Exibir a &barra de conex�
 Do &not play	&Não reproduzir
 Do &not use an RD Gateway server	&Não usar um servidor de Gateway de RD
 Do not connect	Não conectar
+Do not start with the file	Não iniciar com o arquivo
 Do you want to connect to all of them?	Deseja se conectar a todos?
 Do you want to connect?	Deseja se conectar?
 Do you want to delete the credentials saved for this computer?	Deseja excluir as credenciais salvas para este computador?
 Do you want to delete the server “{}” and its saved password?	Deseja excluir o servidor “{}” e sua senha salva?
+Do you want to remove the server “{}” from this file?	Deseja remover o servidor “{}” deste arquivo?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Deseja desinstalar o RUSTY-RDC? Suas configurações, arquivos de conexão e credenciais salvas serão mantidos.
 Download...	Baixar...
 Downloading version {}...	Baixando a versão {}...
@@ -137,8 +143,10 @@ Estimated bandwidth	Largura de banda estimada
 Example: ALT+TAB	Exemplo: ALT+TAB
 Experience	Experiência
 File of servers	Arquivo de servidores
+File “{}”	Arquivo “{}”
 Files	Arquivos
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	As pastas viram marcas. As senhas não são importadas, e as unidades, as portas e o microfone continuam sem compartilhamento.
+From my servers...	Dos meus servidores...
 Front desk	Recepção
 Full Screen	Tela inteira
 Gateway:	Gateway:
@@ -285,6 +293,7 @@ Sent	Enviado
 Sent again:	Reenviado:
 Server authentication	Autenticação do servidor
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	A autenticação do servidor verifica se você está se conectando ao computador remoto desejado. O nível de verificação exigido para a conexão é determinado pela política de segurança do sistema.
+Server of the file	Servidor do arquivo
 Servers	Servidores
 Sessions are open. Do you want to install the new version when the last one is closed?	Há sessões abertas. Deseja instalar a nova versão quando a última for fechada?
 Settings of “{}”	Ajustes de “{}”
@@ -303,7 +312,9 @@ Smart card or Windows Hello for Business	Cartão intel. ou Windows Hello Empresa
 Solid	Sólido
 Start RUSTY-RDC from the Start menu.	Inicie o RUSTY-RDC pelo menu Iniciar.
 Start RUSTY-RDC from the menu of your applications.	Inicie o RUSTY-RDC pelo menu de aplicativos.
+Start with the file	Iniciar com o arquivo
 Starts Remote Desktop in full-screen mode.	Inicia a Área de Trabalho Remota no modo de tela inteira.
+Starts when the file opens	Inicia ao abrir o arquivo
 Stats for nerds	Dados para nerds
 Style of the interface for this run.	Estilo da interface para esta execução.
 Style:	Estilo:
@@ -338,6 +349,7 @@ The settings could not be saved.	Não foi possível salvar as configurações.
 The uninstallation could not finish.	Não foi possível concluir a desinstalação.
 The width of the Remote Desktop window.	Largura da janela da Área de Trabalho Remota.
 Theme of the interface, instead of the one of the system.	Tema da interface, em vez do tema do sistema.
+There is no other saved server to add to this file.	Não há outro servidor salvo para adicionar a este arquivo.
 These credentials will be used to connect to {host}.	Estas credenciais serão usadas para a conexão com {host}.
 This computer, for Windows (.rdp)	Este computador, para Windows (.rdp)
 This connection file cannot be opened.	Não é possível abrir este arquivo de conexão.
@@ -348,6 +360,7 @@ This system takes care of the program. To remove it: sudo apt remove rusty-rdc	O
 Tick the computers to put in the file. The passwords are never in it.	Marque os computadores a incluir no arquivo. As senhas nunca são incluídas.
 Transport	Transporte
 True Color (24 bit)	True Color (24 bits)
+Turn on those that start with the .rrdp. The others wait for a click in the dock.	Ative os que iniciam com o .rrdp. Os outros esperam um clique no dock.
 Unknown or incomplete option: {}	Opção desconhecida ou incompleta: {}
 Unpin the bar	Desafixar a barra
 Up to {} servers in one file (.rrdp)	Até {} servidores em um arquivo (.rrdp)
@@ -365,6 +378,7 @@ Version {} is installed. It will run at the next start.	A versão {} está insta
 Version {} is ready.	A versão {} está pronta.
 Version {} is ready: restart	Versão {} pronta: reiniciar
 WAN (10 Mbps or higher with high latency)	WAN (10 Mbps ou mais com alta latência)
+Waits for a click in the dock when the file opens	Espera um clique no dock ao abrir o arquivo
 Warehouse	Depósito
 Warn me	Avisar-me
 Warning: this file turns off the warning shown when the identity of a remote computer cannot be verified.	Aviso: este arquivo desativa o alerta exibido quando não é possível verificar a identidade de um computador remoto.
@@ -383,6 +397,7 @@ Your credentials did not work	Suas credenciais não funcionaram
 Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	Suas credenciais não funcionaram.\n\nAs credenciais usadas para se conectar a {host} não funcionaram. Digite novas credenciais.
 Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	Não é possível ler suas configurações salvas. O RUSTY-RDC será iniciado com as configurações padrão.
 [Code]  -  [Report a problem]  -  [Logs]	[Código]  -  [Relatar um problema]  -  [Logs]
+after a click in the dock	após um clique no dock
 already saved	já salvo
 avg	méd
 by	por

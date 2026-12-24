@@ -16,7 +16,7 @@ use crate::{
     texts,
 };
 
-fn decoded(member: &Member) -> Option<ui_kit::tile::Picture> {
+pub(crate) fn decoded(member: &Member) -> Option<ui_kit::tile::Picture> {
     let picture = member
         .picture
         .as_ref()
@@ -95,9 +95,7 @@ impl Client {
             })
             .collect();
         for (server, chosen) in servers {
-            let file = (server.logo == Logo::Picture)
-                .then(|| self.store.as_ref()?.server_picture(&server.id))
-                .flatten();
+            let file = self.picture_file(&server);
             entries.push(GroupEntry {
                 picture: self.card(&server.id).and_then(|card| card.picture),
                 server,
@@ -115,11 +113,10 @@ impl Client {
                 return this.tell(texts::demo(), cx);
             }
             match file {
-                Some(file) => {
-                    if let Err(error) = std::fs::write(file, group.to_bytes()) {
-                        this.tell(&cannot_save(&error), cx);
-                    }
-                }
+                Some(file) => match std::fs::write(&file, group.to_bytes()) {
+                    Ok(()) => this.file_written(file, group, cx),
+                    Err(error) => this.tell(&cannot_save(&error), cx),
+                },
                 None if from_file => this.ask_about_group(group, this.flags, cx),
                 None => this.open_group(group, this.flags, cx),
             }
@@ -140,16 +137,17 @@ impl Client {
         dialogs::confirm(self.owner(), texts::title(), &text, done, cx);
     }
 
-    /// Puts its computers in the dock and connects to each, one after the other.
+    /// Puts its computers in the dock and connects to those that start with it, one after the other.
     pub(crate) fn open_group(&mut self, group: Group, flags: Flags, cx: &mut Context<Self>) {
         let mut ids = Vec::with_capacity(group.members.len());
-        for member in group.members {
+        let starting = group.starting();
+        for (member, starts) in group.members.into_iter().zip(starting) {
             let same = |place: &&Place| {
                 place.server.document == member.server.document && place.server.name == member.server.name
             };
             // Opened a second time: the place is there already.
             if let Some(place) = self.sessions.group.iter().find(same) {
-                ids.push(place.id);
+                ids.extend(starts.then_some(place.id));
                 continue;
             }
             log_file::hide(&member.server.name);
@@ -168,7 +166,7 @@ impl Client {
                 face,
                 flags,
             });
-            ids.push(id);
+            ids.extend(starts.then_some(id));
         }
         self.sessions_changed(cx);
         for id in ids {
@@ -262,6 +260,25 @@ mod tests {
             client.leave_group(first, cx);
             assert_eq!(waiting(client), ["b.example"]);
             assert_eq!(client.sessions.group.len(), 1);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_computer_that_waits_is_in_the_dock_for_a_click(cx: &mut TestAppContext) {
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        client.update(cx, |client, cx| {
+            client.working = true;
+            let mut opened = group(&["a.example", "b.example"]);
+            opened.members[0].server.waits = true;
+            client.open_group(opened, Flags::default(), cx);
+            let waiting = |client: &Client| {
+                let waiting = client.sessions.waiting.iter();
+                waiting.map(|attempt| attempt.member).collect::<Vec<_>>()
+            };
+            let [first, second] = [0, 1].map(|index| client.sessions.group[index].id);
+            assert_eq!(waiting(client), [Some(second)]);
+            client.connect_member(first, cx);
+            assert_eq!(waiting(client), [Some(second), Some(first)]);
         });
     }
 

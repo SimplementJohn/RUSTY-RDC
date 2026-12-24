@@ -17,6 +17,7 @@ use crate::{
     demo, desktop,
     groups::{self, Shown},
     install, log_file,
+    opened::Opened,
     servers::Editing,
     sessions::{Sessions, Starts},
     texts, updates,
@@ -33,6 +34,8 @@ pub struct Client {
     pub(crate) file: Option<PathBuf>,
     /// The saved servers, in the order of the user.
     pub(crate) cards: Vec<Card>,
+    /// The file whose servers the Servers tab shows.
+    pub(crate) opened: Option<Opened>,
     /// Instead of the file: a saved server.
     pub(crate) editing: Option<Editing>,
     /// The settings of a computer that worked and is not saved.
@@ -111,6 +114,7 @@ impl Client {
             document: Document::default(),
             file: None,
             cards: Vec::new(),
+            opened: None,
             editing: None,
             offer: None,
             last_check: None,
@@ -126,8 +130,9 @@ impl Client {
 
     fn window_closed(&mut self, id: WindowId, cx: &mut Context<Self>) {
         let closed = |launcher: &mut OpenLauncher| launcher.window.window_id() == id;
-        if self.launcher.take_if(closed).is_some() && self.editing.is_some() {
+        if self.launcher.take_if(closed).is_some() {
             self.leave_server(cx);
+            self.close_file(cx);
         }
         self.quit_when_done(cx);
     }
@@ -195,6 +200,10 @@ impl Client {
             if self.arguments.demo_update {
                 self.updates.state = UpdateState::Ready("9.9.9".into());
             }
+            if self.arguments.demo_file {
+                let (group, path) = demo::file();
+                self.open_in_servers(group, path, cx);
+            }
             self.open_launcher(tab, None, cx);
             if self.arguments.demo_download {
                 self.show_demo_download(cx);
@@ -228,8 +237,8 @@ impl Client {
                     return self.ask_about_group(group, self.flags, cx);
                 }
                 Ok(File::Group(group)) => {
-                    self.open_launcher(Some(Tab::General), None, cx);
-                    return self.edit_group(group, path, cx);
+                    self.open_in_servers(group, path, cx);
+                    return self.open_launcher(Some(Tab::Servers), None, cx);
                 }
                 Ok(File::One(document)) if !self.arguments.edit => {
                     let arguments = self.arguments.clone();
@@ -296,7 +305,7 @@ impl Client {
         }
         let environment = self.environment(&settings.address);
         let updates = self.updates.clone();
-        let cards = self.cards.clone();
+        let (cards, file) = self.shown_servers();
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, Launcher::window_size(false), cx)),
             titlebar: Some(TitlebarOptions {
@@ -313,6 +322,7 @@ impl Client {
                 let mut launcher = Launcher::new(settings, environment, window, cx);
                 launcher.set_updates(updates, cx);
                 launcher.set_servers(cards, cx);
+                launcher.set_file(file, cx);
                 launcher
             })
         });
@@ -458,8 +468,11 @@ impl Client {
 
     pub(crate) fn show_servers(&self, cx: &mut Context<Self>) {
         if let Some(launcher) = &self.launcher {
-            let cards = self.cards.clone();
-            launcher.view.update(cx, |view, cx| view.set_servers(cards, cx));
+            let (cards, file) = self.shown_servers();
+            launcher.view.update(cx, |view, cx| {
+                view.set_servers(cards, cx);
+                view.set_file(file, cx);
+            });
         }
         self.show_dock(cx);
     }
@@ -550,6 +563,9 @@ impl Client {
     }
 
     fn launcher_event(&mut self, event: &LauncherEvent, cx: &mut Context<Self>) {
+        if self.file_event(event, cx) {
+            return;
+        }
         let demo = self.arguments.demo.is_some();
         match event {
             LauncherEvent::Help => dialogs::usage(self.owner(), cx),
@@ -615,6 +631,11 @@ impl Client {
             LauncherEvent::AutomaticUpdates(on) => self.set_automatic_updates(*on, cx),
             LauncherEvent::CheckForUpdates => self.check_for_updates(cx),
             LauncherEvent::Restart => self.restart(cx),
+            // Only with a file.
+            LauncherEvent::ConnectFile
+            | LauncherEvent::StartServer(_)
+            | LauncherEvent::AddSavedServers
+            | LauncherEvent::CloseFile => {}
         }
     }
 
@@ -873,6 +894,7 @@ impl Client {
     /// In the tabs.
     pub(crate) fn show_file(&mut self, document: Document, path: PathBuf, cx: &mut Context<Self>) {
         let settings = Settings::from_document(&document);
+        self.close_file(cx);
         self.editing = None;
         self.show_editing(None, cx);
         self.document = document;
@@ -885,8 +907,14 @@ impl Client {
     fn open_file(&mut self, cx: &mut Context<Self>) {
         let chosen = win::dialogs::open_rdp(self.owner(), tr("Ouvrir", "Open"));
         self.with_chosen_file(chosen, cx, |this, path, cx| match read_file(&path) {
-            Ok(File::One(document)) => this.show_file(document, path, cx),
-            Ok(File::Group(group)) => this.edit_group(group, path, cx),
+            Ok(File::One(document)) => {
+                this.show_file(document, path, cx);
+                this.show_tab(Tab::General, cx);
+            }
+            Ok(File::Group(group)) => {
+                this.open_in_servers(group, path, cx);
+                this.show_tab(Tab::Servers, cx);
+            }
             Err(error) => this.tell(&cannot_open(&error), cx),
         });
     }

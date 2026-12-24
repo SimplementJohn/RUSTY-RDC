@@ -9,6 +9,10 @@ use ui_kit::{i18n::tr, theme, tile::Face, widgets::hint_view};
 pub const WIDTH: f32 = 520.;
 pub const HEIGHT: f32 = 28.;
 
+/// Of the bevelled bar: its lower corners, and how far it widens at the edge of the screen.
+const CORNER: f32 = 12.;
+const FLARE: f32 = 10.;
+
 const SLIDE: Duration = Duration::from_millis(200);
 /// Between the mouse leaving and the bar.
 const STAY: Duration = Duration::from_millis(700);
@@ -206,14 +210,9 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
         on_all_monitors,
     } = look;
     let button = |id: &'static str, glyph: &'static str, hint: &'static str, danger: bool, on_click: Click| {
-        div()
+        slot(36.)
             .id(id)
-            .flex_none()
-            .h_full()
-            .w(px(36.))
-            .flex()
             .items_center()
-            .justify_center()
             // Windows 10 and 11 both have it.
             .font_family(ui_kit::fonts::SYMBOLS)
             .text_size(px(10.))
@@ -251,6 +250,7 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
         .top(px((position - 1.) * HEIGHT))
         .left(px(left))
         .max_w_full()
+        .when(theme::has_bevelled_bar(), |bar| bar.child(bevel()))
         .child(
             div()
                 .id("connection-bar")
@@ -261,9 +261,14 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
                 .h(px(HEIGHT))
                 .flex()
                 .items_center()
-                .rounded_b(px(4.))
                 .overflow_hidden()
-                .bg(theme::bar())
+                .map(|bar| {
+                    if theme::has_bevelled_bar() {
+                        bar.px(px(3.))
+                    } else {
+                        bar.rounded_b(px(4.)).bg(theme::bar())
+                    }
+                })
                 .text_color(theme::on_bar())
                 .font_family(ui_kit::fonts::TEXT)
                 .text_size(px(12.))
@@ -305,6 +310,54 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
         )
 }
 
+/// Where a button is, with its light under the mouse.
+fn slot(width: f32) -> Div {
+    let slot = div().flex_none().flex().justify_center();
+    if theme::has_bevelled_bar() {
+        slot.h(px(HEIGHT - 6.)).w(px(width - 2.)).mx(px(1.)).rounded(px(8.))
+    } else {
+        slot.h_full().w(px(width))
+    }
+}
+
+/// The ground of the bar: round below, and widening into the edge of the screen above.
+fn bevel() -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        |bounds, (), window, _| {
+            let outline = |mut path: PathBuilder, inset: f32| {
+                let (width, height) = (bounds.size.width.as_f32(), bounds.size.height.as_f32() - inset);
+                let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
+                let (left, right) = (FLARE + inset, width - FLARE - inset);
+                path.move_to(at(inset, 0.));
+                path.curve_to(at(left, FLARE), at(left, 0.));
+                path.line_to(at(left, height - CORNER));
+                path.curve_to(at(left + CORNER, height), at(left, height));
+                path.line_to(at(right - CORNER, height));
+                path.curve_to(at(right, height - CORNER), at(right, height));
+                path.line_to(at(right, FLARE));
+                path.curve_to(at(width - inset, 0.), at(right, 0.));
+                path
+            };
+            let mut ground = outline(PathBuilder::fill(), 0.);
+            ground.close();
+            if let Ok(ground) = ground.build() {
+                window.paint_path(ground, theme::bar_ground());
+            }
+            for (color, inset) in theme::bar_edges().into_iter().zip([0.5, 1.5]) {
+                if let Ok(edge) = outline(PathBuilder::stroke(px(1.)), inset).build() {
+                    window.paint_path(edge, color);
+                }
+            }
+        },
+    )
+    .absolute()
+    .top_0()
+    .left(px(-FLARE))
+    .right(px(-FLARE))
+    .h(px(HEIGHT))
+}
+
 /// Two screens, one over the other. Filled while the session is on all of them.
 fn monitors_button(on: bool, on_click: Click) -> impl IntoElement {
     let screen = || {
@@ -315,21 +368,16 @@ fn monitors_button(on: bool, on_click: Click) -> impl IntoElement {
             .rounded(px(1.))
             .border_1()
             .border_color(theme::on_bar())
-            .bg(if on { theme::on_bar() } else { theme::bar() })
+            .when(on, |screen| screen.bg(theme::on_bar()))
     };
     let hint = if on {
         tr("N’utiliser que cet écran", "Use this monitor only")
     } else {
         tr("Utiliser tous les écrans", "Use all monitors")
     };
-    div()
+    slot(36.)
         .id("all-monitors")
-        .flex_none()
-        .h_full()
-        .w(px(36.))
-        .flex()
         .items_center()
-        .justify_center()
         .when(on, |button| button.bg(theme::bar_hover()))
         .hover(|style| style.bg(theme::bar_hover()))
         .active(|style| style.opacity(0.8))
@@ -357,15 +405,10 @@ fn monitors_button(on: bool, on_click: Click) -> impl IntoElement {
 
 fn signal(round_trip: u32, on_click: Click) -> impl IntoElement {
     let lit = quality(round_trip);
-    div()
+    slot(28.)
         .id("signal")
-        .flex_none()
-        .h_full()
-        .w(px(28.))
-        .pb(px(8.))
-        .flex()
+        .pb(px(if theme::has_bevelled_bar() { 5. } else { 8. }))
         .items_end()
-        .justify_center()
         .gap(px(1.))
         .children((0..4).map(|index| {
             div()

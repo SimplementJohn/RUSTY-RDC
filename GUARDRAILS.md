@@ -21,7 +21,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 |---|---|
 | Dark theme | Follows Windows, live. Same layout as the light one. Colours come from `crates/ui/ui-kit/src/theme.rs`, never from a view. |
 | GitHub tab | Version, project links and updates. See `docs/decisions/0006`. |
-| Saved servers | The first tab. Colours and logos are ours, the settings are an `.rdp` file. The main window opens on General all the same, in every style. See `docs/decisions/0010`. |
+| Saved servers | The first tab. Colours and logos are ours, the settings are an `.rdp` file. They are in a list with a scroll bar, that of Windows in the original style. The main window opens on General all the same, in every style. See `docs/decisions/0010`. |
 | Files | A saved server goes to a `.rrdp` file with its look, or to an `.rdp` file that `mstsc` reads. The user chooses, and sees what each keeps. Several computers never go to an `.rdp` file. See `docs/decisions/0015`. |
 | Groups | Several computers in one `.rrdp` file. The question before connecting names every one of them. See `docs/decisions/0012`. |
 | Import | From the lists of other programs, after a window that shows every computer. No password is read, and nothing more of this computer is shared. See `docs/decisions/0013`. |
@@ -32,7 +32,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | Rusty style | Its own look, chosen in the GitHub tab. Same windows, texts, order and behaviour. |
 | Stats for nerds | Ctrl+Alt+S, or the signal icon. The ping goes only to the computer the user connects to, and only while the panel is open or a chart is pinned. What cannot be measured says so. See `docs/decisions/0008` and `0016`. |
 | Installing | From the GitHub tab, for the current user only. `.rrdp` files are ours, with the content of an `.rdp` file or a group. For `.rdp` files we are only offered to the user: never take them from `mstsc`. See `docs/decisions/0009`. |
-| Connection bar | It can be dragged to another monitor, and has a button for all monitors. Dragged down, or with a double-click, it makes the session a window, as the title bar of a maximized window does. |
+| Connection bar | It can be dragged to another monitor, and has a button for all monitors. Dragged down, or with a double-click, it makes the session a window, as the title bar of a maximized window does. A window leaves the other monitors and has a desktop of its own size. It is bevelled in the Mica and Rusty styles. |
 | Logo | Ours, in the title bar, the taskbar and the banner. |
 | Icons | Our own in the Mica and Rusty styles. The original style reads those of the local `mstsc`, with a plain drawing where there is none. |
 | Bugs of mstsc | A bug that only affects the local window may be fixed. |

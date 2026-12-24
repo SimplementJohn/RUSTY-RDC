@@ -227,7 +227,7 @@ fn a_gateway_without_a_name_is_refused(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_server_is_filled_in_with_the_keyboard(cx: &mut TestAppContext) {
     let new = rdpfile::Server::new(rdpfile::Document::default());
-    let (answers, mut window) = show(cx, |done, cx| server(0, new, None, false, done, cx));
+    let (answers, mut window) = show(cx, |done, cx| server(0, new, None, Some(false), done, cx));
     // Without an address there is nothing to save.
     window.simulate_input("Paie");
     window.simulate_keystrokes("enter");
@@ -257,9 +257,26 @@ fn an_untouched_password_is_kept(cx: &mut TestAppContext) {
     known
         .document
         .set("full address", rdpfile::Value::Str("srv.example".into()));
-    let (answers, mut window) = show(cx, |done, cx| server(0, known, None, true, done, cx));
+    let (answers, mut window) = show(cx, |done, cx| server(0, known, None, Some(true), done, cx));
     window.simulate_keystrokes("enter");
     let answer = answers.borrow_mut().remove(0).unwrap();
+    assert!(matches!(answer.password, PasswordChange::Keep));
+}
+
+#[gpui_kit::test]
+fn a_server_of_a_file_has_no_password(cx: &mut TestAppContext) {
+    let new = rdpfile::Server::new(rdpfile::Document::default());
+    let (answers, mut window) = show(cx, |done, cx| server(0, new, None, None, done, cx));
+    window.simulate_keystrokes("tab");
+    window.simulate_input("srv.example");
+    window.simulate_keystrokes("tab");
+    window.simulate_input("alice");
+    window.simulate_keystrokes("tab");
+    window.simulate_input("Prod");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(answer.server.tags, ["Prod"]);
+    assert_eq!(answer.server.document.str("username"), Some("alice"));
     assert!(matches!(answer.password, PasswordChange::Keep));
 }
 

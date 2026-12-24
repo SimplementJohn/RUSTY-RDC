@@ -62,7 +62,7 @@ pub struct Remote {
     windows: Vec<OpenWindow>,
     main_hwnd: Rc<Cell<isize>>,
     /// Physical size and scale last asked for.
-    asked: Option<(u32, u32, u32)>,
+    pub(crate) asked: Option<(u32, u32, u32)>,
     /// The windows have their first place.
     placed: bool,
     ended: Option<Ended>,
@@ -336,20 +336,36 @@ impl Remote {
             scale: monitor.scale,
         });
         self.asked = Some((monitor.width, monitor.height, monitor.scale));
-        self._patience = None;
-        // No longer ours, so that their end is not the end of the session.
-        let others = self.windows.split_off(1);
+        self.close_others(cx);
         if unplugged {
             let layout = self.layout();
             self.arrange(layout, cx);
         }
+        self.tell_arranged(cx);
+        cx.notify();
+    }
+
+    /// The windows of the other monitors.
+    fn close_others(&mut self, cx: &mut Context<Self>) {
+        self._patience = None;
+        // No longer ours, so that their end is not the end of the session.
+        let others = self.windows.split_off(1);
         cx.defer(move |cx| {
             for window in others {
                 _ = window.handle.update(cx, |_, window, _| window.remove_window());
             }
         });
-        self.tell_arranged(cx);
-        cx.notify();
+    }
+
+    /// A window shows one desktop of its own size: the other monitors are given back, also for the next full screen.
+    fn become_window(&mut self, cx: &mut Context<Self>) {
+        self.fullscreen = false;
+        if self.spans() {
+            self.options.monitors.truncate(1);
+            self.close_others(cx);
+            // Whatever was asked for before, the desktop is another one now.
+            self.asked = None;
+        }
     }
 
     /// The user drags the connection bar. Far enough down, full screen ends and the mouse holds a window: then returns
@@ -363,7 +379,7 @@ impl Remote {
         if !all.iter().any(|monitor| monitor.contains(mouse) && below(monitor)) {
             return false;
         }
-        self.fullscreen = false;
+        self.become_window(cx);
         let layout = self.layout();
         cx.spawn(async move |_, _| layout.pull_out(mouse)).detach();
         self.tell_arranged(cx);
@@ -556,18 +572,15 @@ impl Remote {
         if !self.placed {
             return;
         }
-        self.fullscreen = !self.fullscreen;
         self.several_monitors = (self.options.all_monitors)().len() > 1;
-        if self.fullscreen && !self.spans() {
+        if self.fullscreen {
+            self.become_window(cx);
+        } else {
+            self.fullscreen = true;
             // The window may have been moved to another monitor meanwhile.
-            let monitor = self.current_monitor();
+            let monitor = self.current_monitor().or(self.windows[0].monitor);
             self.windows[0].monitor = monitor;
             self.options.monitors = monitor.into_iter().collect();
-        } else if self.fullscreen
-            && let Some(monitor) = self.current_monitor()
-            && let Some(other) = self.options.monitors.iter().position(|known| *known == monitor)
-        {
-            self.swap_with(other);
         }
         let layout = self.layout();
         self.arrange(layout, cx);
@@ -576,7 +589,7 @@ impl Remote {
 
     /// The main window has this size, in physical pixels, and this scale, in percent: asks the server to follow.
     pub fn follow_window(&mut self, client: (u32, u32), scale: u32) {
-        // Over several monitors the desktop keeps its size, or going back to full screen would lose the monitors.
+        // The desktop over several monitors has the size of all of them.
         if !self.placed || self.spans() {
             return;
         }
@@ -597,9 +610,9 @@ impl Remote {
     /// Where the desktop is in one of the windows.
     pub fn placement(&self, window: usize, client: (u32, u32)) -> Placement {
         let desktop = self.picture.size();
-        if self.spans() && self.fullscreen {
+        if self.spans() {
             Placement::on_monitor(desktop, &self.options.monitors, window)
-        } else if !self.spans() && self.fills(client) {
+        } else if self.fills(client) {
             Placement::unscaled(desktop, (0, 0))
         } else {
             // Also until the server follows: the whole desktop stays in view.
@@ -678,13 +691,9 @@ impl Layout {
     }
 
     fn pull_out(&self, mouse: (i32, i32)) {
-        let Some((&(main, _), others)) = self.windows.split_first() else {
-            return;
-        };
-        for (hwnd, _) in others {
-            native::set_visible(*hwnd, false);
+        if let Some(&(main, _)) = self.windows.first() {
+            win::window::pull_out(main, mouse);
         }
-        win::window::pull_out(main, mouse);
     }
 
     fn apply(&self) {

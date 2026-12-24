@@ -25,6 +25,8 @@ pub struct ServerForm {
     tags: Entity<TextField>,
     note: Entity<TextField>,
     keep_password: bool,
+    /// Of a file: a password and a note never go there.
+    in_file: bool,
     picture: Option<Picture>,
     /// The file of a picture chosen here.
     new_picture: Option<Vec<u8>>,
@@ -36,7 +38,7 @@ impl ServerForm {
     pub fn new(
         server: Server,
         picture: Option<Picture>,
-        has_password: bool,
+        has_password: Option<bool>,
         closer: Closer<ServerAnswer>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -49,6 +51,8 @@ impl ServerForm {
                 field
             })
         };
+        let in_file = has_password.is_none();
+        let has_password = has_password.unwrap_or_default();
         let name = field(&server.name, cx);
         let address = field(server.address(), cx);
         let username = field(server.document.str("username").unwrap_or_default(), cx);
@@ -78,6 +82,7 @@ impl ServerForm {
             tags,
             note,
             keep_password: true,
+            in_file,
             picture,
             new_picture: None,
             bad_picture: false,
@@ -164,6 +169,25 @@ impl ServerForm {
         })
         .detach();
     }
+}
+
+/// For a computer of a file.
+pub(crate) fn start_box<V: 'static>(
+    server: &Server,
+    window: &mut Window,
+    cx: &mut Context<V>,
+    set_waits: impl Fn(&mut V, bool) + 'static,
+) -> AnyElement {
+    checkbox(
+        "start",
+        tr("&Lancer à l’ouverture du fichier", "&Start when the file opens"),
+        !server.waits,
+        true,
+        handler(cx, move |this, starts: bool, _, _| set_waits(this, !starts)),
+        window,
+        cx,
+    )
+    .into_any_element()
 }
 
 /// The palette, with the chosen colour marked.
@@ -269,6 +293,9 @@ impl Render for ServerForm {
             window,
             cx,
         );
+        let start = start_box(&self.server, window, cx, |this: &mut Self, waits| {
+            this.server.waits = waits;
+        });
         let drawing = match &self.server.logo {
             Logo::Drawn(name) => name.as_str(),
             Logo::Picture => "",
@@ -332,9 +359,15 @@ impl Render for ServerForm {
                             .child(div().flex_1().min_w_0().child(name)),
                     )
                     .child(address)
-                    .child(halves(username, password))
-                    .child(div().w_full().child(keep))
-                    .child(halves(tags, note))
+                    .children(if self.in_file {
+                        vec![halves(username, tags), div().w_full().child(start)]
+                    } else {
+                        vec![
+                            halves(username, password),
+                            div().w_full().child(keep),
+                            halves(tags, note),
+                        ]
+                    })
                     .child(colors)
                     .child(logos)
                     .child(div().flex().child(parts::slot(image)))
@@ -342,7 +375,7 @@ impl Render for ServerForm {
             )
             .child(
                 parts::bar()
-                    .child(parts::slot(more).min_w(theme::dp(120.)))
+                    .when(!self.in_file, |bar| bar.child(parts::slot(more).min_w(theme::dp(120.))))
                     .child(div().flex_1())
                     .children([ok, cancel].map(parts::slot)),
             )

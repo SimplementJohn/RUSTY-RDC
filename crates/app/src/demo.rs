@@ -1,8 +1,10 @@
 //! `--demo`: made-up data, and nothing of this computer or its user.
 
+use std::path::PathBuf;
+
 use dock::Item;
 use launcher::{Card, Environment};
-use rdpfile::{Document, Logo, Server, Settings};
+use rdpfile::{Document, Group, Logo, Member, Server, Settings};
 use ui_kit::i18n::tr;
 
 use crate::sessions::face;
@@ -48,6 +50,25 @@ pub fn sessions(cards: &[Card]) -> Vec<Item> {
             connected: id != 3 && id != 5,
         })
         .collect()
+}
+
+/// Never read nor written.
+pub fn file() -> (Group, PathBuf) {
+    let mut members = cards();
+    // The first one starts with the file.
+    let members = members.drain(3..6).enumerate().map(|(index, card)| Member {
+        server: Server {
+            waits: index > 0,
+            ..card.server
+        },
+        picture: None,
+    });
+    let name = tr("Magasins", "Shops");
+    let group = Group {
+        name: name.into(),
+        members: members.collect(),
+    };
+    (group, format!("{name}.rrdp").into())
 }
 
 /// As from a file of another program.
@@ -112,6 +133,7 @@ pub fn cards() -> Vec<Card> {
                     String::new()
                 },
                 favorite: id == "2",
+                waits: false,
                 document,
             },
             picture: None,

@@ -82,6 +82,16 @@ impl Group {
         })
     }
 
+    /// Whether each computer starts when the file opens. The first one does when all of them wait: a file that opens
+    /// nothing would look broken.
+    pub fn starting(&self) -> Vec<bool> {
+        let none = self.members.iter().all(|member| member.server.waits);
+        let members = self.members.iter().enumerate();
+        members
+            .map(|(index, member)| !member.server.waits || (none && index == 0))
+            .collect()
+    }
+
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut about = Document::default();
         about.set(NAME, Value::Str(self.name.clone()));
@@ -110,6 +120,7 @@ impl Member {
                 color: server.color,
                 logo: server.logo,
                 tags: server.tags,
+                waits: server.waits,
                 ..Server::new(without_our_keys(&server.document))
             },
             picture,
@@ -194,6 +205,21 @@ mod tests {
             assert_eq!(read.picture, written.picture);
             assert_ne!(read.server.id, written.server.id);
         }
+    }
+
+    #[test]
+    fn a_computer_can_wait_for_a_click() {
+        let mut group = Group {
+            members: vec![member("a.example", "", 0), member("b.example", "", 1)],
+            ..Group::default()
+        };
+        assert_eq!(group.starting(), [true, true]);
+        group.members[0].server.waits = true;
+        let read = Group::from_bytes(&group.to_bytes()).unwrap();
+        assert_eq!(read.starting(), [false, true]);
+        assert_eq!(read.members[0].server.document, group.members[0].server.document);
+        group.members[1].server.waits = true;
+        assert_eq!(group.starting(), [true, false], "never nothing");
     }
 
     #[test]

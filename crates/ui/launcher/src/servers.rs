@@ -8,7 +8,7 @@ use ui_kit::{
     i18n::tr,
     theme,
     tile::{Picture, tile},
-    widgets::{Popup, button, file_kinds, hint_view, label, popup, pressable},
+    widgets::{Popup, button, file_kinds, hint_view, label, popup, pressable, scroll_list},
 };
 use win::icons::Icon;
 
@@ -55,29 +55,39 @@ pub(crate) struct Menu {
     scroll: ScrollHandle,
 }
 
-/// In the order of the menu.
-const ACTIONS: [fn(String) -> LauncherEvent; 6] = [
-    LauncherEvent::ConnectServer,
-    LauncherEvent::EditServer,
-    LauncherEvent::FavoriteServer,
-    LauncherEvent::DuplicateServer,
-    LauncherEvent::ExportServer,
-    LauncherEvent::DeleteServer,
-];
+type Action = (&'static str, fn(String) -> LauncherEvent);
 
-fn action_names(favorite: bool) -> [SharedString; ACTIONS.len()] {
+/// The menu of a card. `in_file`: a file has no favourites, but says who starts with it.
+fn actions(server: Option<&Server>, in_file: bool) -> [Action; 6] {
+    let (favorite, waits) = server.map_or((false, false), |server| (server.favorite, server.waits));
+    let mark: Action = match (in_file, favorite, waits) {
+        (true, _, true) => (
+            tr("Lancer à l’ouverture", "Start with the file"),
+            LauncherEvent::StartServer,
+        ),
+        (true, _, false) => (
+            tr("Ne pas lancer à l’ouverture", "Do not start with the file"),
+            LauncherEvent::StartServer,
+        ),
+        (false, true, _) => (
+            tr("Retirer des favoris", "Remove from favourites"),
+            LauncherEvent::FavoriteServer,
+        ),
+        (false, false, _) => (
+            tr("Ajouter aux favoris", "Add to favourites"),
+            LauncherEvent::FavoriteServer,
+        ),
+    };
     [
-        tr("Connexion", "Connect").into(),
-        tr("Modifier...", "Edit...").into(),
-        if favorite {
-            tr("Retirer des favoris", "Remove from favourites")
-        } else {
-            tr("Ajouter aux favoris", "Add to favourites")
-        }
-        .into(),
-        tr("Dupliquer", "Duplicate").into(),
-        tr("Enregistrer en fichier...", "Save as a file...").into(),
-        tr("Supprimer...", "Delete...").into(),
+        (tr("Connexion", "Connect"), LauncherEvent::ConnectServer),
+        (tr("Modifier...", "Edit..."), LauncherEvent::EditServer),
+        mark,
+        (tr("Dupliquer", "Duplicate"), LauncherEvent::DuplicateServer),
+        (
+            tr("Enregistrer en fichier...", "Save as a file..."),
+            LauncherEvent::ExportServer,
+        ),
+        (tr("Supprimer...", "Delete..."), LauncherEvent::DeleteServer),
     ]
 }
 
@@ -93,7 +103,8 @@ impl Render for Dragged {
 
 const WIDTH: f32 = 384.;
 const HEIGHT: f32 = 310.;
-const CARD: (f32, f32) = (179., 46.);
+const CARD: (f32, f32) = (168., 46.);
+const GAP: f32 = 6.;
 
 impl Launcher {
     pub fn set_servers(&mut self, servers: Vec<Card>, cx: &mut Context<Self>) {
@@ -217,6 +228,11 @@ impl Launcher {
         cx.notify();
     }
 
+    fn actions(&self, id: &str) -> [Action; 6] {
+        let mut servers = self.servers.iter().map(|card| &card.server);
+        actions(servers.find(|server| server.id == id), self.file.is_some())
+    }
+
     fn open_menu(&mut self, id: String, at: Point<Pixels>, highlighted: Option<usize>, cx: &mut Context<Self>) {
         self.menu = Some(Menu {
             id,
@@ -229,7 +245,9 @@ impl Launcher {
     }
 
     fn pick(&mut self, action: usize, cx: &mut Context<Self>) {
-        if let (Some(menu), Some(event)) = (self.menu.take(), ACTIONS.get(action)) {
+        if let Some(menu) = self.menu.take()
+            && let Some((_, event)) = self.actions(&menu.id).get(action)
+        {
             cx.emit(event(menu.id));
         }
         cx.notify();
@@ -237,8 +255,8 @@ impl Launcher {
 
     /// The keys of the open menu.
     fn menu_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let last = actions(None, self.file.is_some()).len() - 1;
         let Some(menu) = &mut self.menu else { return };
-        let last = ACTIONS.len() - 1;
         match (event.keystroke.key.as_str(), menu.highlighted) {
             ("down", at) => menu.highlighted = Some(at.map_or(0, |at| if at == last { 0 } else { at + 1 })),
             ("up", at) => menu.highlighted = Some(at.filter(|at| *at > 0).map_or(last, |at| at - 1)),
@@ -260,10 +278,14 @@ impl Launcher {
         }
         if search.is_empty() {
             cards.push(add_card(window, cx));
-            if !self.servers.is_empty() {
-                cards.push(group_card(window, cx));
+            if self.file.is_some() {
+                cards.push(saved_card(window, cx));
+            } else {
+                if !self.servers.is_empty() {
+                    cards.push(group_card(window, cx));
+                }
+                cards.push(import_card(window, cx));
             }
-            cards.push(import_card(window, cx));
         } else {
             cards.push(typed_card(search, found.is_empty(), window, cx));
         }
@@ -277,12 +299,12 @@ impl Launcher {
         }
         let tags = self.tags_line(window, cx);
         let menu = self.menu.as_ref().map(|menu| {
-            let favorite = |card: &Card| card.server.id == menu.id && card.server.favorite;
+            let names = self.actions(&menu.id).into_iter().map(|(name, _)| name.into());
             let (pick, dismiss) = (cx.entity(), cx.entity());
             popup(
                 Popup {
                     id: "server-menu".into(),
-                    options: &action_names(self.servers.iter().any(favorite)),
+                    options: &names.collect::<Vec<SharedString>>(),
                     highlighted: menu.highlighted,
                     owner: Bounds::new(menu.at, size(theme::dp(140.), px(0.))),
                     scroll: &menu.scroll,
@@ -313,25 +335,17 @@ impl Launcher {
         if self.menu.is_some() {
             page = page.capture_key_down(cx.listener(Self::menu_key));
         }
+        let cards = div()
+            .flex()
+            .flex_wrap()
+            .gap(theme::dp(GAP))
+            .children(cards)
+            .into_any_element();
+        let list = scroll_list("servers", &self.list, [cards], window, cx);
         page.child(div().flex_none().child(label(caption, !self.busy, window, cx)))
             .child(div().flex_none().h(theme::dp(23.)).child(self.search.clone()))
             .children(tags)
-            .child(
-                div()
-                    .id("servers")
-                    .flex_1()
-                    .min_h_0()
-                    .mt(theme::dp(4.))
-                    .overflow_y_scroll()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(theme::dp(8.))
-                            .pb(theme::dp(4.))
-                            .children(cards),
-                    ),
-            )
+            .child(list.flex_1().min_h_0().mt(theme::dp(4.)))
             .child(self.files(window, cx))
             .children(menu)
     }
@@ -347,10 +361,17 @@ impl Launcher {
             .child(picture(11, 12, Icon::ConnectionFile, window))
             .child(paragraph_about_files(
                 (41, 11, 200, 16),
-                tr(
-                    "Enregistrez tous vos serveurs dans un seul fichier .rrdp, ou ouvrez un fichier .rrdp ou .rdp.",
-                    "Save all your servers in one .rrdp file, or open a .rrdp or .rdp file.",
-                ),
+                if self.file.is_some() {
+                    tr(
+                        "Allumez ceux à lancer à l’ouverture du .rrdp. Les autres attendent un clic dans le dock.",
+                        "Turn on those that start with the .rrdp. The others wait for a click in the dock.",
+                    )
+                } else {
+                    tr(
+                        "Enregistrez tous vos serveurs dans un seul fichier .rrdp, ou ouvrez un fichier .rrdp ou .rdp.",
+                        "Save all your servers in one .rrdp file, or open a .rrdp or .rdp file.",
+                    )
+                },
             ))
             .child(place(
                 (103, 30, 65, 14),
@@ -415,6 +436,7 @@ impl Launcher {
                 .on_click(clicked)
                 .child(line("···", theme::text()))
         };
+        let start = self.file.is_some().then(|| start_switch(&id, !server.waits, cx));
         let content = face(highlighted)
             .group(group)
             .child(card.tile(f32::from(theme::dp(30.)), window))
@@ -423,8 +445,12 @@ impl Launcher {
                     .flex_1()
                     .min_w_0()
                     .child(line(title, theme::text()).pr(theme::dp(16.)))
-                    .child(line(detail.to_owned(), theme::disabled_text())),
+                    .child(
+                        line(detail.to_owned(), theme::disabled_text())
+                            .when(start.is_some(), |line| line.pr(theme::dp(26.))),
+                    ),
             )
+            .children(start)
             .child(more);
         let (connect, menu, keys, target) = (id.clone(), id.clone(), id.clone(), id);
         let note = SharedString::from(server.note.clone());
@@ -466,6 +492,52 @@ impl Launcher {
     }
 }
 
+/// Whether a computer starts with its file. The menu of the card does the same for the keyboard.
+fn start_switch(id: &str, on: bool, cx: &mut Context<Launcher>) -> impl IntoElement + use<> {
+    let hint = if on {
+        tr("Se lance à l’ouverture du fichier", "Starts when the file opens")
+    } else {
+        tr(
+            "Attend un clic dans le dock à l’ouverture du fichier",
+            "Waits for a click in the dock when the file opens",
+        )
+    };
+    let server = id.to_owned();
+    let knob = div()
+        .size(theme::dp(8.))
+        .rounded_full()
+        .bg(if on { theme::on_accent() } else { theme::mark_border() });
+    div()
+        .id("start")
+        .absolute()
+        .bottom(theme::dp(5.))
+        .right(theme::dp(5.))
+        .p(theme::dp(2.))
+        .tooltip(move |_, cx| hint_view(hint, cx))
+        .on_click(cx.listener(move |_, _, _, cx| {
+            cx.emit(LauncherEvent::StartServer(server.clone()));
+            cx.stop_propagation();
+        }))
+        .child(
+            div()
+                .w(theme::dp(24.))
+                .h(theme::dp(14.))
+                .px(theme::dp(2.))
+                .flex()
+                .items_center()
+                .rounded_full()
+                .border_1()
+                .map(|switch| {
+                    if on {
+                        switch.justify_end().bg(theme::accent()).border_color(theme::accent())
+                    } else {
+                        switch.bg(theme::mark()).border_color(theme::mark_border())
+                    }
+                })
+                .child(knob),
+        )
+}
+
 /// The box every card has.
 fn face(highlighted: bool) -> Div {
     let border = if highlighted {
@@ -493,11 +565,15 @@ fn line_about_files(text: &'static str) -> Div {
     let bold = file_kinds(text)
         .into_iter()
         .map(|range| (range, FontWeight::BOLD.into()));
-    line("", theme::disabled_text()).child(StyledText::new(text).with_highlights(bold))
+    one_line(theme::disabled_text()).child(StyledText::new(text).with_highlights(bold))
 }
 
 /// One line, cut with an ellipsis.
 fn line(text: impl Into<SharedString>, color: Rgba) -> Div {
+    one_line(color).child(text.into())
+}
+
+fn one_line(color: Rgba) -> Div {
     div()
         .w_full()
         .truncate()
@@ -505,7 +581,6 @@ fn line(text: impl Into<SharedString>, color: Rgba) -> Div {
         .text_size(theme::text_size())
         .line_height(theme::line_height())
         .text_color(color)
-        .child(text.into())
 }
 
 fn sign(text: &'static str) -> Div {
@@ -559,6 +634,22 @@ fn import_card(window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
     );
     pressable("import-servers", content, window, cx)
         .on_click(cx.listener(|_, _, _, cx| cx.emit(LauncherEvent::ImportServers)))
+        .into_any_element()
+}
+
+fn saved_card(window: &mut Window, cx: &mut Context<Launcher>) -> AnyElement {
+    let content = face(false).child(sign("≡")).child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .child(line(tr("Depuis mes serveurs...", "From my servers..."), theme::text()))
+            .child(line(
+                tr("Ajoutés à ce fichier", "Added to this file"),
+                theme::disabled_text(),
+            )),
+    );
+    pressable("saved-servers", content, window, cx)
+        .on_click(cx.listener(|_, _, _, cx| cx.emit(LauncherEvent::AddSavedServers)))
         .into_any_element()
 }
 
