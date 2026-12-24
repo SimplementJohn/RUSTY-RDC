@@ -63,6 +63,10 @@ impl Desktop {
         }
     }
 
+    pub(crate) fn size_setter(&self) -> watch::Sender<(u16, u16)> {
+        self.size.clone()
+    }
+
     fn current_size(&self) -> DesktopSize {
         let (width, height) = *self.size.borrow();
         DesktopSize { width, height }

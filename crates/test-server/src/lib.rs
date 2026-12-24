@@ -66,6 +66,7 @@ impl TestServer {
 
         let desktop = Desktop::new((width, height), updates_per_second, journal.clone());
         let input = Input(journal.clone());
+        let size = desktop.size_setter();
         // `RdpServer` cannot move between threads: its own thread builds it, and reports back.
         let thread = std::thread::Builder::new()
             .name("test-server".into())
@@ -79,7 +80,9 @@ impl TestServer {
                         Err(error) => return drop(ready.send(Err(error))),
                     };
                     if ready.send(Ok(server.error_info_disconnect_handle())).is_ok() {
-                        runtime.block_on(serve(server, listener, &cut, stopped));
+                        runtime.block_on(serve(server, listener, &cut, stopped, || {
+                            size.send_replace((width, height));
+                        }));
                     }
                 }
             })
@@ -176,6 +179,7 @@ async fn serve(
     listener: std::net::TcpListener,
     cut: &Notify,
     mut stopped: watch::Receiver<bool>,
+    reset_size: impl Fn(),
 ) {
     let Ok(listener) = TcpListener::from_std(listener) else {
         return;
@@ -189,6 +193,8 @@ async fn serve(
             },
         };
         let _ = stream.set_nodelay(true);
+        // What the client before asked for is forgotten.
+        reset_size();
         tokio::select! {
             _ = stopped.wait_for(|stopped| *stopped) => return,
             // Dropping the connection's future closes its socket with nothing said over RDP or TLS.

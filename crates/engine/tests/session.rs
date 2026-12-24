@@ -78,7 +78,10 @@ impl Client {
 
     /// Accepts the certificates met on the way.
     fn wait(&mut self, wanted: impl Fn(&Event) -> bool) -> Event {
+        let start = Instant::now();
         loop {
+            // Pictures keep coming.
+            assert!(start.elapsed() < PATIENCE * 2, "what is waited for never comes");
             match self.next().expect("the session is over") {
                 event if wanted(&event) => return event,
                 Event::Certificate { reply, .. } => {
@@ -448,6 +451,14 @@ fn other_monitors_during_the_session() {
             }
         )
     });
+
+    // The library connects again with the first desktop.
+    let resize = |seen: &Seen| matches!(seen, Seen::Resize { width: 1600, .. });
+    wait_for(&server, resize);
+    server.drop_connection();
+    client.wait(|event| matches!(event, Event::Reconnected));
+    wait_for(&server, resize);
+
     client.session.set_desktop(Desktop::Single {
         width: 800,
         height: 600,
