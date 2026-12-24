@@ -23,7 +23,7 @@
 - Opens and saves `.rdp` files, and keeps the settings it does not know
 - Suggests the computers and user names `mstsc` remembers. It only reads them
 - French or English, light or dark, following Windows
-- Two styles: the original one, and "Rusty" with Mica, Mica Alt or acrylic behind the window. The GitHub tab changes them
+- Three styles: "Mica", the default, with our own icons; "Original", as `mstsc`; and "Rusty", larger, over Mica, Mica Alt or acrylic. The GitHub tab changes them
 - Installs its own updates from GitHub, signed, and never during a session. The GitHub tab turns this off
 
 **Session**
@@ -62,7 +62,7 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/restrictedAdmin`, `/remoteGuard` | Connect without sending the password to the remote computer |
 | `/lang:fr`, `/lang:en` | Language of the interface |
 | `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
-| `/style:original`, `/style:rusty` | Style for this run |
+| `/style:mica`, `/style:original`, `/style:rusty` | Style for this run |
 | `--demo[:<tab>]` | Made-up data, no connection |
 | `/edit <file.rdp>` | Open the file in the launcher |
 | `/l` | List the monitors |
@@ -142,9 +142,9 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 - **Passwords saved by `mstsc` cannot be reused.** Windows does not give them to other applications. Enter them once in RUSTY-RDC.
 - **Web account sign-in (Entra ID) does not work.** It needs an application registered in Entra. The option is shown and saved, and connecting with it says so.
 - `/shadow` and `/control` are not supported. They answer with a message.
-- The materials of the Rusty style need Windows 11 22H2 or newer. Before that, its windows have a plain colour.
+- Mica and acrylic need Windows 11 22H2 or newer. Before that, the windows have a plain colour.
 - Windows only. No Linux, no macOS.
-- The `mstsc` icons are read from your own Windows. If they are not there, RUSTY-RDC draws its own.
+- The `mstsc` icons of the original style are read from your own Windows. If they are not there, RUSTY-RDC draws its own.
 
 ## Your data
 
@@ -168,7 +168,7 @@ RUSTY-RDC connects to the computers you ask for, and to `api.github.com` and `gi
 
 - **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Rangez-le dans un dossier à vous (Documents par exemple) pour qu'il puisse se mettre à jour seul. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
 - **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. L'onglet GitHub permet de les désactiver.
-- **Apparence** : style original ou style « Rusty » (Mica, Mica Alt, acrylique, uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
+- **Apparence** : trois styles, « Mica » (par défaut), « Original » comme `mstsc`, et « Rusty » plus grand (Mica, Mica Alt, acrylique ou uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
 - **Compiler** : installez [rustup](https://rustup.rs/) et les Build Tools de Visual Studio (« Développement Desktop en C++ »), puis lancez `cargo run -p app`. Avec `-- --demo`, l'application affiche des données fictives.
 - **Mots de passe** : Windows ne donne pas aux autres applications ceux que `mstsc` a enregistrés. Saisissez-les une fois dans RUSTY-RDC, qui les garde uniquement dans le Gestionnaire d'identifiants Windows.
 - **Journaux** : « Journaux » dans l'onglet GitHub ouvre leur dossier. Sans mot de passe, noms et adresses remplacés par `***`, et rien n'est envoyé.

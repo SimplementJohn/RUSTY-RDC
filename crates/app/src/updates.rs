@@ -14,7 +14,14 @@ const AUTOMATIC: &str = "automatic-updates";
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
-const STYLES: [(&str, Style); 2] = [("classic", Style::Classic), ("modern", Style::Modern)];
+/// The names of version 0.1 stay readable: its default had the layout and the orange of the Mica style.
+const STYLES: [(&str, Style); 5] = [
+    ("mica", Style::Mica),
+    ("original", Style::Original),
+    ("rusty", Style::Rusty),
+    ("classic", Style::Mica),
+    ("modern", Style::Rusty),
+];
 const MATERIALS: [(&str, Material); 4] = [
     ("mica", Material::Mica),
     ("mica-alt", Material::MicaAlt),
@@ -194,6 +201,10 @@ mod tests {
                 save_appearance(&store, appearance).unwrap();
                 assert_eq!(saved_appearance(&store), appearance);
             }
+        }
+        for (old, style) in [("classic", super::Style::Mica), ("modern", super::Style::Rusty)] {
+            store.set_preference("style", old).unwrap();
+            assert_eq!(saved_appearance(&store).style, style);
         }
         store.set_preference("material", "wood").unwrap();
         store.set_preference("opacity", "900").unwrap();

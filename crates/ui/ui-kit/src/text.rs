@@ -71,8 +71,8 @@ impl Line {
         let mut stops = Vec::with_capacity(text.len() + 1);
         for (index, character) in text.char_indices() {
             stops.push((index, x));
-            // The modern style keeps the widths of its font.
-            let advance = gdi_advance(character).filter(|_| !theme::is_modern());
+            // The Rusty style keeps the widths of its font.
+            let advance = gdi_advance(character).filter(|_| !theme::is_rusty());
             x += advance.map_or_else(
                 || layout.x_for_index(index + character.len_utf8()) - layout.x_for_index(index),
                 px,
@@ -101,7 +101,7 @@ impl Line {
 
     /// `origin` is the top left corner. `color` is asked for each character, by byte offset.
     pub fn paint(&self, origin: Point<Pixels>, color: impl Fn(usize) -> Hsla, window: &mut Window) {
-        let shift = px(if theme::is_modern() { 0. } else { SHIFT } / window.scale_factor());
+        let shift = px(if theme::is_rusty() { 0. } else { SHIFT } / window.scale_factor());
         for run in &self.layout.runs {
             for glyph in run.glyphs.iter() {
                 // GDI also widens the few glyphs it gives much more room than their ideal width, the slashes: centre them.

@@ -32,13 +32,9 @@ pub fn run(arguments: Result<Arguments, BadArgument>, store: Option<Store>) {
         log_file::start(store.folder());
         theme::set_appearance(updates::saved_appearance(store));
     }
-    if let Some(modern) = arguments.modern {
+    if let Some(style) = arguments.style {
         theme::set_appearance(theme::Appearance {
-            style: if modern {
-                theme::Style::Modern
-            } else {
-                theme::Style::Classic
-            },
+            style,
             ..theme::appearance()
         });
     }

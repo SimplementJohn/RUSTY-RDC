@@ -14,6 +14,7 @@ use crate::{
     layout::{place, x, y},
 };
 
+const STYLES: [Style; 3] = [Style::Mica, Style::Original, Style::Rusty];
 const MATERIALS: [Material; 4] = [Material::Mica, Material::MicaAlt, Material::Acrylic, Material::Solid];
 
 impl Launcher {
@@ -76,15 +77,13 @@ impl Launcher {
 
     fn appearance_group(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
         let current = theme::appearance();
-        let modern = current.style == Style::Modern;
+        let rusty = current.style == Style::Rusty;
         let style = dropdown(
             "style",
-            vec![tr("Original (Windows)", "Original (Windows)").into(), "Rusty".into()],
-            usize::from(modern),
+            vec!["Mica".into(), "Original (Windows)".into(), "Rusty".into()],
+            STYLES.iter().position(|known| *known == current.style).unwrap_or(0),
             true,
-            Self::change_look(cx, |look, index| {
-                look.style = if index == 0 { Style::Classic } else { Style::Modern };
-            }),
+            Self::change_look(cx, |look, index| look.style = STYLES[index]),
             window,
             cx,
         );
@@ -100,13 +99,13 @@ impl Launcher {
                 .iter()
                 .position(|known| *known == current.material)
                 .unwrap_or(0),
-            modern,
+            rusty,
             Self::change_look(cx, |look, index| look.material = MATERIALS[index]),
             window,
             cx,
         );
         // Nothing shows through a solid window.
-        let has_opacity = modern && current.material != Material::Solid;
+        let has_opacity = rusty && current.material != Material::Solid;
         let opacity = slider(
             "opacity",
             10,
@@ -122,7 +121,7 @@ impl Launcher {
             group((2, 120, 250, 70), tr("Apparence", "Appearance")),
             place((10, 134, 45, 8), text(tr("Style :", "Style:"), theme::text())),
             place((58, 131, 100, 14), style),
-            place((10, 152, 45, 8), text(tr("Matière :", "Material:"), color(modern))),
+            place((10, 152, 45, 8), text(tr("Matière :", "Material:"), color(rusty))),
             place((58, 149, 100, 14), material),
             place((10, 171, 45, 8), text(tr("Opacité :", "Opacity:"), color(has_opacity))),
             place((54, 167, 150, 19), opacity),
