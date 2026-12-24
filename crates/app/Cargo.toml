@@ -18,12 +18,14 @@ embed-resource = "3"
 [dependencies]
 credentials.workspace = true
 dialogs.workspace = true
+dock.workspace = true
 engine.workspace = true
 gpui-kit.workspace = true
 launcher.workspace = true
 log.workspace = true
 rdpfile.workspace = true
 session.workspace = true
+tokio.workspace = true
 ui-kit.workspace = true
 updater.workspace = true
 win.workspace = true

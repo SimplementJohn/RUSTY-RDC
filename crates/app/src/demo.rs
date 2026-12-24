@@ -1,8 +1,11 @@
 //! `--demo`: made-up data, and nothing of this computer or its user.
 
+use dock::Item;
 use launcher::{Card, Environment};
 use rdpfile::{Document, Logo, Server, Settings};
 use ui_kit::i18n::tr;
+
+use crate::sessions::face;
 
 pub fn document() -> Document {
     let mut document = Document::default();
@@ -30,6 +33,20 @@ pub fn environment() -> Environment {
             (1920, 1080),
         ],
     }
+}
+
+/// Some of the cards, connected.
+pub fn sessions(cards: &[Card]) -> Vec<Item> {
+    (1..)
+        .zip(cards.iter().take(4))
+        .map(|(id, card)| Item {
+            id,
+            name: card.server.title().to_owned().into(),
+            address: card.server.address().to_owned().into(),
+            face: face(card),
+            connected: id != 3,
+        })
+        .collect()
 }
 
 pub fn cards() -> Vec<Card> {

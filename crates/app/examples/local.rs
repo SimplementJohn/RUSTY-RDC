@@ -1,6 +1,7 @@
 //! The whole program against the test server of this computer, with settings in a temporary folder. Sign in as `demo`
 //! with the password of `test_server::PASSWORD`. For checks by hand and by script, without any real host.
-//! With `LOCAL_SERVERS=3` in the environment, three saved servers are there, each with a server of its own.
+//! With `LOCAL_SERVERS=3` in the environment, three saved servers are there, each with a server of its own, and
+//! `LOCAL_FULL=1` opens them in full screen.
 
 use rdpfile::{DisplaySize, Document, Server, Settings, Store};
 use test_server::{TestServer, USERNAME};
@@ -27,11 +28,17 @@ fn main() -> anyhow::Result<()> {
     settings.apply_to(&mut document);
     store.save(&document)?;
     let count = std::env::var("LOCAL_SERVERS").map_or(Ok(0), |count| count.parse())?;
+    let full = std::env::var("LOCAL_FULL").is_ok();
     let mut servers = Vec::new();
     for index in 1..=count {
         let server = TestServer::start(1024, 768, 10)?;
         let settings = Settings {
             address: server.address().to_string(),
+            display: if full {
+                DisplaySize::FullScreen
+            } else {
+                settings.display
+            },
             ..settings.clone()
         };
         let mut document = Document::default();

@@ -198,21 +198,6 @@ impl Dock {
         }
     }
 
-    /// Ends its window.
-    pub fn close(&mut self, cx: &mut Context<Self>) {
-        let hwnd = std::mem::take(&mut self.hwnd);
-        self.visible = false;
-        let window = cx
-            .windows()
-            .into_iter()
-            .find(|window| window.downcast::<Self>().is_some());
-        cx.defer(move |cx| {
-            if let Some(window) = window.filter(|_| hwnd != 0) {
-                _ = window.update(cx, |_, window, _| window.remove_window());
-            }
-        });
-    }
-
     pub fn set_sessions(&mut self, items: Vec<Item>, active: Option<u64>, cx: &mut Context<Self>) {
         let first = self.items.is_empty();
         self.items = items;

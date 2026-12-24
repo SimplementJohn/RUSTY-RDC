@@ -56,6 +56,9 @@ fn start(monitors: Vec<Monitor>, cx: &mut TestAppContext) -> (SessionHandle, End
             all_monitors: || self::monitors(2),
             udp: true,
             set_udp: Rc::new(|_, _| {}),
+            face: None,
+            switch: Rc::new(|_, _| {}),
+            arranged: Rc::new(|_| {}),
         };
         let ends = ends.clone();
         let ended = move |failure: Option<Failure>, cx: &mut gpui_kit::App| {

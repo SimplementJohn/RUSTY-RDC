@@ -1,9 +1,7 @@
 // Not everything: GPUI has a `test` macro of its own.
 use std::{cell::RefCell, rc::Rc};
 
-use gpui_kit::{
-    AppContext, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px, size,
-};
+use gpui_kit::{Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px, size};
 use ui_kit::tile::Face;
 use win::monitors::Monitor;
 

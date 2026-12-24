@@ -34,6 +34,8 @@ pub struct Arguments {
     pub demo_stats: bool,
     /// `--demo:update`: as if a new version were ready.
     pub demo_update: bool,
+    /// `--demo:dock`: with made-up sessions.
+    pub demo_dock: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,6 +80,10 @@ impl Arguments {
                     parsed.demo = Some(None);
                     parsed.demo_update = true;
                 }
+                ("demo", Some("dock")) => {
+                    parsed.demo = Some(None);
+                    parsed.demo_dock = true;
+                }
                 ("demo", tab) => parsed.demo = Some(tab.map(|name| tab_named(name).ok_or_else(unknown)).transpose()?),
                 ("admin" | "console", None) => parsed.admin = true,
                 ("public", None) => parsed.public = true,
@@ -97,6 +103,13 @@ impl Arguments {
             }
         }
         Ok(parsed)
+    }
+}
+
+impl Arguments {
+    /// Has windows of its own whatever else runs.
+    pub(crate) fn stands_alone(&self) -> bool {
+        self.demo.is_some() || self.uninstall || self.help || self.list_monitors
     }
 }
 
@@ -162,6 +175,8 @@ mod tests {
         assert_eq!(parse("--demo").unwrap().demo, Some(None));
         assert!(!parse("--demo").unwrap().demo_stats && parse("--demo:stats").unwrap().demo_stats);
         assert!(parse("--demo:update").unwrap().demo_update);
+        assert!(parse("--demo:dock").unwrap().demo_dock);
+        assert!(parse("--demo").unwrap().stands_alone() && !parse("a.rdp /edit").unwrap().stands_alone());
         assert_eq!(parse("--demo:github").unwrap().demo, Some(Some(Tab::GitHub)));
     }
 }

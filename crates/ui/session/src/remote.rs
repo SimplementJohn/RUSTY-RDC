@@ -19,6 +19,7 @@ use crate::{
     picture::Picture,
     placement::{Placement, desktop_over, extent},
     stats::{Facts, History},
+    switch::Slide,
     view::SessionView,
 };
 
@@ -41,6 +42,12 @@ pub struct Remote {
     /// Attempt and maximum, while the connection is lost.
     pub reconnecting: Option<(u32, u32)>,
     pub round_trip: Option<u32>,
+    /// While another session leaves the screen for this one.
+    pub slide: Option<Slide>,
+    /// Behind another session: nobody sees it.
+    pub covered: bool,
+    /// There are other sessions.
+    pub can_switch: bool,
     bandwidth: Option<u32>,
     reconnections: u32,
     started: Instant,
@@ -97,6 +104,9 @@ impl Remote {
             toggle,
             reconnecting: None,
             round_trip: None,
+            slide: None,
+            covered: false,
+            can_switch: false,
             bandwidth: None,
             reconnections: 0,
             started: Instant::now(),
@@ -114,6 +124,11 @@ impl Remote {
                     let ran = this.update(cx, |remote, cx| match toggle {
                         Toggle::Fullscreen => remote.toggle_fullscreen(cx),
                         Toggle::Stats => remote.toggle_stats(cx),
+                        Toggle::Switch(next) => {
+                            // It reads this session.
+                            let switch = remote.options.switch.clone();
+                            cx.defer(move |cx| switch(next, cx));
+                        }
                         // As mstsc does.
                         Toggle::Maximized if !remote.fullscreen => remote.toggle_fullscreen(cx),
                         Toggle::Maximized => {}
@@ -214,6 +229,22 @@ impl Remote {
         }
     }
 
+    pub fn hwnds(&self) -> Vec<isize> {
+        self.windows.iter().map(|window| window.hwnd).collect()
+    }
+
+    pub fn main(&self) -> isize {
+        self.main_hwnd.get()
+    }
+
+    /// The one it fills, when it fills one.
+    pub fn only_monitor(&self) -> Option<Monitor> {
+        if !self.placed || !self.fullscreen || self.spans() {
+            return None;
+        }
+        self.windows.first()?.monitor.or_else(|| self.current_monitor())
+    }
+
     #[cfg(test)]
     pub fn window_count(&self) -> usize {
         self.windows.len()
@@ -295,7 +326,7 @@ impl Remote {
         let others = self.windows.split_off(1);
         if unplugged {
             let layout = self.layout();
-            cx.spawn(async move |_, _| layout.apply()).detach();
+            self.arrange(layout, cx);
         }
         cx.defer(move |cx| {
             for window in others {
@@ -319,6 +350,7 @@ impl Remote {
         self.fullscreen = false;
         let layout = self.layout();
         cx.spawn(async move |_, _| layout.pull_out(mouse)).detach();
+        self.tell_arranged(cx);
         cx.notify();
         true
     }
@@ -348,8 +380,19 @@ impl Remote {
             self.options.monitors = vec![target];
         }
         let layout = self.layout();
-        cx.spawn(async move |_, _| layout.apply()).detach();
+        self.arrange(layout, cx);
         cx.notify();
+    }
+
+    fn arrange(&self, layout: Layout, cx: &mut Context<Self>) {
+        cx.spawn(async move |_, _| layout.apply()).detach();
+        self.tell_arranged(cx);
+    }
+
+    fn tell_arranged(&self, cx: &mut Context<Self>) {
+        // It reads this session.
+        let arranged = self.options.arranged.clone();
+        cx.defer(move |cx| arranged(cx));
     }
 
     /// The main window changes places with another one.
@@ -369,7 +412,12 @@ impl Remote {
     pub fn handle(&mut self, event: Event, cx: &mut Context<Self>) {
         match event {
             Event::Certificate { .. } | Event::Connected => {}
-            Event::Frame | Event::Resized { .. } => self.picture.mark_stale(),
+            Event::Frame | Event::Resized { .. } => {
+                self.picture.mark_stale();
+                if self.covered {
+                    return;
+                }
+            }
             Event::Pointer(pointer) => return self.set_pointer(pointer, cx),
             Event::Reconnecting { attempt, maximum } => {
                 self.reconnecting = Some((attempt, maximum));
@@ -484,7 +532,7 @@ impl Remote {
             self.swap_with(other);
         }
         let layout = self.layout();
-        cx.spawn(async move |_, _| layout.apply()).detach();
+        self.arrange(layout, cx);
         cx.notify();
     }
 

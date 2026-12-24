@@ -1,4 +1,4 @@
-//! The key combinations of mstsc itself, Ctrl+Alt+Break and Ctrl+Alt+End, and ours: Ctrl+Alt+S.
+//! The key combinations of mstsc itself, Ctrl+Alt+Break and Ctrl+Alt+End, and ours: Ctrl+Alt+S, Ctrl+Alt+Left and Ctrl+Alt+Right.
 
 use win::keyboard::Key;
 
@@ -10,13 +10,17 @@ pub enum Action {
     ToggleFullscreen,
     CtrlAltDel,
     ToggleStats,
+    /// To the next session, or the one before.
+    Switch(bool),
 }
 
 const CTRL: u8 = 0x1d;
 const ALT: u8 = 0x38;
-/// Both with the E0 prefix. Without it: Scroll Lock, and 1 on the numeric pad.
+/// These with the E0 prefix. Without it: Scroll Lock, and the numeric pad.
 const BREAK: u8 = 0x46;
 const END: u8 = 0x4f;
+const LEFT: u8 = 0x4b;
+const RIGHT: u8 = 0x4d;
 /// Without the E0 prefix. The same place on every Latin keyboard.
 const S: u8 = 0x1f;
 
@@ -27,6 +31,8 @@ pub struct Shortcuts {
     ctrl: [bool; 2],
     alt: [bool; 2],
     ran: Option<u8>,
+    /// There are other sessions. Otherwise Ctrl+Alt+Left and Right are for the remote computer.
+    pub can_switch: bool,
 }
 
 impl Shortcuts {
@@ -38,7 +44,8 @@ impl Shortcuts {
         match key.scancode {
             CTRL => self.ctrl[usize::from(key.extended)] = key.pressed,
             ALT => self.alt[usize::from(key.extended)] = key.pressed,
-            code @ (BREAK | END | S) if key.extended == (code != S) => {
+            LEFT | RIGHT if !self.can_switch => {}
+            code @ (BREAK | END | S | LEFT | RIGHT) if key.extended == (code != S) => {
                 if self.ran == Some(code) {
                     if !key.pressed {
                         self.ran = None;
@@ -50,6 +57,7 @@ impl Shortcuts {
                     return match code {
                         BREAK => Action::ToggleFullscreen,
                         END => Action::CtrlAltDel,
+                        LEFT | RIGHT => Action::Switch(code == RIGHT),
                         _ => Action::ToggleStats,
                     };
                 }
@@ -61,7 +69,10 @@ impl Shortcuts {
 
     /// When the window loses the focus: the releases go elsewhere.
     pub fn reset(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            can_switch: self.can_switch,
+            ..Self::default()
+        };
     }
 }
 
@@ -118,6 +129,23 @@ mod tests {
         assert_eq!(shortcuts.key(key(S, false, true)), Action::ToggleStats);
         assert_eq!(shortcuts.key(key(S, false, true)), Action::Ignore);
         assert_eq!(shortcuts.key(key(S, false, false)), Action::Ignore);
+    }
+
+    #[test]
+    fn the_arrows_only_switch_when_there_is_another_session() {
+        let mut shortcuts = Shortcuts::default();
+        shortcuts.key(key(CTRL, false, true));
+        shortcuts.key(key(ALT, false, true));
+        assert_eq!(shortcuts.key(key(RIGHT, true, true)), Action::Send);
+        assert_eq!(shortcuts.key(key(RIGHT, true, false)), Action::Send);
+        shortcuts.can_switch = true;
+        // 4 on the numeric pad.
+        assert_eq!(shortcuts.key(key(LEFT, false, true)), Action::Send);
+        assert_eq!(shortcuts.key(key(LEFT, true, true)), Action::Switch(false));
+        shortcuts.reset();
+        shortcuts.key(key(CTRL, false, true));
+        shortcuts.key(key(ALT, false, true));
+        assert_eq!(shortcuts.key(key(RIGHT, true, true)), Action::Switch(true));
     }
 
     #[test]

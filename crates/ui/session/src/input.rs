@@ -21,6 +21,8 @@ use crate::{
 pub enum Toggle {
     Fullscreen,
     Stats,
+    /// To the next session, or the one before.
+    Switch(bool),
     /// Full screen, unless it is already.
     Maximized,
 }
@@ -59,6 +61,10 @@ impl Input {
         self.live.set(live);
     }
 
+    pub fn set_can_switch(&self, can_switch: bool) {
+        self.shortcuts.borrow_mut().can_switch = can_switch;
+    }
+
     pub fn key(&self, key: Key) -> Verdict {
         // Followed in any case, for a combination started while the connection was lost.
         let action = self.shortcuts.borrow_mut().key(key);
@@ -70,6 +76,7 @@ impl Input {
             Action::Ignore => {}
             // Fails once the session is over.
             Action::ToggleFullscreen => _ = self.toggles.send(Toggle::Fullscreen),
+            Action::Switch(next) => _ = self.toggles.send(Toggle::Switch(next)),
             Action::ToggleStats => _ = self.toggles.send(Toggle::Stats),
             Action::CtrlAltDel => self.session.ctrl_alt_del(),
         }
