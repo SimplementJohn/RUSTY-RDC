@@ -20,6 +20,8 @@ use crate::{
 
 /// The name of the preference.
 const UDP: &str = "udp";
+/// The charts that stay on the screen.
+const PINS: &str = "pinned stats";
 
 /// One try to connect: what the user asked for, before the sign-in is known.
 pub(crate) struct Attempt {
@@ -319,6 +321,26 @@ impl Client {
         choice.as_deref() != Some("off")
     }
 
+    fn pins(&self) -> session::Pins {
+        let saved = self.store.as_ref().and_then(|store| store.preference(PINS));
+        session::Pins::read(saved.as_deref().unwrap_or_default())
+    }
+
+    fn pins_setter(&self, cx: &Context<Self>) -> session::SetPins {
+        let this = cx.weak_entity();
+        Rc::new(move |pins, cx| {
+            _ = this.update(cx, |this, _| {
+                let saved = this
+                    .store
+                    .as_ref()
+                    .map(|store| store.set_preference(PINS, &pins.write()));
+                if let Some(Err(error)) = saved {
+                    log::warn!("the pinned charts are not saved: {error}");
+                }
+            });
+        })
+    }
+
     fn udp_setter(&self, cx: &Context<Self>) -> session::SetUdp {
         let this = cx.weak_entity();
         Rc::new(move |on, cx| {
@@ -358,6 +380,8 @@ impl Client {
             all_monitors: win::monitors::all,
             udp: self.uses_udp(),
             set_udp: self.udp_setter(cx),
+            pins: self.pins(),
+            set_pins: self.pins_setter(cx),
             face,
             switch: Rc::new({
                 let this = this.clone();

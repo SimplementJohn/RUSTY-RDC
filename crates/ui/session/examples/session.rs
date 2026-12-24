@@ -119,6 +119,8 @@ fn main() -> anyhow::Result<()> {
                             all_monitors,
                             udp: true,
                             set_udp: Rc::new(|_, _| {}),
+                            pins: session::Pins::default(),
+                            set_pins: Rc::new(|_, _| {}),
                             face: None,
                             switch: Rc::new(|_, _| {}),
                             arranged: Rc::new(|_| {}),

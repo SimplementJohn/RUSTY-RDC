@@ -201,7 +201,7 @@ impl Launcher {
 
     fn install_button(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (label, event): (_, fn() -> LauncherEvent) = if self.updates.installed {
-            (tr("&Fichiers .rdp...", "Open .rdp &files..."), || {
+            (tr("Associer les .&rdp...", "Open .&rdp files..."), || {
                 LauncherEvent::ChooseDefault
             })
         } else {

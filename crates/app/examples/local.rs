@@ -2,7 +2,7 @@
 //! with the password of `test_server::PASSWORD`. For checks by hand and by script, without any real host.
 //! With `LOCAL_SERVERS=3` in the environment, three saved servers are there, each with a server of its own, and
 //! `LOCAL_FULL=1` opens them in full screen. `LOCAL_UPDATES=1` looks for updates.
-//! `LOCAL_GROUP=1` starts with a `.rrdp` file of the three instead.
+//! `LOCAL_GROUP=1` starts with a `.rrdp` file of the three instead. `LOCAL_PINS="ping lost"` pins these charts.
 
 use rdpfile::{DisplaySize, Document, Group, Member, Server, Settings, Store};
 use test_server::{TestServer, USERNAME};
@@ -13,6 +13,9 @@ fn main() -> anyhow::Result<()> {
     let store = Store::new(folder.path().into(), None);
     if std::env::var("LOCAL_UPDATES").is_err() {
         store.set_preference("automatic-updates", "off")?;
+    }
+    if let Ok(pins) = std::env::var("LOCAL_PINS") {
+        store.set_preference("pinned stats", &pins)?;
     }
     let settings = Settings {
         address: server.address().to_string(),
@@ -75,7 +78,13 @@ fn main() -> anyhow::Result<()> {
     app::run(app::Arguments::parse(arguments), Some(store));
     println!("ended normally; the server saw {} inputs", server.seen().len());
     for (server, index) in servers.iter().zip(1..) {
-        let typed = server.seen().into_iter().filter_map(|seen| match seen {
+        let seen = server.seen();
+        let mouse = seen.iter().rev().find_map(|seen| match seen {
+            test_server::Seen::MouseMove { x, y } => Some((*x, *y)),
+            _ => None,
+        });
+        println!("the mouse on {index}: {mouse:?}");
+        let typed = seen.into_iter().filter_map(|seen| match seen {
             test_server::Seen::Character(character) => Some(character),
             _ => None,
         });

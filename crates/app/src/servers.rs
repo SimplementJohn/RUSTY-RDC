@@ -3,10 +3,10 @@
 use std::path::PathBuf;
 
 use credentials::Kind;
-use dialogs::{PasswordChange, ServerAnswer};
+use dialogs::{Format, PasswordChange, ServerAnswer};
 use gpui_kit::*;
 use launcher::{Card, Tab};
-use rdpfile::{Document, Logo, Server, Settings, Store, Value};
+use rdpfile::{Document, Group, Logo, Member, Server, Settings, Store, Value};
 use ui_kit::{
     i18n::tr,
     theme::{self, Style},
@@ -257,14 +257,56 @@ impl Client {
     }
 
     pub(crate) fn export_server(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(card) = self.card(id) else { return };
-        let suggested = Some(dialogs::file_name(card.server.title(), "rdp").into());
-        let title = tr("Exporter le serveur", "Export the server");
-        let chosen = win::dialogs::save_rdp(self.owner(), title, suggested);
-        self.with_chosen_file(chosen, cx, move |this, path, cx| {
-            let document = rdpfile::without_our_keys(&card.server.document);
-            this.succeeded(std::fs::write(path, document.to_bytes()), cx);
+        if let Some(card) = self.card(id) {
+            self.write_server_file(card.server, cx);
+        }
+    }
+
+    /// `mstsc` has no place for a name or a logo: the user chooses between a file with them, and one it reads.
+    pub(crate) fn write_server_file(&mut self, server: Server, cx: &mut Context<Self>) {
+        // Neither kind of file could be opened again.
+        if server.address().trim().is_empty() {
+            let text = tr(
+                "Indiquez d’abord l’ordinateur dans l’onglet Général.",
+                "Enter the computer in the General tab first.",
+            );
+            return self.tell(text, cx);
+        }
+        let done = answer(cx, |this: &mut Self, format: Option<Format>, cx| {
+            let Some(format) = format else { return };
+            let owner = this.owner();
+            let title = tr("Enregistrer le serveur", "Save the server");
+            match format {
+                Format::Rusty => {
+                    let suggested = Some(dialogs::file_name(server.title(), "rrdp").into());
+                    let chosen = win::dialogs::save_group(owner, title, suggested);
+                    this.with_chosen_file(chosen, cx, move |this, path, cx| {
+                        let bytes = this.with_its_look(server).to_bytes();
+                        this.succeeded(std::fs::write(path, bytes), cx);
+                    });
+                }
+                Format::Windows => {
+                    let suggested = Some(dialogs::file_name(server.title(), "rdp").into());
+                    let chosen = win::dialogs::save_for_windows(owner, title, suggested);
+                    this.with_chosen_file(chosen, cx, move |this, path, cx| {
+                        let document = rdpfile::without_our_keys(&server.document);
+                        this.succeeded(std::fs::write(path, document.to_bytes()), cx);
+                    });
+                }
+            }
         });
+        dialogs::format(self.owner(), done, cx);
+    }
+
+    /// A group of one: the only file with a name, a colour and a logo.
+    fn with_its_look(&self, server: Server) -> Group {
+        let picture = (server.logo == Logo::Picture)
+            .then(|| self.store.as_ref()?.server_picture(&server.id))
+            .flatten();
+        Group {
+            name: server.title().to_owned(),
+            members: vec![Member { server, picture }],
+        }
     }
 
     pub(crate) fn delete_server(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -459,6 +501,19 @@ mod tests {
             client.remove_server(&server.id, cx);
             assert!(client.editing.is_none() && client.cards.is_empty());
         });
+    }
+
+    #[gpui_kit::test]
+    fn a_file_of_ours_keeps_the_look_of_a_server(cx: &mut TestAppContext) {
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        let mut server = Server::new(Document::default());
+        server.document.set("full address", Value::Str("srv.example".into()));
+        server.name = "Paie".into();
+        server.color = 3;
+        server.logo = Logo::Drawn("cloud".into());
+        let bytes = client.read_with(cx, |client, _| client.with_its_look(server.clone()).to_bytes());
+        let read = rdpfile::Group::from_bytes(&bytes).unwrap().members.remove(0).server;
+        assert_eq!((read.name, read.color, read.logo), (server.name, 3, server.logo));
     }
 
     #[test]

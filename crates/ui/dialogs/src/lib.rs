@@ -4,6 +4,7 @@
 mod audio;
 mod certificate;
 mod drives;
+mod format;
 mod frame;
 mod gateway;
 mod group;
@@ -75,6 +76,15 @@ pub struct GroupAnswer {
     pub file: Option<std::path::PathBuf>,
 }
 
+/// The kind of file a saved server goes to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    /// `.rrdp`, with its name and its look.
+    Rusty,
+    /// `.rdp`, the settings alone.
+    Windows,
+}
+
 /// A computer another program knows.
 pub struct ImportEntry {
     pub server: Server,
@@ -131,6 +141,16 @@ pub fn group(
         tr("Groupe de serveurs", "Group of servers"),
         group::WIDTH,
         move |closer, window, cx| group::GroupForm::new(name, entries, file, closer, window, cx),
+        cx,
+    );
+}
+
+pub fn format(owner: isize, done: Done<Format>, cx: &mut App) {
+    open(
+        Closer::new(owner, done),
+        tr("Enregistrer un serveur", "Save a server"),
+        format::WIDTH,
+        move |closer, _, _| format::FormatForm::new(closer),
         cx,
     );
 }

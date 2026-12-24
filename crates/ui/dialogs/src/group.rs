@@ -156,7 +156,12 @@ impl GroupForm {
 
     /// Back into its file.
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.file.is_none() {
+        // An older version could put a group in an `.rdp` file, which Windows does not read.
+        let is_ours = |file: &std::path::PathBuf| {
+            file.extension()
+                .is_some_and(|end| end.eq_ignore_ascii_case(win::dialogs::OURS))
+        };
+        if !self.file.as_ref().is_some_and(is_ours) {
             return self.save_as(window, cx);
         }
         if self.check(window, cx) {

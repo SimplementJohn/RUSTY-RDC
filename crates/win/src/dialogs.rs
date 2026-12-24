@@ -44,9 +44,60 @@ pub async fn save_rdp(owner: isize, title: &'static str, suggested: Option<PathB
     on_its_thread(move || show(owner, title, suggested.as_deref(), Kind::Save)).await
 }
 
-/// Several computers in one file: only ours.
+/// The extension of our files.
+pub const OURS: &str = "rrdp";
+
+/// The one of `mstsc`.
+const WINDOWS: &str = "rdp";
+
+/// What only our files can hold, such as several computers. The answer always has our extension.
 pub async fn save_group(owner: isize, title: &'static str, suggested: Option<PathBuf>) -> Result<Option<PathBuf>> {
-    on_its_thread(move || show(owner, title, suggested.as_deref(), Kind::Group)).await
+    on_its_thread(move || save_as(owner, title, suggested, Kind::Group, OURS)).await
+}
+
+/// For `mstsc`. The answer always has its extension.
+pub async fn save_for_windows(
+    owner: isize,
+    title: &'static str,
+    suggested: Option<PathBuf>,
+) -> Result<Option<PathBuf>> {
+    on_its_thread(move || save_as(owner, title, suggested, Kind::Windows, WINDOWS)).await
+}
+
+fn save_as(
+    owner: isize,
+    title: &str,
+    suggested: Option<PathBuf>,
+    kind: Kind,
+    extension: &str,
+) -> Result<Option<PathBuf>> {
+    let mut suggested = suggested.map(|path| with_extension(path, extension));
+    loop {
+        let Some(chosen) = show(owner, title, suggested.as_deref(), kind)? else {
+            return Ok(None);
+        };
+        let renamed = with_extension(chosen.clone(), extension);
+        if renamed == chosen {
+            return Ok(Some(chosen));
+        }
+        // Windows lets the user type another extension. Shown again, so that it asks before replacing a file.
+        suggested = Some(renamed);
+    }
+}
+
+fn with_extension(path: PathBuf, extension: &str) -> PathBuf {
+    let has = |known: &str| path.extension().is_some_and(|end| end.eq_ignore_ascii_case(known));
+    if has(extension) {
+        path
+    } else if has(OURS) || has(WINDOWS) {
+        path.with_extension(extension)
+    } else {
+        // The dot may be a part of the name of a computer.
+        let mut name = path.into_os_string();
+        name.push(".");
+        name.push(extension);
+        name.into()
+    }
 }
 
 /// The lists of other programs, or connection files. Empty when cancelled.
@@ -75,6 +126,7 @@ enum Kind {
     Open,
     Image,
     Save,
+    Windows,
     Group,
 }
 
@@ -155,6 +207,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
             w!("RUSTY-RDC files (*.rrdp)"),
             w!("*.rrdp"),
         )],
+        Kind::Windows => vec![filter(w!("Fichiers RDP (*.rdp)"), w!("RDP files (*.rdp)"), w!("*.rdp"))],
         // The same content. Windows opens the second with RUSTY-RDC once it is installed.
         Kind::Save => vec![
             filter(w!("Fichiers RDP (*.rdp)"), w!("RDP files (*.rdp)"), w!("*.rdp")),
@@ -172,7 +225,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
         let dialog: IFileDialog = CoCreateInstance(
             match kind {
                 Kind::Open | Kind::Image | Kind::Lists => &FileOpenDialog,
-                Kind::Save | Kind::Group => &FileSaveDialog,
+                Kind::Save | Kind::Windows | Kind::Group => &FileSaveDialog,
             },
             None,
             CLSCTX_INPROC_SERVER,
@@ -215,7 +268,7 @@ fn options(kind: Kind) -> FILEOPENDIALOGOPTIONS {
         | match kind {
             Kind::Open | Kind::Image => FOS_FILEMUSTEXIST,
             Kind::Lists => FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT,
-            Kind::Save | Kind::Group => FOS_OVERWRITEPROMPT,
+            Kind::Save | Kind::Windows | Kind::Group => FOS_OVERWRITEPROMPT,
         }
 }
 
@@ -232,6 +285,23 @@ fn path(item: &IShellItem) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_always_gets_the_extension_of_its_kind() {
+        for (typed, kept) in [
+            ("a/Paie.rrdp", "a/Paie.rrdp"),
+            ("a/Paie.RRDP", "a/Paie.RRDP"),
+            ("a/Paie.rdp", "a/Paie.rrdp"),
+            ("a/srv.example", "a/srv.example.rrdp"),
+            ("a/Paie", "a/Paie.rrdp"),
+        ] {
+            assert_eq!(with_extension(typed.into(), OURS), PathBuf::from(kept));
+        }
+        assert_eq!(
+            with_extension("a/Paie.rrdp".into(), WINDOWS),
+            PathBuf::from("a/Paie.rdp")
+        );
+    }
 
     /// What froze version 0.1.0: the dialog disables its owner, whose thread was waiting for the dialog.
     #[test]

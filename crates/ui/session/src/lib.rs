@@ -5,6 +5,7 @@ mod bar;
 mod input;
 mod native;
 mod picture;
+mod pins;
 mod placement;
 mod remote;
 mod shortcuts;
@@ -32,6 +33,9 @@ pub struct Options {
     /// Whether the user wants UDP. Shown in the stats, where it can be changed for the next connection.
     pub udp: bool,
     pub set_udp: SetUdp,
+    /// The charts that stay on the screen.
+    pub pins: Pins,
+    pub set_pins: SetPins,
     /// The logo of the saved server.
     pub face: Option<Face>,
     /// To the next session, or the one before.
@@ -40,6 +44,7 @@ pub struct Options {
     pub arranged: Rc<dyn Fn(&mut App)>,
 }
 
+pub use pins::Pins;
 pub use placement::desktop_over;
 
 /// `true`: to the next one.
@@ -47,6 +52,9 @@ pub type Switch = Rc<dyn Fn(bool, &mut App)>;
 
 /// Saves the choice of the user.
 pub type SetUdp = Rc<dyn Fn(bool, &mut App)>;
+
+/// Saves the choice of the user.
+pub type SetPins = Rc<dyn Fn(Pins, &mut App)>;
 
 /// Gets why the session ended, `None` when the user closed it or signed out.
 pub type Ended = Box<dyn FnOnce(Option<Failure>, &mut App)>;
@@ -63,7 +71,7 @@ pub fn open(session: Rc<Session>, options: Options, ended: Ended, cx: &mut App) 
 /// The "Stats for nerds" panel with made-up numbers, over no session at all.
 pub fn open_stats_demo(title: SharedString, cx: &mut App) {
     let options = WindowOptions {
-        window_bounds: Some(WindowBounds::centered(None, size(px(1000.), px(640.)), cx)),
+        window_bounds: Some(WindowBounds::centered(None, size(px(1000.), px(690.)), cx)),
         titlebar: Some(TitlebarOptions {
             title: Some(title),
             ..Default::default()

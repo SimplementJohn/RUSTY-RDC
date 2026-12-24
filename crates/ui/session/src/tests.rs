@@ -57,6 +57,8 @@ fn start(monitors: Vec<Monitor>, cx: &mut TestAppContext) -> (SessionHandle, End
             udp: true,
             set_udp: Rc::new(|_, _| {}),
             face: None,
+            pins: crate::Pins::default(),
+            set_pins: Rc::new(|_, _| {}),
             switch: Rc::new(|_, _| {}),
             arranged: Rc::new(|_| {}),
         };
@@ -244,4 +246,23 @@ fn the_picture_is_scaled_when_the_server_does_not_follow(cx: &mut TestAppContext
     assert_eq!(scale(cx), 2., "the whole desktop is in view at once");
     desktop(client.0, client.1, cx);
     assert_eq!(scale(cx), 1.);
+}
+
+#[gpui_kit::test]
+fn a_pinned_chart_goes_on_measuring_without_the_panel(cx: &mut TestAppContext) {
+    let (handle, _) = start(Vec::new(), cx);
+    let remote = handle.remote.clone();
+    let state = |cx: &mut TestAppContext| {
+        remote.read_with(cx, |remote, _| (remote.stats().is_some(), remote.pinned().is_some()))
+    };
+    assert_eq!(state(cx), (false, false), "nothing is measured that nothing shows");
+    let pins = crate::Pins::read("lost");
+    remote.update(cx, |remote, cx| {
+        remote.toggle_stats(cx);
+        remote.set_pins(pins, cx);
+        remote.toggle_stats(cx);
+    });
+    assert_eq!(state(cx), (false, true));
+    remote.update(cx, |remote, cx| remote.set_pins(crate::Pins::default(), cx));
+    assert_eq!(state(cx), (false, false));
 }
