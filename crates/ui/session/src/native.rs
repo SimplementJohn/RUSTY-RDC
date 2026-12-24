@@ -16,15 +16,17 @@ use windows::{
             CreateBitmap, DeleteObject, GetMonitorInfoW, HBITMAP, MONITOR_DEFAULTTONEAREST, MONITORINFO,
             MonitorFromPoint, MonitorFromWindow, ScreenToClient,
         },
+        System::Threading::GetCurrentThreadId,
         UI::{
             Input::KeyboardAndMouse::{GetCapture, IsWindowEnabled},
             WindowsAndMessaging::{
-                CallWindowProcW, CreateIconIndirect, DefWindowProcW, DestroyCursor, GWL_EXSTYLE, GWLP_HWNDPARENT,
-                GWLP_WNDPROC, GetClientRect, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
-                HCURSOR, HTCLIENT, ICONINFO, IsZoomed, SW_HIDE, SW_SHOW, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
-                SWP_NOZORDER, SendMessageW, SetCursor, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
-                ShowWindow, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_SETCURSOR, WNDPROC,
-                WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WindowFromPoint,
+                CallWindowProcW, CreateIconIndirect, DefWindowProcW, DestroyCursor, GUI_INMOVESIZE, GUITHREADINFO,
+                GWL_EXSTYLE, GWLP_HWNDPARENT, GWLP_WNDPROC, GetClientRect, GetCursorPos, GetForegroundWindow,
+                GetGUIThreadInfo, GetWindowLongPtrW, GetWindowRect, HCURSOR, HTCLIENT, ICONINFO, IsZoomed,
+                SIZE_MAXIMIZED, SW_HIDE, SW_SHOW, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER,
+                SendMessageW, SetCursor, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+                WM_EXITSIZEMOVE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_SETCURSOR, WM_SIZE,
+                WNDPROC, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WindowFromPoint,
             },
         },
     },
@@ -90,6 +92,8 @@ pub trait Handler {
     fn wheel(&self, units: i16, horizontal: bool, x: i32, y: i32);
     /// Shows the remote pointer with `show`, unless the mouse is on something of ours.
     fn cursor(&self, show: &dyn Fn(&Cursor));
+    /// The user maximized the window, with its button or by dropping it on the top of the screen.
+    fn maximized(&self);
 }
 
 #[derive(Clone)]
@@ -161,10 +165,31 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lp
         _ => {}
     }
     // SAFETY: this was the window's procedure, as SetWindowLongPtrW returned it.
-    unsafe {
+    let result = unsafe {
         let original = std::mem::transmute::<isize, WNDPROC>(window.original);
         CallWindowProcW(original, hwnd, message, wparam, lparam)
+    };
+    // While the user moves the window, only the end counts: Windows still holds it.
+    let maximized = match message {
+        WM_SIZE => wparam.0 == SIZE_MAXIMIZED as usize && !is_moving(),
+        // SAFETY: plain query.
+        WM_EXITSIZEMOVE => unsafe { IsZoomed(hwnd) }.as_bool(),
+        _ => false,
+    };
+    if maximized {
+        window.handler.maximized();
     }
+    result
+}
+
+/// The user is moving or resizing a window of this thread.
+fn is_moving() -> bool {
+    let mut info = GUITHREADINFO {
+        cbSize: size_of::<GUITHREADINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `cbSize` is set.
+    unsafe { GetGUIThreadInfo(GetCurrentThreadId(), &mut info) }.is_ok() && info.flags.contains(GUI_INMOVESIZE)
 }
 
 /// `false` for the default pointer, which GPUI shows.
@@ -322,6 +347,7 @@ mod tests {
         wheel: RefCell<Vec<(i16, bool)>>,
         cursor: Cursor,
         over: Cell<bool>,
+        maximized: Cell<u32>,
     }
 
     impl Handler for Log {
@@ -333,6 +359,10 @@ mod tests {
             if self.over.get() {
                 show(&self.cursor);
             }
+        }
+
+        fn maximized(&self) {
+            self.maximized.set(self.maximized.get() + 1);
         }
     }
 
@@ -377,6 +407,11 @@ mod tests {
             send(WM_SETCURSOR, hwnd.0 as usize, HTCLIENT as isize);
             assert_eq!(GetCursor(), shape);
             SetCursor(None);
+
+            send(WM_SIZE, 0, 0);
+            assert_eq!(log.maximized.get(), 0);
+            send(WM_SIZE, SIZE_MAXIMIZED as usize, 0);
+            assert_eq!(log.maximized.get(), 1);
 
             DestroyWindow(hwnd).unwrap();
         }

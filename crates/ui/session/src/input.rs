@@ -21,6 +21,8 @@ use crate::{
 pub enum Toggle {
     Fullscreen,
     Stats,
+    /// Full screen, unless it is already.
+    Maximized,
 }
 
 pub struct Input {
@@ -139,5 +141,9 @@ impl Handler for Input {
         if self.live.get() && self.over.get() {
             show(&self.cursor.borrow());
         }
+    }
+
+    fn maximized(&self) {
+        _ = self.toggles.send(Toggle::Maximized);
     }
 }
