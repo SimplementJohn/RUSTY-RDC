@@ -14,7 +14,7 @@ use win::monitors::Monitor;
 
 use crate::{
     arguments::{Arguments, BadArgument},
-    demo, desktop, log_file, texts, updates,
+    demo, desktop, install, log_file, texts, updates,
 };
 
 /// The name of the preference.
@@ -72,6 +72,7 @@ impl Client {
                 version: updates::version_and_architecture().into(),
                 automatic: store.as_ref().is_none_or(updates::are_automatic),
                 donations: updater::DONATION_URL.is_some(),
+                installed: arguments.demo.is_none() && install::is_installed(),
                 ..Updates::default()
             },
             arguments,
@@ -111,7 +112,11 @@ impl Client {
             let text = texts::monitors(&win::monitors::all());
             return dialogs::message(0, texts::title(), &text, Box::new(|_, _| {}), cx);
         }
+        if self.arguments.uninstall {
+            return self.ask_to_uninstall(cx);
+        }
         if self.arguments.demo.is_none() {
+            self.refresh_installation(cx);
             // What an update left behind. The old program may still be closing: then the next start does it.
             if let Ok(paths) = updater::Paths::current() {
                 updater::clean_up(&paths);
@@ -252,11 +257,11 @@ impl Client {
     }
 
     /// Owner of the dialogs, 0 without a launcher.
-    fn owner(&self) -> isize {
+    pub(crate) fn owner(&self) -> isize {
         self.launcher.as_ref().map_or(0, |launcher| launcher.hwnd)
     }
 
-    fn tell(&self, text: &str, cx: &mut Context<Self>) {
+    pub(crate) fn tell(&self, text: &str, cx: &mut Context<Self>) {
         dialogs::message(self.owner(), texts::title(), text, Box::new(|_, _| {}), cx);
     }
 
@@ -390,6 +395,8 @@ impl Client {
                 Some(folder) => win::process::open_folder(folder),
                 None => self.tell(tr("Aucun journal n’a pu être créé.", "No log could be created."), cx),
             },
+            LauncherEvent::Install => self.ask_to_install(cx),
+            LauncherEvent::ChooseDefault => win::install::choose_default_program(),
             LauncherEvent::Connect => self.connect(cx),
             LauncherEvent::EditSignIn => self.edit_sign_in(cx),
             LauncherEvent::DeleteSignIn => self.delete_sign_in(cx),
@@ -954,7 +961,7 @@ impl Connection {
 }
 
 /// The end of a dialog, back in the client.
-fn answer<T: 'static>(
+pub(crate) fn answer<T: 'static>(
     cx: &Context<Client>,
     then: impl FnOnce(&mut Client, Option<T>, &mut Context<Client>) + 'static,
 ) -> dialogs::Done<T> {

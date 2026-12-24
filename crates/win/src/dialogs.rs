@@ -89,21 +89,33 @@ impl Drop for Apartment {
 }
 
 fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDialog> {
-    let (rdp, every) = if locale::is_french() {
-        (w!("Fichiers RDP (*.rdp)"), w!("Tous les fichiers (*.*)"))
-    } else {
-        (w!("RDP files (*.rdp)"), w!("All files (*.*)"))
+    let french = locale::is_french();
+    let filter = |fr, en, pattern| COMDLG_FILTERSPEC {
+        pszName: if french { fr } else { en },
+        pszSpec: pattern,
     };
-    let filters = [
-        COMDLG_FILTERSPEC {
-            pszName: rdp,
-            pszSpec: w!("*.rdp"),
-        },
-        COMDLG_FILTERSPEC {
-            pszName: every,
-            pszSpec: w!("*.*"),
-        },
-    ];
+    let every = filter(w!("Tous les fichiers (*.*)"), w!("All files (*.*)"), w!("*.*"));
+    let filters = match kind {
+        Kind::Open => vec![
+            filter(
+                w!("Fichiers de connexion (*.rdp, *.rrdp)"),
+                w!("Connection files (*.rdp, *.rrdp)"),
+                w!("*.rdp;*.rrdp"),
+            ),
+            every,
+        ],
+        // The same content. Windows opens the second with RUSTY-RDC once it is installed.
+        Kind::Save => vec![
+            filter(w!("Fichiers RDP (*.rdp)"), w!("RDP files (*.rdp)"), w!("*.rdp")),
+            filter(
+                w!("Fichiers RUSTY-RDC (*.rrdp)"),
+                w!("RUSTY-RDC files (*.rrdp)"),
+                w!("*.rrdp"),
+            ),
+            every,
+        ],
+    };
+    let is_ours = suggested.is_some_and(|path| path.extension().is_some_and(|end| end.eq_ignore_ascii_case("rrdp")));
     // SAFETY: COM is initialised, and every string outlives the call it is given to.
     unsafe {
         let dialog: IFileDialog = CoCreateInstance(
@@ -116,7 +128,12 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
         )?;
         dialog.SetOptions(dialog.GetOptions()? | options(kind))?;
         dialog.SetFileTypes(&filters)?;
-        dialog.SetDefaultExtension(w!("rdp"))?;
+        if is_ours && matches!(kind, Kind::Save) {
+            dialog.SetFileTypeIndex(2)?;
+            dialog.SetDefaultExtension(w!("rrdp"))?;
+        } else {
+            dialog.SetDefaultExtension(w!("rdp"))?;
+        }
         dialog.SetTitle(&HSTRING::from(title))?;
         // Only a preference: the dialog opens without it.
         if let Ok(documents) = SHGetKnownFolderItem::<IShellItem>(&FOLDERID_Documents, KF_FLAG_DEFAULT, None) {

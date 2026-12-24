@@ -10797,6 +10797,7 @@ version = "0.2.0"
 dependencies = [
  "log",
  "raw-window-handle",
+ "tempfile",
  "tokio",
  "windows 0.62.2",
 ]

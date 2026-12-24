@@ -20,6 +20,10 @@ Released as an early version. The open boxes are written and wait for a check ag
 - [x] The connection bar goes to another monitor, one button for all monitors
 - [ ] UDP and H.264, checked against a real Windows host
 
+## 0.3: at home in Windows
+
+- [x] Installs itself for the current user, with an icon for saved connections
+
 ## Later
 
 - A glass material for the Rusty style

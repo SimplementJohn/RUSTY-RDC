@@ -34,6 +34,8 @@ pub struct Updates {
     pub version: SharedString,
     pub automatic: bool,
     pub state: UpdateState,
+    /// This is the installed program, not a downloaded copy.
+    pub installed: bool,
     /// The project has a Buy Me a Coffee page.
     pub donations: bool,
 }
@@ -72,6 +74,9 @@ pub enum LauncherEvent {
     ReportProblem,
     /// The folder of the log files.
     OpenLogs,
+    Install,
+    /// Which program opens `.rdp` files.
+    ChooseDefault,
     Donate,
     AutomaticUpdates(bool),
     /// Already applied: `app` saves it.

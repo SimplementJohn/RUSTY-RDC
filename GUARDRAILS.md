@@ -24,6 +24,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | Mica style | The default. Layout and sizes of the original one, with the orange of the logo, our icons and Mica behind the windows. |
 | Rusty style | Its own look, chosen in the GitHub tab. Same windows, texts, order and behaviour. |
 | Stats for nerds | Ctrl+Alt+S, or the signal icon. The ping goes only to the computer the user connects to, and only while the panel is open. What cannot be measured says so. See `docs/decisions/0008`. |
+| Installing | From the GitHub tab, for the current user only. `.rrdp` files are ours, with the content of an `.rdp` file. For `.rdp` files we are only offered to the user: never take them from `mstsc`. See `docs/decisions/0009`. |
 | Connection bar | It can be dragged to another monitor, and has a button for all monitors. |
 | Logo | Ours, in the title bar, the taskbar and the banner. |
 | Icons | Our own in the Mica and Rusty styles. The original style reads those of the local `mstsc`, with a plain drawing where there is none. |

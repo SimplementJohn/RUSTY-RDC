@@ -28,7 +28,14 @@
 
 ## Install
 
-Download the `.exe` from the [latest release](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest), `x64` for most computers, and start it. There is nothing to install. Keep it in a folder of your own, such as `Documents`, so that it can update itself.
+Download the `.exe` from the [latest release](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest), `x64` for most computers, and start it. It runs as it is.
+
+To keep it, press **Install...** in the GitHub tab. It needs no administrator rights. RUSTY-RDC then is in the Start menu and in the settings of Windows, where you can uninstall it, and saved connections get an icon of their own:
+
+<img src="docs/images/file-icon.png" alt="The icon of a saved connection, in its sizes" width="420">
+
+- `.rrdp` files open with RUSTY-RDC at once. They have the same content as `.rdp` files: choose the type in "Save As".
+- `.rdp` files stay with `mstsc` until you choose otherwise. Windows lets only you do that: **Open .rdp files...** in the GitHub tab opens the right page.
 
 The program has no Authenticode signature yet: Windows may show "Windows protected your PC" at the first start. [SECURITY.md](SECURITY.md#verify-a-download) explains how to verify a download.
 
@@ -240,7 +247,8 @@ RUSTY-RDC connects to the computers you ask for, pings them once a second while 
 > [!WARNING]
 > **État : tout début.** Le logiciel n'est testé pour l'instant qu'avec son propre petit serveur RDP local. Il n'a **pas encore été vérifié avec de vrais ordinateurs Windows**. Gardez `mstsc` sous la main.
 
-- **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Rangez-le dans un dossier à vous (Documents par exemple) pour qu'il puisse se mettre à jour seul. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
+- **Installer** : téléchargez le `.exe` `x64` de la [dernière version](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest) et lancez-le. Pour le garder, cliquez sur « Installer... » dans l'onglet GitHub : menu Démarrer, désinstallation depuis les Paramètres, sans droits d'administrateur. Le programme n'a pas encore de signature Authenticode : Windows peut afficher un avertissement au premier lancement.
+- **Fichiers** : une fois installé, les fichiers `.rrdp` s'ouvrent avec RUSTY-RDC et portent son icône. Leur contenu est celui d'un `.rdp`. Pour les `.rdp`, Windows vous laisse choisir vous-même : bouton « Fichiers .rdp... ».
 - **Mises à jour** : automatiques depuis GitHub, signées, jamais pendant une session. L'onglet GitHub permet de les désactiver.
 - **Apparence** : trois styles, « Mica » (par défaut), « Original » comme `mstsc`, et « Rusty » plus grand (Mica, Mica Alt, acrylique ou uni), clair ou sombre selon Windows. Tout se règle dans l'onglet GitHub.
 - **Stats pour nerds** : `Ctrl+Alt+S` pendant une session, ou un clic sur l'icône de signal. Ping, paquets perdus, débit, images par seconde, transport.
