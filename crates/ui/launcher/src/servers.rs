@@ -43,6 +43,8 @@ pub(crate) struct Menu {
     id: String,
     at: Point<Pixels>,
     highlighted: Option<usize>,
+    /// The card, which gets the keys. Without it the menu closes.
+    focus: Option<FocusHandle>,
     scroll: ScrollHandle,
 }
 
@@ -107,15 +109,8 @@ impl Launcher {
         }
         match self.found(&search).first().map(|card| card.server.id.clone()) {
             Some(id) => cx.emit(LauncherEvent::ConnectServer(id)),
-            None => self.connect_to_typed(search, cx),
+            None => cx.emit(LauncherEvent::ConnectTo(search)),
         }
-    }
-
-    fn connect_to_typed(&mut self, address: String, cx: &mut Context<Self>) {
-        self.settings.address.clone_from(&address);
-        self.sync_fields(cx);
-        cx.emit(LauncherEvent::AddressChanged(address.into()));
-        cx.emit(LauncherEvent::Connect);
     }
 
     fn move_server(&mut self, moved: &str, to: &str, cx: &mut Context<Self>) {
@@ -138,6 +133,7 @@ impl Launcher {
             id,
             at,
             highlighted,
+            focus: None,
             scroll: ScrollHandle::new(),
         });
         cx.notify();
@@ -158,7 +154,7 @@ impl Launcher {
             ("down", at) => menu.highlighted = Some(at.map_or(0, |at| if at == last { 0 } else { at + 1 })),
             ("up", at) => menu.highlighted = Some(at.filter(|at| *at > 0).map_or(last, |at| at - 1)),
             ("enter" | "space", Some(at)) => self.pick(at, cx),
-            ("escape" | "tab", _) => self.menu = None,
+            ("escape", _) => self.menu = None,
             _ => {}
         }
         cx.stop_propagation();
@@ -177,6 +173,14 @@ impl Launcher {
             cards.push(add_card(window, cx));
         } else {
             cards.push(typed_card(search, found.is_empty(), window, cx));
+        }
+        if let Some(menu) = &mut self.menu {
+            let focused = window.focused(cx);
+            if menu.focus.is_some() && menu.focus != focused {
+                self.menu = None;
+            } else {
+                menu.focus = focused;
+            }
         }
         let menu = self.menu.as_ref().map(|menu| {
             let (pick, dismiss) = (cx.entity(), cx.entity());
@@ -264,7 +268,6 @@ impl Launcher {
                 .invisible()
                 .group_hover(group.clone(), |style| style.visible())
                 .hover(|style| style.bg(theme::row_hover()))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(clicked)
                 .child(line("···", theme::text()))
         };
@@ -388,7 +391,7 @@ fn typed_card(address: String, highlighted: bool, window: &mut Window, cx: &mut 
     pressable("typed", content, window, cx)
         .on_click(cx.listener(move |this, _, _, cx| {
             if !this.busy {
-                this.connect_to_typed(address.clone(), cx);
+                cx.emit(LauncherEvent::ConnectTo(address.clone()));
             }
         }))
         .into_any_element()

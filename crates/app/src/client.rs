@@ -372,7 +372,10 @@ impl Client {
         }
         Environment {
             recent,
-            has_saved_sign_in: matches!(credentials::load(Kind::Server, address), Ok(Some(_))),
+            has_saved_sign_in: {
+                let (kind, host) = self.sign_in_place(address);
+                matches!(credentials::load(kind, &host), Ok(Some(_)))
+            },
             sizes: desktop::window_sizes(self.monitor()),
         }
     }
@@ -451,6 +454,13 @@ impl Client {
             }
             // Everything below reads or changes something of this computer.
             _ if demo => self.tell(texts::demo(), cx),
+            LauncherEvent::ConnectTo(address) => {
+                // Not with the settings of a server that is being changed, and not into them.
+                self.leave_server(cx);
+                self.change_settings(|settings| settings.address.clone_from(address), cx);
+                self.address_changed(address, cx);
+                self.connect(cx);
+            }
             LauncherEvent::ConnectServer(id) => self.connect_server(id, cx),
             LauncherEvent::DuplicateServer(id) => self.duplicate_server(id, cx),
             LauncherEvent::ExportServer(id) => self.export_server(id, cx),
@@ -486,12 +496,20 @@ impl Client {
         self.refresh_environment(cx);
     }
 
+    /// Where the sign-in of the tabs is saved.
+    fn sign_in_place(&self, address: &str) -> (Kind, String) {
+        match &self.editing {
+            Some(editing) => (Kind::Saved, editing.server.id.clone()),
+            None => (Kind::Server, address.to_owned()),
+        }
+    }
+
     fn edit_sign_in(&mut self, cx: &mut Context<Self>) {
         let settings = self.settings(cx);
-        let host = settings.address.clone();
+        let (kind, host) = self.sign_in_place(&settings.address);
         let done = answer(cx, move |this: &mut Self, given: Option<SignInAnswer>, cx| {
             let Some(given) = given else { return };
-            let saved = credentials::save(Kind::Server, &host, &given.sign_in.username, &given.sign_in.password);
+            let saved = credentials::save(kind, &host, &given.sign_in.username, &given.sign_in.password);
             if let Err(error) = saved {
                 this.tell(&cannot_save_sign_in(&error), cx);
             }
@@ -503,12 +521,12 @@ impl Client {
     }
 
     fn delete_sign_in(&mut self, cx: &mut Context<Self>) {
-        let host = self.settings(cx).address;
+        let (kind, host) = self.sign_in_place(&self.settings(cx).address);
         let done = answer(cx, move |this: &mut Self, yes: Option<()>, cx| {
             if yes.is_none() {
                 return;
             }
-            if let Err(error) = credentials::delete(Kind::Server, &host) {
+            if let Err(error) = credentials::delete(kind, &host) {
                 let text = texts::error(
                     "Les informations d’identification n’ont pas pu être supprimées.",
                     "The credentials could not be deleted.",
@@ -692,10 +710,13 @@ impl Client {
 
     fn connect(&mut self, cx: &mut Context<Self>) {
         let settings = self.settings(cx);
+        // At another address it is not that server any more, and its password must not go there.
+        let server = self.editing.as_ref().map(|editing| &editing.server);
+        let server = server.filter(|server| same_address(server.address(), &settings.address));
         let attempt = Attempt {
+            server: server.cloned(),
             document: self.current_document(&settings),
             settings,
-            server: self.editing.as_ref().map(|editing| editing.server.clone()),
         };
         self.try_to_connect(attempt, cx);
     }
@@ -962,6 +983,9 @@ impl Client {
         }
         let settings = &connection.attempt.settings;
         let server = connection.attempt.server.as_ref();
+        if let (Some(server), Some(sign_in)) = (server, &to_save.server) {
+            self.remember_username(&server.id, &sign_in.username, cx);
+        }
         let (kind, host) = server.map_or((Kind::Server, &settings.address), |server| (Kind::Saved, &server.id));
         for (kind, host, sign_in) in [
             (kind, host, to_save.server),
@@ -1088,6 +1112,11 @@ pub(crate) fn answer<T: 'static>(
     Box::new(move |given, cx| {
         _ = client.update(cx, |client, cx| then(client, given, cx));
     })
+}
+
+/// Case does not matter to a computer name.
+pub(crate) fn same_address(a: &str, b: &str) -> bool {
+    a.trim().eq_ignore_ascii_case(b.trim())
 }
 
 fn read_file(path: &std::path::Path) -> Result<Document, String> {

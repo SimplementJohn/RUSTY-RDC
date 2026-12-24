@@ -35,6 +35,7 @@ fn record(launcher: &Entity<Launcher>, cx: &mut VisualTestContext) -> Rc<RefCell
                 LauncherEvent::EditSignIn => "edit".into(),
                 LauncherEvent::DeleteSignIn => "delete".into(),
                 LauncherEvent::SaveAs => "save as".into(),
+                LauncherEvent::ConnectTo(address) => format!("connect to {address}"),
                 LauncherEvent::ConnectServer(id) => format!("connect {id}"),
                 LauncherEvent::EditServer(id) => format!("edit {id}"),
                 LauncherEvent::OrderServers(ids) => format!("order {}", ids.join(" ")),
@@ -204,7 +205,7 @@ fn searching_then_enter_connects_to_the_first_server_found(cx: &mut TestAppConte
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("srv-new.example");
     cx.simulate_keystrokes("enter");
-    assert_eq!(events.borrow()[1..], ["address srv-new.example", "connect"]);
+    assert_eq!(events.borrow()[1..], ["connect to srv-new.example"]);
 }
 
 #[gpui_kit::test]
@@ -220,6 +221,35 @@ fn cards_work_with_the_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("shift-f10 escape");
     launcher.read_with(cx, |launcher, _| assert!(launcher.menu.is_none()));
     assert_eq!(events.borrow().len(), 2);
+}
+
+#[gpui_kit::test]
+fn the_menu_opened_with_the_mouse_takes_the_keys(cx: &mut TestAppContext) {
+    let (launcher, cx) = open(false, cx);
+    let events = record(&launcher, cx);
+    show_servers(&launcher, cx);
+    cx.simulate_input("srv");
+    // The second card.
+    let card = point(px(280.), px(190.));
+    cx.simulate_mouse_down(card, gpui_kit::MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(card, gpui_kit::MouseButton::Right, Modifiers::default());
+    launcher.read_with(cx, |launcher, _| assert!(launcher.menu.is_some()));
+    cx.simulate_keystrokes("down down enter");
+    assert_eq!(*events.borrow(), ["edit b"]);
+    cx.simulate_keystrokes("shift-f10 tab");
+    launcher.read_with(cx, |launcher, _| assert!(launcher.menu.is_none()));
+}
+
+#[gpui_kit::test]
+fn a_click_on_the_tab_leads_to_the_search(cx: &mut TestAppContext) {
+    let (launcher, cx) = open(false, cx);
+    show(&launcher, Tab::Display, cx);
+    cx.simulate_click(point(px(30.), px(84.)), Modifiers::default());
+    launcher.read_with(cx, |launcher, _| assert_eq!(launcher.tab, Some(Tab::Servers)));
+    cx.simulate_input("x");
+    launcher.read_with(cx, |launcher, cx| {
+        assert_eq!(launcher.search.read(cx).text().as_ref(), "x")
+    });
 }
 
 #[gpui_kit::test]

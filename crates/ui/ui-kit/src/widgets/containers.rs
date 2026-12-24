@@ -163,7 +163,14 @@ pub fn tabs(
                             .left(around / 2. - theme::dp(first_edge))
                             .child(title),
                     )
-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| on_change(index, window, cx)),
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        let before = window.focused(cx);
+                        on_change(index, window, cx);
+                        // The page took the focus: the strip must not take it back.
+                        if window.focused(cx) != before {
+                            window.prevent_default();
+                        }
+                    }),
             );
         }
         left += width;
@@ -243,7 +250,14 @@ fn rusty_tabs(
             .child(Paragraph::new(title.clone(), color))
             .children(on.then_some(bar))
             .children((on && ring).then(focus_rectangle))
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| on_change(index, window, cx))
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                let before = window.focused(cx);
+                on_change(index, window, cx);
+                // The page took the focus: the strip must not take it back.
+                if window.focused(cx) != before {
+                    window.prevent_default();
+                }
+            })
     });
     let strip = div()
         .track_focus(&focus)

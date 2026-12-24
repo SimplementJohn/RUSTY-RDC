@@ -57,6 +57,13 @@ impl ServerForm {
             }
             field
         });
+        // The password goes with the computer and the user it was saved for.
+        if has_password {
+            for field in [&address, &username] {
+                cx.subscribe(field, |this, _, _, cx| this.show_saved_password(cx))
+                    .detach();
+            }
+        }
         name.focus_handle(cx).focus(window, cx);
         Self {
             server,
@@ -70,6 +77,17 @@ impl ServerForm {
             bad_picture: false,
             closer,
         }
+    }
+
+    fn show_saved_password(&mut self, cx: &mut Context<Self>) {
+        let known = self.server.document.str("username").unwrap_or_default();
+        let same = |field: &Entity<TextField>, known: &str| field.read(cx).text().trim().eq_ignore_ascii_case(known);
+        let text = if same(&self.address, self.server.address()) && same(&self.username, known) {
+            tr("Mot de passe enregistré", "Saved password")
+        } else {
+            ""
+        };
+        self.password.update(cx, |field, cx| field.set_placeholder(text, cx));
     }
 
     /// `more`: the user goes on with the other settings.

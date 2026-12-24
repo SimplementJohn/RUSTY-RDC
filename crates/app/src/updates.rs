@@ -131,7 +131,11 @@ impl Client {
         }
         self.last_check = Some(Instant::now());
         // What the main window proposes stays there meanwhile.
-        if !matches!(self.updates.state, UpdateState::Available(_)) {
+        let proposes = matches!(
+            self.updates.state,
+            UpdateState::Available(_) | UpdateState::InstallFailed(_)
+        );
+        if !proposes {
             self.set_update_state(UpdateState::Checking, cx);
         }
         cx.spawn(async move |this, cx| {
@@ -144,14 +148,20 @@ impl Client {
                 Ok(Some(release)) if updater::can_install() => {
                     let version = release.version.to_string().into();
                     _ = this.update(cx, |this, cx| {
-                        this.set_update_state(UpdateState::Downloading(version), cx)
+                        if !proposes {
+                            this.set_update_state(UpdateState::Downloading(version), cx);
+                        }
                     });
                     cx.background_executor().spawn(async move { install(release) }).await
                 }
                 Ok(Some(release)) => Found::ToDownload(release),
                 Err(error) => {
                     log::warn!("updates cannot be checked: {error}");
-                    _ = this.update(cx, |this, cx| this.set_update_state(UpdateState::CheckFailed, cx));
+                    _ = this.update(cx, |this, cx| {
+                        if !proposes {
+                            this.set_update_state(UpdateState::CheckFailed, cx);
+                        }
+                    });
                     return;
                 }
             };

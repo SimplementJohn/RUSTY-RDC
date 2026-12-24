@@ -14,7 +14,7 @@ use ui_kit::{
 };
 
 use crate::{
-    client::{Client, answer},
+    client::{Client, answer, same_address},
     demo, texts,
 };
 
@@ -69,9 +69,49 @@ impl Client {
     pub(crate) fn reload_servers(&mut self, cx: &mut Context<Self>) {
         self.cards = match &self.store {
             Some(store) => cards(store),
-            None => demo::cards(),
+            None if self.arguments.demo.is_some() => demo::cards(),
+            None => Vec::new(),
         };
+        // Saved meanwhile, whichever way.
+        let offered = self.offer.as_ref().and_then(|document| document.str("full address"));
+        if offered.is_some_and(|address| {
+            self.cards
+                .iter()
+                .any(|card| same_address(card.server.address(), address))
+        }) {
+            self.offer = None;
+            self.show_offer(cx);
+        }
         self.show_servers(cx);
+    }
+
+    /// The user wants this sign-in remembered for the server.
+    pub(crate) fn remember_username(&mut self, id: &str, username: &str, cx: &mut Context<Self>) {
+        let (Some(mut card), Some(store)) = (self.card(id), &self.store) else {
+            return;
+        };
+        if card.server.document.str("username") == Some(username) {
+            return;
+        }
+        card.server.document.set("username", Value::Str(username.to_owned()));
+        if let Err(error) = store.save_server(&card.server) {
+            log::warn!("the user name of a server is not saved: {error}");
+        }
+        self.reload_servers(cx);
+    }
+
+    /// A password never follows a server to another computer or another user.
+    fn forget_other_password(&self, server: &Server) -> Result<(), credentials::Error> {
+        let Some(known) = self.card(&server.id) else {
+            return Ok(());
+        };
+        let username = server.document.str("username").unwrap_or_default();
+        let saved = credentials::load(Kind::Saved, &server.id)?;
+        let other_user = saved.is_some_and(|saved| !saved.username.eq_ignore_ascii_case(username));
+        if other_user || !same_address(known.server.address(), server.address()) {
+            credentials::delete(Kind::Saved, &server.id)?;
+        }
+        Ok(())
     }
 
     /// Tells a problem with the files or the passwords of the servers. Returns whether there was none.
@@ -99,8 +139,7 @@ impl Client {
 
     /// From the computer that just worked.
     pub(crate) fn keep_server(&mut self, cx: &mut Context<Self>) {
-        let Some(document) = self.offer.take() else { return };
-        self.show_offer(cx);
+        let Some(document) = self.offer.clone() else { return };
         self.edit(
             Card {
                 server: Server::new(document),
@@ -125,7 +164,12 @@ impl Client {
 
     fn save_server(&mut self, given: ServerAnswer, cx: &mut Context<Self>) {
         let Some(store) = &self.store else {
-            return self.tell(texts::demo(), cx);
+            let text = if self.arguments.demo.is_some() {
+                texts::demo()
+            } else {
+                tr("Aucun dossier de réglages.", "No settings folder.")
+            };
+            return self.tell(text, cx);
         };
         let ServerAnswer {
             server,
@@ -142,11 +186,15 @@ impl Client {
         }
         let username = server.document.str("username").unwrap_or_default();
         let saved = match password {
-            PasswordChange::Keep => Ok(()),
+            PasswordChange::Keep => self.forget_other_password(&server),
             PasswordChange::Replace(password) => credentials::save(Kind::Saved, &server.id, username, &password),
             PasswordChange::Delete => credentials::delete(Kind::Saved, &server.id),
         };
         self.succeeded(saved, cx);
+        // The tabs would write the old state back.
+        if self.is_editing(&server.id) {
+            self.leave_server(cx);
+        }
         self.reload_servers(cx);
         if more {
             self.edit_settings_of(server, cx);
@@ -181,9 +229,14 @@ impl Client {
         };
         let saved = store.save_server(&server);
         if self.succeeded(saved, cx) {
+            self.succeeded(self.forget_other_password(&server), cx);
             self.leave_server(cx);
             self.reload_servers(cx);
         }
+    }
+
+    fn is_editing(&self, id: &str) -> bool {
+        self.editing.as_ref().is_some_and(|editing| editing.server.id == id)
     }
 
     /// Back to the settings that were there before.
@@ -245,6 +298,9 @@ impl Client {
     }
 
     fn remove_server(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.is_editing(id) {
+            self.leave_server(cx);
+        }
         let Some(store) = &self.store else { return };
         // The password first: no card would be left to delete it from.
         let deleted = credentials::delete(Kind::Saved, id)
@@ -262,12 +318,19 @@ impl Client {
     }
 
     pub(crate) fn order_servers(&mut self, ids: &[String], cx: &mut Context<Self>) {
-        if let Some(store) = &self.store
-            && let Err(error) = store.order_servers(ids)
-        {
-            log::warn!("the order of the servers is not saved: {error}");
-        }
-        self.reload_servers(cx);
+        let place = |card: &Card| ids.iter().position(|id| *id == card.server.id);
+        self.cards.sort_by_key(|card| place(card).unwrap_or(ids.len()));
+        let (Some(store), ids) = (self.store.clone(), ids.to_vec()) else {
+            return;
+        };
+        // The folder may be on a server.
+        cx.background_executor()
+            .spawn(async move {
+                if let Err(error) = store.order_servers(&ids) {
+                    log::warn!("the order of the servers is not saved: {error}");
+                }
+            })
+            .detach();
     }
 
     /// Once for each computer that is not saved.
@@ -276,7 +339,7 @@ impl Client {
         let Some(address) = document.str("full address").map(str::to_owned) else {
             return;
         };
-        let known = |card: &Card| card.server.address().eq_ignore_ascii_case(&address);
+        let known = |card: &Card| same_address(card.server.address(), &address);
         if self.cards.iter().any(known) || !store.first_time(&address) {
             return;
         }
@@ -340,6 +403,16 @@ mod tests {
         save(server, PasswordChange::Keep, cx);
         assert!(password(&id).is_some());
 
+        // Not for another user, and not for another computer.
+        for (key, value) in [("username", "bob"), ("full address", "other.example")] {
+            let current = client.read_with(cx, |client, _| client.cards[0].server.clone());
+            let mut moved = current.clone();
+            moved.document.set(key, Value::Str(value.into()));
+            save(moved, PasswordChange::Keep, cx);
+            assert_eq!(password(&id), None, "{key}");
+            save(current, PasswordChange::Replace("not-real".to_owned().into()), cx);
+        }
+
         client.update(cx, |client, cx| {
             client.duplicate_server(&id, cx);
             let [first, copy] = &client.cards[..] else {
@@ -385,6 +458,11 @@ mod tests {
             client.save_editing(changed(client), cx);
             assert_eq!(client.document.str("full address"), Some("own.example"));
             assert_eq!(client.cards[0].server.document.int("audiomode"), Some(2));
+            // Deleted meanwhile: nothing brings it back.
+            let server = client.cards[0].server.clone();
+            client.edit_settings_of(server.clone(), cx);
+            client.remove_server(&server.id, cx);
+            assert!(client.editing.is_none() && client.cards.is_empty());
         });
     }
 

@@ -147,15 +147,19 @@ impl Store {
     /// Adds it after the others, or replaces the one with its id.
     pub fn save_server(&self, server: &Server) -> io::Result<()> {
         let known = self.servers();
-        let place = known.iter().position(|known| known.id == server.id);
-        self.write_server(server, place.unwrap_or(known.len()))
+        let place = |server: &Server| server.document.int(ORDER);
+        let same = known.iter().find(|known| known.id == server.id).and_then(place);
+        let last = known.iter().filter_map(place).max();
+        self.write_server(server, same.unwrap_or(last.map_or(0, |last| last.saturating_add(1))))
     }
 
-    /// Those that are not named stay last.
+    /// Those that are not named stay last. Only writes the files whose place changes.
     pub fn order_servers(&self, ids: &[String]) -> io::Result<()> {
         for server in self.servers() {
-            let place = ids.iter().position(|id| *id == server.id).unwrap_or(ids.len());
-            self.write_server(&server, place)?;
+            let place = ids.iter().position(|id| *id == server.id).unwrap_or(ids.len()) as i64;
+            if server.document.int(ORDER) != Some(place) {
+                self.write_server(&server, place)?;
+            }
         }
         Ok(())
     }
@@ -200,10 +204,10 @@ impl Store {
         self.replace(&format!("{FOLDER}/{id}.png"), png)
     }
 
-    fn write_server(&self, server: &Server, place: usize) -> io::Result<()> {
+    fn write_server(&self, server: &Server, place: i64) -> io::Result<()> {
         self.server_file(&server.id, "rdp")?;
         let mut document = server.to_document();
-        document.set(ORDER, Value::Int(place as i64));
+        document.set(ORDER, Value::Int(place));
         self.make_servers_folder()?;
         self.replace(&format!("{FOLDER}/{}.rdp", server.id), &document.to_bytes())
     }
@@ -285,6 +289,11 @@ mod tests {
         store.delete_server(&servers[0].id).unwrap();
         store.delete_server(&servers[0].id).unwrap();
         assert_eq!(titles(&store), ["C", "b.example"]);
+        // Neither a new one nor a change takes the place of another.
+        store.save_server(&server("d.example")).unwrap();
+        store.save_server(&servers[1]).unwrap();
+        store.save_server(&server("e.example")).unwrap();
+        assert_eq!(titles(&store), ["C", "b.example", "d.example", "e.example"]);
     }
 
     #[test]

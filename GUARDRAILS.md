@@ -46,10 +46,11 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 
 ## Credentials
 
-1. A password is stored in the Windows Credential Manager only, and only when the user ticked the box.
+1. A password is stored in the Windows Credential Manager only, and only with a box the user can see and untick. It starts ticked in the window of a saved server, which is there to save.
 2. Never put a password in an `.rdp` file, a setting, a log, an error or panic message, a `Debug` output or a command-line argument.
 3. In memory, a password lives in a `Zeroizing<String>` and no longer than needed.
-4. Our entries are named `RustyRDC/<computer>`, `RustyRDC/gateway/<computer>` and `RustyRDC/saved/<id>`. The `TERMSRV/<computer>` entries of `mstsc` are never changed or deleted. We read only their user name.
+4. A password goes only to the computer it was saved for. When the address or the user of a saved server changes, its password is deleted.
+5. Our entries are named `RustyRDC/<computer>`, `RustyRDC/gateway/<computer>` and `RustyRDC/saved/<id>`. The `TERMSRV/<computer>` entries of `mstsc` are never changed or deleted. We read only their user name.
 
 ## Never
 

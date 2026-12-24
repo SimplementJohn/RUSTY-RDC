@@ -88,6 +88,8 @@ pub enum LauncherEvent {
     OpenRelease,
     /// Starts the new version in place of this one.
     Restart,
+    /// To an address, with the settings of the tabs.
+    ConnectTo(String),
     /// These name a saved server by its id.
     ConnectServer(String),
     EditServer(String),
@@ -268,12 +270,16 @@ impl Launcher {
 
     /// `None` collapses. The window resizes itself.
     pub fn show_options(&mut self, tab: Option<Tab>, window: &mut Window, cx: &mut Context<Self>) {
-        let resize = tab.is_some() != self.tab.is_some();
-        self.tab = tab;
-        self.menu = None;
+        self.select_tab(tab, window, cx);
         if tab == Some(Tab::Servers) {
             self.search.focus_handle(cx).focus(window, cx);
         }
+    }
+
+    fn select_tab(&mut self, tab: Option<Tab>, window: &mut Window, cx: &mut Context<Self>) {
+        let resize = tab.is_some() != self.tab.is_some();
+        self.tab = tab;
+        self.menu = None;
         cx.notify();
         if resize {
             self.resize(window, cx);
@@ -382,7 +388,13 @@ impl Launcher {
             div().absolute().left(theme::dp(3.)).top(theme::dp(1.)).child(page),
             Rc::new(move |index: usize, window, cx| {
                 this.update(cx, |this, cx| {
-                    this.show_options(Tab::ALL.get(index).copied(), window, cx)
+                    let tab = Tab::ALL.get(index).copied();
+                    // The arrows go on through the tabs.
+                    if window.last_input_was_keyboard() {
+                        this.select_tab(tab, window, cx);
+                    } else {
+                        this.show_options(tab, window, cx);
+                    }
                 });
             }),
             window,
