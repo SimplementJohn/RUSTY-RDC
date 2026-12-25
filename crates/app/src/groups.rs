@@ -9,7 +9,7 @@ use rdpfile::{Document, Group, Logo, Member, Server, Settings};
 use ui_kit::tile::{Decoded, Face};
 
 use crate::{
-    client::{Client, answer, cannot_save, same_address},
+    client::{Client, File, answer, cannot_save, same_address},
     connection::{Attempt, Flags},
     log_file,
     sessions::Place,
@@ -128,13 +128,32 @@ impl Client {
         if group.members.is_empty() {
             return self.tell(&texts::request_error(&engine::RequestError::NoAddress), cx);
         }
+        let Some(asked) = self.start_asking(File::Group(group.clone()), cx) else {
+            return;
+        };
         let text = texts::unknown_group(&group);
         let done = answer(cx, move |this: &mut Self, yes: Option<()>, cx| {
+            this.asking.retain(|file| *file != asked);
             if yes.is_some() {
                 this.open_group(group, flags, cx);
             }
         });
         dialogs::confirm(self.owner(), texts::title(), &text, done, cx);
+    }
+
+    /// `None`: the question is on the screen already. Who opens a file several times, because the program takes a
+    /// moment to start, gets one question.
+    pub(crate) fn start_asking(&mut self, mut file: File, cx: &mut Context<Self>) -> Option<File> {
+        // They are new at each reading.
+        if let File::Group(group) = &mut file {
+            group.members.iter_mut().for_each(|member| member.server.id.clear());
+        }
+        if self.asking.contains(&file) {
+            self.show_pending(cx);
+            return None;
+        }
+        self.asking.push(file.clone());
+        Some(file)
     }
 
     /// Puts its computers in the dock and connects to those that start with it, one after the other.
@@ -260,6 +279,17 @@ mod tests {
             client.leave_group(first, cx);
             assert_eq!(waiting(client), ["b.example"]);
             assert_eq!(client.sessions.group.len(), 1);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_file_opened_again_is_asked_about_once(cx: &mut TestAppContext) {
+        let client = cx.new(|_| Client::new(Arguments::default(), None));
+        client.update(cx, |client, cx| {
+            let file = |address: &str| File::Group(group(&[address]));
+            assert!(client.start_asking(file("a.example"), cx).is_some());
+            assert!(client.start_asking(file("a.example"), cx).is_none());
+            assert!(client.start_asking(file("b.example"), cx).is_some());
         });
     }
 

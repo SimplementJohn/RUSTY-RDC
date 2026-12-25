@@ -35,7 +35,12 @@ libc.workspace = true
 windows.workspace = true
 
 [dev-dependencies]
+ironrdp-core.workspace = true
+ironrdp-dvc.workspace = true
+ironrdp-pdu.workspace = true
+ironrdp-svc.workspace = true
 rcgen.workspace = true
+tempfile.workspace = true
 test-server.workspace = true
 
 [lints]

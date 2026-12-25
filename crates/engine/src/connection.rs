@@ -1,6 +1,6 @@
 //! From a [`Request`] to the `ironrdp-client` configuration.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ironrdp::displaycontrol::pdu::{DeviceScaleFactor, DisplayControlMonitorLayout, MonitorLayoutEntry};
@@ -258,6 +258,32 @@ pub(crate) fn drives(drives: &Drives) -> DriveRedirection {
         .map(|letter| format!("{letter}:"))
         .collect();
     DriveRedirection::parse(&letters.join(";")).with_dynamic(drives.dynamic)
+}
+
+/// The library writes its cache beside the old one first. A program that ends meanwhile leaves that file behind.
+pub(crate) fn clean_bitmap_cache() {
+    if let Some(cache) = bitmap_cache() {
+        clean_beside(&cache, Duration::from_secs(60 * 60));
+    }
+}
+
+/// `age`: younger files may be in use, by another session.
+fn clean_beside(cache: &Path, age: Duration) {
+    let (Some(folder), Some(name)) = (cache.parent(), cache.file_name().and_then(|name| name.to_str())) else {
+        return;
+    };
+    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let file = entry.file_name();
+        let is_left_over = file
+            .to_str()
+            .and_then(|file| file.strip_prefix(name)?.strip_prefix('.')?.strip_suffix(".tmp"))
+            .is_some();
+        let modified = entry.metadata().and_then(|data| data.modified());
+        let is_old = modified.is_ok_and(|modified| modified.elapsed().is_ok_and(|elapsed| elapsed >= age));
+        if is_left_over && is_old {
+            _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]

@@ -12,6 +12,8 @@ Users want to see how good their connection is, and `mstsc` uses UDP beside TCP.
 ## Decision
 
 - UDP is offered on direct connections, with the same certificate check as TCP. The library goes on over TCP where it fails. The user can turn it off in the panel, for the next connection.
+- A session that fails with a protocol error while UDP is on is connected to again, once, without it. The session still runs on the server, so the user only sees "reconnecting".
+- We use a changed copy of `ironrdp-dvc`, in `vendor/`: the published one ends the session at the first sound that Windows sends over UDP. Its `CHANGES-RUSTY-RDC.md` says when to remove it.
 - The ping uses the ICMP functions of Windows, which need no administrator rights. It runs once a second, only while the panel is open or a chart is pinned (ADR 0016), and only to the computer the user asked for.
 - The traffic comes from `SIO_TCP_INFO`. We find the socket among the handles of our own process, by the address it is connected to.
 - A computer that never answered is "does not answer pings". A packet counts as lost only after a first answer.

@@ -96,4 +96,6 @@ fn run_with(arguments: Result<Arguments, BadArgument>, store: Option<Store>, sta
         }
         Client::start(arguments, problem, store, starts, cx);
     });
+    // Without this line in the log, the program did not end by itself.
+    log::info!("RUSTY-RDC ends");
 }

@@ -498,3 +498,49 @@ fn other_monitors_during_the_session() {
         )
     });
 }
+
+#[test]
+fn a_session_that_fails_with_udp_goes_on_without_it() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut client = Client::connected(&server);
+    client.wait(|event| matches!(event, Event::Frame));
+
+    server.talk_nonsense();
+    client.wait(|event| matches!(event, Event::Reconnecting { attempt: 1, maximum: 1 }));
+    client.wait(|event| matches!(event, Event::Reconnected));
+    client.picture(640, 480);
+    assert_eq!(client.certificates, 1);
+
+    // Once only: without UDP it has another reason.
+    server.talk_nonsense();
+    let failure = client.end().unwrap();
+    assert_eq!(failure.kind, FailureKind::Protocol, "{failure:?}");
+}
+
+#[test]
+fn a_session_that_fails_ends_when_the_user_wants_no_reconnection() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut request = request(&server);
+    request.settings.reconnect = false;
+    let mut client = Client::start(request);
+    client.wait(|event| matches!(event, Event::Connected));
+    client.wait(|event| matches!(event, Event::Frame));
+    server.talk_nonsense();
+    let failure = client.end().unwrap();
+    assert_eq!(failure.kind, FailureKind::Protocol, "{failure:?}");
+}
+
+/// The windows never wait for the clipboard, not even to open and close it.
+#[cfg(windows)]
+#[test]
+fn the_clipboard_has_a_thread_of_its_own() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut request = request(&server);
+    request.settings.clipboard = true;
+    let mut client = Client::start(request);
+    client.wait(|event| matches!(event, Event::Connected));
+    client.wait(|event| matches!(event, Event::Frame));
+    let start = Instant::now();
+    drop(client);
+    assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
+}

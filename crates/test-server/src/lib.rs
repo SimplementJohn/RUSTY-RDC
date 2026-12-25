@@ -7,13 +7,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
 use anyhow::Context as _;
+use ironrdp::pdu::gcc::ChannelName;
 use ironrdp::pdu::rdp::capability_sets::server_codecs_capabilities;
 use ironrdp::pdu::rdp::server_error_info::ProtocolIndependentCode;
 use ironrdp::server::{
-    Credentials, ErrorInfo, ErrorInfoDisconnectHandle, RdpServer, ServerAutoReconnect, TlsIdentityCtx,
+    Credentials, ErrorInfo, ErrorInfoDisconnectHandle, RdpServer, ServerAutoReconnect, ServerEvent, TlsIdentityCtx,
 };
 use tokio::net::TcpListener;
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, Semaphore, mpsc, oneshot, watch};
 
 use crate::desktop::{Desktop, Input};
 
@@ -49,6 +50,9 @@ pub struct TestServer {
     journal: Journal,
     cut: Arc<Notify>,
     disconnect: ErrorInfoDisconnectHandle,
+    events: mpsc::UnboundedSender<ServerEvent>,
+    /// The nonsense is only sent while somebody could learn that it was.
+    nonsense: Mutex<Option<oneshot::Receiver<()>>>,
     stop: watch::Sender<bool>,
     thread: Option<JoinHandle<()>>,
 }
@@ -81,7 +85,8 @@ impl TestServer {
                         Ok(built) => built,
                         Err(error) => return drop(ready.send(Err(error))),
                     };
-                    if ready.send(Ok(server.error_info_disconnect_handle())).is_ok() {
+                    let handles = (server.error_info_disconnect_handle(), server.event_sender().clone());
+                    if ready.send(Ok(handles)).is_ok() {
                         runtime.block_on(serve(server, listener, &cut, stopped, || {
                             size.send_replace((width, height));
                         }));
@@ -89,13 +94,15 @@ impl TestServer {
                 }
             })
             .context("start the server thread")?;
-        let disconnect = started.recv().context("the server thread stopped")??;
+        let (disconnect, events) = started.recv().context("the server thread stopped")??;
 
         Ok(Self {
             address,
             journal,
             cut,
             disconnect,
+            events,
+            nonsense: Mutex::default(),
             stop,
             thread: Some(thread),
         })
@@ -113,6 +120,23 @@ impl TestServer {
     /// Cuts the TCP connection without a goodbye.
     pub fn drop_connection(&self) {
         self.cut.notify_waiters();
+    }
+
+    /// Says something in the channel of the dynamic channels that no client understands.
+    pub fn talk_nonsense(&self) {
+        let (completion, sent) = oneshot::channel();
+        *self.nonsense.lock().unwrap_or_else(PoisonError::into_inner) = Some(sent);
+        let permit = Arc::new(Semaphore::new(1))
+            .try_acquire_owned()
+            .expect("the semaphore is new");
+        // Fails only when the server is gone, and the session with it.
+        let _ = self.events.send(ServerEvent::StaticChannelWithCompletion {
+            name: ChannelName::from_static(b"drdynvc\0"),
+            payload: vec![0xff; 4],
+            completion,
+            permit,
+            is_current: Box::new(|| true),
+        });
     }
 
     /// Ends the session the way an administrator does: the client is told why.

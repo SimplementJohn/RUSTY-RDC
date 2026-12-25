@@ -2187,9 +2187,13 @@ dependencies = [
  "ironrdp-cfg",
  "ironrdp-client",
  "ironrdp-cliprdr-native",
+ "ironrdp-core",
+ "ironrdp-dvc",
  "ironrdp-error",
+ "ironrdp-pdu",
  "ironrdp-propertyset",
  "ironrdp-rdpdr-native",
+ "ironrdp-svc",
  "ironrdp-tls",
  "libc",
  "log",
@@ -2198,6 +2202,7 @@ dependencies = [
  "rustls",
  "sha2 0.11.3",
  "smallvec",
+ "tempfile",
  "test-server",
  "thiserror 2.0.24",
  "tokio",
@@ -4780,8 +4785,6 @@ dependencies = [
 [[package]]
 name = "ironrdp-dvc"
 version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3112604832b7d4807f82178e07bf4b150fd29c0e3e61747f5cfde465df9eb3f"
 dependencies = [
  "ironrdp-bulk",
  "ironrdp-core",

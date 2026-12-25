@@ -15,16 +15,17 @@ use crate::link::{ClipboardLink, Link};
 const HOME: char = '~';
 
 /// Text and pictures. Lives in a thread of its own.
-pub(crate) struct Clipboard(LinuxClipboard);
+pub(crate) struct Clipboard(#[expect(dead_code, reason = "kept alive")] LinuxClipboard);
 
 impl Clipboard {
-    pub(crate) fn open(link: Arc<Link>) -> anyhow::Result<Self> {
+    /// With `count` backends, one for each client the session may use.
+    pub(crate) fn open(
+        link: Arc<Link>,
+        count: usize,
+    ) -> anyhow::Result<(Self, Vec<Box<dyn CliprdrBackendFactory + Send>>)> {
         let clipboard = LinuxClipboard::new(ClipboardLink(link)).context("open the clipboard")?;
-        Ok(Self(clipboard))
-    }
-
-    pub(crate) fn backend(&self) -> Box<dyn CliprdrBackendFactory + Send> {
-        self.0.backend_factory()
+        let backends = (0..count).map(|_| clipboard.backend_factory()).collect();
+        Ok((Self(clipboard), backends))
     }
 }
 

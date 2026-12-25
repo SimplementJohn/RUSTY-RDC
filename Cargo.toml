@@ -9,6 +9,8 @@ members = [
     "crates/win",
     "crates/ui/*",
 ]
+# Changed copies of libraries: see their CHANGES-RUSTY-RDC.md.
+exclude = ["vendor"]
 resolver = "2"
 
 [workspace.package]
@@ -43,6 +45,10 @@ ironrdp-client = { version = "=0.3.0", features = [
     "webauthn",
 ] }
 ironrdp-cliprdr-native = "=0.10.0"
+ironrdp-core = "0.3"
+ironrdp-dvc = "=0.11.0"
+ironrdp-pdu = "0.12"
+ironrdp-svc = "0.11"
 ironrdp-error = "=0.2.1"
 ironrdp-propertyset = "=0.1.1"
 ironrdp-rdpdr-native = "=0.10.0"
@@ -111,6 +117,9 @@ ui-kit = { path = "crates/ui/ui-kit" }
 dock = { path = "crates/ui/dock" }
 updater = { path = "crates/updater" }
 win = { path = "crates/win" }
+
+[patch.crates-io]
+ironrdp-dvc = { path = "vendor/ironrdp-dvc" }
 
 [workspace.lints.clippy]
 todo = "warn"
