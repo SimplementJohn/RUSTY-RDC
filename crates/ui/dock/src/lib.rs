@@ -1,4 +1,4 @@
-//! The dock at the edge of the main screen: one tile for each open session, and a way to open another. It hides behind a
+//! The dock at the edge of the main screen or of the session in front: one tile for each open session, and a way to open another. It hides behind a
 //! small wave, and comes out when the mouse gets there.
 //!
 //! It is one window as high as the screen, which only exists where something is drawn: see `win::overlay`.
@@ -85,6 +85,10 @@ pub enum DockEvent {
     OtherComputer,
     /// The user moved it, or pinned it.
     Placed(Place),
+    /// Each session in a window of its own, or all of them in one.
+    Separate(bool),
+    /// The dock at the edge of the session in front, or of the main screen.
+    Inside(bool),
     /// To install the new version.
     Restart,
 }
@@ -96,6 +100,8 @@ pub type Preview = Rc<dyn Fn(u64, &App) -> Option<Arc<RenderImage>>>;
 enum Button {
     Add,
     Pin,
+    Inside,
+    Separate,
     Update,
 }
 
@@ -114,6 +120,11 @@ pub struct Dock {
     /// The version that is ready.
     update: Option<SharedString>,
     place: Place,
+    separate: bool,
+    inside: bool,
+    /// Where the session in front is, when the dock is in it. Else it is at the edge of the main screen.
+    over: Option<Monitor>,
+    /// The one or the other.
     monitor: Monitor,
     visible: bool,
     /// Movements, unless Windows is told not to have any.
@@ -192,6 +203,9 @@ impl Dock {
             servers: Vec::new(),
             update: None,
             place,
+            separate: false,
+            inside: false,
+            over: None,
             monitor,
             visible: false,
             animated: win::window::has_animations(),
@@ -247,6 +261,18 @@ impl Dock {
         cx.notify();
     }
 
+    /// What the user chose with the buttons.
+    pub fn set_modes(&mut self, separate: bool, inside: bool, cx: &mut Context<Self>) {
+        (self.separate, self.inside) = (separate, inside);
+        cx.notify();
+    }
+
+    /// The inside of the window the dock is in, `None` for the main screen.
+    pub fn set_over(&mut self, over: Option<Monitor>, cx: &mut Context<Self>) {
+        self.over = over;
+        self.follow_monitor(cx);
+    }
+
     /// Only while the user works with this program.
     pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         if visible {
@@ -271,7 +297,8 @@ impl Dock {
 
     /// A screen may have come or gone, or changed its size.
     fn follow_monitor(&mut self, cx: &mut Context<Self>) {
-        if let Some(monitor) = win::monitors::all().first().copied()
+        let wanted = self.over.or_else(|| win::monitors::all().first().copied());
+        if let Some(monitor) = wanted
             && monitor != self.monitor
         {
             self.monitor = monitor;
@@ -306,23 +333,32 @@ impl Dock {
     }
 
     fn geometry(&self) -> Geometry {
-        Geometry {
+        let geometry = Geometry {
             height: self.monitor.height as f32 / self.scale(),
             place: self.place,
             sessions: self.items.len(),
             buttons: self.buttons().len(),
+        };
+        Geometry {
+            height: geometry.height.max(geometry.least()),
+            ..geometry
         }
     }
 
+    /// Of the window, in physical pixels.
+    fn height(&self) -> i32 {
+        (self.geometry().height * self.scale()).round() as i32
+    }
+
     fn buttons(&self) -> Vec<Button> {
-        let mut buttons = vec![Button::Add, Button::Pin];
+        let mut buttons = vec![Button::Add, Button::Pin, Button::Inside, Button::Separate];
         if self.update.is_some() {
             buttons.push(Button::Update);
         }
         buttons
     }
 
-    /// Puts the window at its edge of the main screen.
+    /// Puts the window at its edge of the screen, or of the session.
     fn put(&self, cx: &mut Context<Self>) {
         let (hwnd, monitor) = (self.hwnd, self.monitor);
         if hwnd == 0 {
@@ -333,7 +369,7 @@ impl Dock {
             Side::Left => monitor.left,
             Side::Right => monitor.left + monitor.width as i32 - width,
         };
-        let area = (left, monitor.top, width, monitor.height as i32);
+        let area = (left, monitor.top, width, self.height());
         cx.spawn(async move |_, _| overlay::place(hwnd, area)).detach();
     }
 
@@ -496,12 +532,23 @@ impl Dock {
                 cx.emit(DockEvent::Placed(self.place));
                 cx.notify();
             }
+            Button::Inside => {
+                self.inside = !self.inside;
+                cx.emit(DockEvent::Inside(self.inside));
+                cx.notify();
+            }
+            Button::Separate => {
+                self.separate = !self.separate;
+                cx.emit(DockEvent::Separate(self.separate));
+                cx.notify();
+            }
             Button::Update => cx.emit(DockEvent::Restart),
         }
     }
 
     fn mouse_moved(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         self.touched = Instant::now();
+        let (geometry, height) = (self.geometry(), self.height());
         let Some(drag) = &mut self.drag else {
             let here = (event.position.x.as_f32(), event.position.y.as_f32());
             if self.out.target() == 0. && self.geometry().strip().contains(here) {
@@ -515,14 +562,7 @@ impl Dock {
         }
         match drag {
             Drag::Tile { at, top, moved, .. } => {
-                let dock = Geometry {
-                    height: self.monitor.height as f32 / (self.monitor.scale as f32 / 100.),
-                    place: self.place,
-                    sessions: self.items.len(),
-                    buttons: if self.update.is_some() { 3 } else { 2 },
-                }
-                .dock();
-                let wanted = event.position.y.as_f32() - dock.top - *at;
+                let wanted = event.position.y.as_f32() - geometry.dock().top - *at;
                 *moved |= (wanted - *top).abs() > DRAG;
                 if *moved {
                     *top = wanted;
@@ -533,10 +573,7 @@ impl Dock {
                 let Some(mouse) = overlay::mouse() else { return };
                 let to = (mouse.0 - at.0, mouse.1 - at.1);
                 *moved = true;
-                let size = (
-                    (WINDOW * self.monitor.scale as f32 / 100.).round() as i32,
-                    self.monitor.height as i32,
-                );
+                let size = ((WINDOW * self.monitor.scale as f32 / 100.).round() as i32, height);
                 let hwnd = self.hwnd;
                 cx.spawn(async move |_, _| overlay::place(hwnd, (to.0, to.1, size.0, size.1)))
                     .detach();
@@ -568,7 +605,7 @@ impl Dock {
                     self.place.side = if x < middle { Side::Left } else { Side::Right };
                     // The grip is at the top of the dock.
                     let half = self.geometry().dock().height / 2.;
-                    let height = monitor.height as f32 / self.scale();
+                    let height = self.geometry().height;
                     let grip = (y - monitor.top) as f32 / self.scale();
                     self.place.middle = ((grip + half - PAD - GRIP / 2.) / height).clamp(0., 1.);
                     cx.emit(DockEvent::Placed(self.place));
@@ -735,11 +772,18 @@ impl Dock {
     }
 
     fn button(&self, index: usize, button: Button, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let on = match button {
+            Button::Inside => self.inside,
+            Button::Separate => self.separate,
+            _ => false,
+        };
         let glyph = match button {
-            Button::Add => "\u{e710}",
-            Button::Pin if self.place.pinned => "\u{e77a}",
-            Button::Pin => "\u{e718}",
-            Button::Update => "\u{e777}",
+            Button::Add => "\u{e710}".into_any_element(),
+            Button::Pin if self.place.pinned => "\u{e77a}".into_any_element(),
+            Button::Pin => "\u{e718}".into_any_element(),
+            Button::Inside => dock_in_window(on).into_any_element(),
+            Button::Separate => two_windows(on).into_any_element(),
+            Button::Update => "\u{e777}".into_any_element(),
         };
         let dot = div()
             .absolute()
@@ -761,6 +805,7 @@ impl Dock {
             .font_family(ui_kit::fonts::SYMBOLS)
             .text_size(px(13.))
             .text_color(theme::on_dock())
+            .when(on, |view| view.bg(theme::dock_hover()))
             .hover(|style| style.bg(theme::dock_hover()))
             .child(glyph)
             .when(button == Button::Update, |view| view.child(dot))
@@ -898,12 +943,45 @@ impl Render for Dock {
     }
 }
 
-fn button_hint(button: Button, pinned: bool, update: Option<&SharedString>) -> String {
+/// What draws the two buttons below. No font of both systems has them.
+fn drawn(on: bool) -> (Rgba, Div) {
+    let color = if on { theme::dock_accent() } else { theme::on_dock() };
+    let window = div().absolute().rounded(px(2.)).border_1().border_color(color);
+    (color, window)
+}
+
+/// A window with the dock at its edge.
+fn dock_in_window(on: bool) -> Div {
+    let (color, window) = drawn(on);
+    let bar = div().absolute().left(px(1.)).top(px(2.)).w(px(3.)).h(px(7.)).bg(color);
+    div()
+        .relative()
+        .w(px(16.))
+        .h(px(13.))
+        .child(window.size_full().child(bar))
+}
+
+fn two_windows(on: bool) -> Div {
+    let ((_, behind), (_, front)) = (drawn(on), drawn(on));
+    let side = |window: Div| window.w(px(11.)).h(px(9.));
+    div()
+        .relative()
+        .w(px(16.))
+        .h(px(13.))
+        .child(side(behind).top_0().right_0())
+        .child(side(front).bottom_0().left_0().bg(theme::dock()))
+}
+
+fn button_hint(button: Button, dock: &Dock) -> String {
     match button {
         Button::Add => tr("Ouvrir une autre session", "Open another session").into(),
-        Button::Pin if pinned => tr("Masquer automatiquement", "Hide automatically").into(),
+        Button::Pin if dock.place.pinned => tr("Masquer automatiquement", "Hide automatically").into(),
         Button::Pin => tr("Garder à l’écran", "Keep on screen").into(),
+        Button::Inside if dock.inside => tr("Dock au bord de l’écran", "Dock at the edge of the screen").into(),
+        Button::Inside => tr("Dock dans la fenêtre", "Dock in the window").into(),
+        Button::Separate if dock.separate => tr("Tout dans une seule fenêtre", "Everything in one window").into(),
+        Button::Separate => tr("Fenêtres séparées", "Separate windows").into(),
         Button::Update => tr("Version {} prête : redémarrer", "Version {} is ready: restart")
-            .replace("{}", update.map_or("", |version| version.as_ref())),
+            .replace("{}", dock.update.as_ref().map_or("", |version| version.as_ref())),
     }
 }

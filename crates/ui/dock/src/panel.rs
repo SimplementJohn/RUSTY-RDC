@@ -246,7 +246,7 @@ impl Dock {
                 ]
             }
             Panel::Hint(button) => {
-                let text = button_hint(*button, self.place.pinned, self.update.as_ref());
+                let text = button_hint(*button, self);
                 vec![line(text, theme::on_dock()).px(px(6.)).into_any_element()]
             }
         };

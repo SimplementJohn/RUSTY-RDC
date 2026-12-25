@@ -136,6 +136,8 @@ Do you want to delete the credentials saved for this computer?	Czy chcesz usuną
 Do you want to delete the server “{}” and its saved password?	Czy chcesz usunąć serwer „{}” i jego zapisane hasło?
 Do you want to remove the server “{}” from this file?	Czy chcesz usunąć serwer „{}” z tego pliku?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Czy chcesz odinstalować program RUSTY-RDC? Ustawienia, pliki połączeń i zapisane poświadczenia zostaną zachowane.
+Dock at the edge of the screen	Dok na krawędzi ekranu
+Dock in the window	Dok w oknie
 Download...	Pobierz...
 Downloading version {}...	Pobieranie wersji {}...
 Dri&ves	&Dyski
@@ -148,6 +150,7 @@ Enter the computer in the General tab first.	Najpierw podaj komputer na karcie O
 Enter the name of the remote computer.	Wprowadź nazwę komputera zdalnego.
 Enter your credentials	Wprowadź poświadczenia
 Estimated bandwidth	Szacowana przepustowość
+Everything in one window	Wszystko w jednym oknie
 Example: ALT+TAB	Przykład: ALT+TAB
 Experience	Wrażenia
 F11 to leave full screen	F11, aby opuścić pełny ekran
@@ -318,6 +321,7 @@ Saved server	Zapisany serwer
 Select &all	Zaznacz &wszystko
 Sent	Wysłane
 Sent again:	Ponowione:
+Separate windows	Osobne okna
 Server authentication	Uwierzytelnianie serwera
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	Uwierzytelnianie serwera sprawdza, czy łączysz się z właściwym komputerem zdalnym. Poziom weryfikacji wymaganej do połączenia określają zasady zabezpieczeń systemu.
 Server of the file	Serwer z pliku

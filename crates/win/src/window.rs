@@ -15,22 +15,22 @@ use windows::{
             DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmExtendFrameIntoClientArea,
             DwmSetWindowAttribute,
         },
-        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint},
+        Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint},
         UI::{
             Controls::MARGINS,
             HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
             Input::KeyboardAndMouse::{EnableWindow, GetKeyState, ReleaseCapture, VK_LBUTTON},
             WindowsAndMessaging::{
-                CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetClientRect, GetPropW,
-                GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, HTCAPTION, ICON_BIG, ICON_SMALL, IsIconic,
-                IsZoomed, PostMessageW, RemovePropW, SC_MOVE, SM_CXICON, SM_CXSMICON, SM_CYCAPTION,
-                SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL,
-                SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
-                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetForegroundWindow, SetPropW, SetWindowLongPtrW,
-                SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW, WINDOWPLACEMENT, WM_DPICHANGED,
-                WM_NCCALCSIZE, WM_NCDESTROY, WM_SETICON, WM_SYSCOMMAND, WNDPROC, WS_CAPTION, WS_EX_CLIENTEDGE,
-                WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
-                WS_THICKFRAME, WS_VISIBLE,
+                CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetCaretBlinkTime,
+                GetClientRect, GetPropW, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, HTCAPTION, HWND_BOTTOM,
+                ICON_BIG, ICON_SMALL, IsIconic, IsZoomed, PostMessageW, RemovePropW, SC_MOVE, SM_CXICON, SM_CXSMICON,
+                SM_CYCAPTION, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
+                SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+                SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetForegroundWindow,
+                SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW,
+                WINDOWPLACEMENT, WM_DPICHANGED, WM_NCCALCSIZE, WM_NCDESTROY, WM_SETICON, WM_SYSCOMMAND, WNDPROC,
+                WS_CAPTION, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE,
+                WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME, WS_VISIBLE,
             },
         },
     },
@@ -460,6 +460,173 @@ pub fn center(hwnd: isize) {
     _ = unsafe { SetWindowPos(handle(hwnd), None, left, top, 0, 0, flags) };
 }
 
+/// Where a window is, and how much of the screen it fills. For another one that takes its place: see [`replace`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    /// Outside of full screen: left, top, right and bottom.
+    rect: RECT,
+    /// Before it was maximized.
+    maximized: Option<WINDOWPLACEMENT>,
+    /// Left, top, width and height.
+    pub fullscreen: Option<(i32, i32, u32, u32)>,
+}
+
+/// `None` for a window that is minimized or gone.
+pub fn look(hwnd: isize) -> Option<Look> {
+    // SAFETY: plain queries.
+    let (minimized, maximized) = unsafe { (IsIconic(handle(hwnd)).as_bool(), IsZoomed(handle(hwnd)).as_bool()) };
+    if minimized {
+        return None;
+    }
+    if let Some(state) = fullscreen_state(hwnd) {
+        let RECT {
+            left,
+            top,
+            right,
+            bottom,
+        } = state.bounds;
+        let was_maximized = state.was_maximized();
+        return Some(Look {
+            rect: if was_maximized {
+                state.placement.rcNormalPosition
+            } else {
+                state.rect
+            },
+            maximized: None,
+            fullscreen: Some((left, top, (right - left) as u32, (bottom - top) as u32)),
+        });
+    }
+    let rect = window_rect(handle(hwnd))?;
+    if !maximized {
+        return Some(Look {
+            rect,
+            maximized: None,
+            fullscreen: None,
+        });
+    }
+    let mut placement = WINDOWPLACEMENT {
+        length: size_of::<WINDOWPLACEMENT>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `length` is set.
+    unsafe { GetWindowPlacement(handle(hwnd), &mut placement) }.ok()?;
+    Some(Look {
+        rect: filled(rect),
+        maximized: Some(placement),
+        fullscreen: None,
+    })
+}
+
+/// The place of a maximized window, for one that is not: its frame goes over the edges of the screen, but its title bar
+/// must not.
+fn filled(maximized: RECT) -> RECT {
+    let middle = POINT {
+        x: (maximized.left + maximized.right) / 2,
+        y: (maximized.top + maximized.bottom) / 2,
+    };
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `cbSize` is set.
+    let known = unsafe { GetMonitorInfoW(MonitorFromPoint(middle, MONITOR_DEFAULTTONEAREST), &mut info) }.as_bool();
+    RECT {
+        top: if known { info.rcWork.top } else { maximized.top },
+        ..maximized
+    }
+}
+
+/// Shows a window where another one was, then hides that one: `old`, or 0. `maximizes`: it can be maximized, else it
+/// only gets the size. From a task.
+pub fn replace(hwnd: isize, look: Look, maximizes: bool, old: isize) {
+    let window = handle(hwnd);
+    // SAFETY: plain window calls, harmless when they fail.
+    unsafe {
+        if IsIconic(window).as_bool() {
+            _ = ShowWindow(window, SW_RESTORE);
+        }
+    }
+    if look.fullscreen.is_none() {
+        leave_fullscreen(hwnd);
+    }
+    // SAFETY: a plain query.
+    let was_maximized = unsafe { IsZoomed(window) }.as_bool();
+    // One that could not be maximized had the place of this one meanwhile.
+    let is_there = was_maximized && window_rect(window).is_some_and(|rect| filled(rect) == look.rect);
+    match (look.fullscreen, look.maximized) {
+        (Some(bounds), _) => {
+            if fullscreen_state(hwnd).is_none() {
+                put(window, look.rect);
+            }
+            enter_fullscreen(hwnd, bounds);
+        }
+        (None, Some(placement)) if maximizes => {
+            // SAFETY: the structure is complete, Windows filled it.
+            _ = unsafe { SetWindowPlacement(window, &placement) };
+        }
+        (None, _) if is_there => {}
+        (None, _) => put(window, look.rect),
+    }
+    set_visible(hwnd, true);
+    if old != 0 && old != hwnd {
+        set_visible(old, false);
+    }
+}
+
+/// Not maximized any more. The scale of another monitor changes the size during the first move.
+fn put(hwnd: HWND, rect: RECT) {
+    change_style(hwnd, WS_MAXIMIZE.0, 0);
+    move_to(hwnd, rect);
+    move_to(hwnd, rect);
+}
+
+/// Shows a window behind the one in front, a little beside its place so that both can be seen. From a task.
+pub fn show_beside(hwnd: isize, steps: i32) {
+    // Minimized, it has no place to move from.
+    // SAFETY: fails harmlessly on an invalid window.
+    unsafe {
+        if IsIconic(handle(hwnd)).as_bool() {
+            _ = ShowWindow(handle(hwnd), SW_SHOWNOACTIVATE);
+        }
+    }
+    if let Some(rect) = window_rect(handle(hwnd)).filter(|_| fullscreen_state(hwnd).is_none()) {
+        // SAFETY: a plain query.
+        let by = steps * unsafe { GetSystemMetricsForDpi(SM_CYCAPTION, GetDpiForWindow(handle(hwnd)).max(96)) };
+        let rect = RECT {
+            left: rect.left + by,
+            top: rect.top + by,
+            right: rect.right + by,
+            bottom: rect.bottom + by,
+        };
+        put(handle(hwnd), rect);
+    }
+    // SAFETY: fails harmlessly on an invalid window.
+    unsafe {
+        _ = ShowWindow(handle(hwnd), SW_SHOWNOACTIVATE);
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        _ = SetWindowPos(handle(hwnd), Some(HWND_BOTTOM), 0, 0, 0, 0, flags);
+    }
+}
+
+/// The inside of a window on the screens: left, top, width and height. `None` when it is minimized or gone.
+pub fn client_bounds(hwnd: isize) -> Option<(i32, i32, u32, u32)> {
+    let mut corner = POINT::default();
+    // SAFETY: plain queries, the output is valid.
+    unsafe {
+        if IsIconic(handle(hwnd)).as_bool() || !ClientToScreen(handle(hwnd), &mut corner).as_bool() {
+            return None;
+        }
+    }
+    let (width, height) = client_size(handle(hwnd))?;
+    Some((corner.x, corner.y, width, height))
+}
+
+/// The user wants the place where text goes to blink, as Windows does it by default.
+pub fn caret_blinks() -> bool {
+    // SAFETY: a plain query. It says `INFINITE` for a caret that stays.
+    unsafe { GetCaretBlinkTime() != u32::MAX }
+}
+
 /// Shows a window in front, or hides it from the screen and the taskbar.
 pub fn set_visible(hwnd: isize, visible: bool) {
     // SAFETY: both fail harmlessly on an invalid window.
@@ -509,7 +676,7 @@ fn is_web_address(url: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWNA, WM_GETICON, WS_OVERLAPPEDWINDOW};
+    use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWMINNOACTIVE, SW_SHOWNA, WM_GETICON, WS_OVERLAPPEDWINDOW};
 
     use super::*;
     use crate::test_window::TestWindow;
@@ -625,6 +792,68 @@ mod tests {
         // SAFETY: as above.
         assert!(!unsafe { IsZoomed(hwnd) }.as_bool());
         assert_eq!(window_rect(hwnd).unwrap(), rect);
+    }
+
+    #[test]
+    fn a_window_takes_the_place_of_another() {
+        let (first, second) = (
+            TestWindow::new(WS_OVERLAPPEDWINDOW),
+            TestWindow::new(WS_OVERLAPPEDWINDOW),
+        );
+        let (old, new) = (handle(first.hwnd()), handle(second.hwnd()));
+        let place = RECT {
+            left: 60,
+            top: 70,
+            right: 700,
+            bottom: 500,
+        };
+        put(old, place);
+        set_visible(first.hwnd(), true);
+        replace(second.hwnd(), look(first.hwnd()).unwrap(), true, first.hwnd());
+        assert_eq!(window_rect(new).unwrap(), place);
+        assert_ne!(style(&second) & WS_VISIBLE.0, 0);
+        assert_eq!(style(&first) & WS_VISIBLE.0, 0);
+
+        // Full screen goes along, and so does what it leads back to.
+        enter_fullscreen(second.hwnd(), (0, 0, 800, 600));
+        let full = look(second.hwnd()).unwrap();
+        assert_eq!(full.fullscreen, Some((0, 0, 800, 600)));
+        replace(first.hwnd(), full, true, second.hwnd());
+        assert_eq!(client_size(old), Some((800, 600)));
+        leave_fullscreen(first.hwnd());
+        assert_eq!(window_rect(old).unwrap(), place);
+        // The other one was left in full screen.
+        replace(second.hwnd(), look(first.hwnd()).unwrap(), true, first.hwnd());
+        assert!(fullscreen_state(second.hwnd()).is_none());
+        assert_eq!(window_rect(new).unwrap(), place);
+    }
+
+    #[test]
+    fn a_maximized_window_gives_its_place_and_gets_it_back() {
+        let (first, second) = (
+            TestWindow::new(WS_OVERLAPPEDWINDOW),
+            TestWindow::new(WS_OVERLAPPEDWINDOW),
+        );
+        // SAFETY: the test window is alive.
+        _ = unsafe { ShowWindow(handle(first.hwnd()), SW_SHOWMAXIMIZED) };
+        // SAFETY: as above.
+        let zoomed = |window: &TestWindow| unsafe { IsZoomed(handle(window.hwnd())) }.as_bool();
+        // One that cannot be maximized.
+        replace(second.hwnd(), look(first.hwnd()).unwrap(), false, first.hwnd());
+        assert!(!zoomed(&second));
+        replace(first.hwnd(), look(second.hwnd()).unwrap(), true, second.hwnd());
+        assert!(zoomed(&first), "it still is");
+        replace(second.hwnd(), look(first.hwnd()).unwrap(), true, first.hwnd());
+        assert!(zoomed(&second));
+    }
+
+    #[test]
+    fn a_minimized_window_has_no_place() {
+        let window = TestWindow::new(WS_OVERLAPPEDWINDOW);
+        assert!(look(window.hwnd()).is_some() && client_bounds(window.hwnd()).is_some());
+        // SAFETY: the test window is alive.
+        _ = unsafe { ShowWindow(handle(window.hwnd()), SW_SHOWMINNOACTIVE) };
+        assert!(look(window.hwnd()).is_none() && client_bounds(window.hwnd()).is_none());
     }
 
     #[test]

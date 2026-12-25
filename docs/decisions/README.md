@@ -34,3 +34,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0018](0018-linux.md) | Linux, as a .deb and an AppImage |
 | [0019](0019-the-clipboard-has-its-own-thread.md) | The clipboard has its own thread |
 | [0020](0020-ssh.md) | SSH servers, beside the remote desktops |
+| [0021](0021-one-window-for-every-session.md) | One window for every session, with the dock in it |

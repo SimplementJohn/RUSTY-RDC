@@ -71,6 +71,8 @@ fn main() {
             DockEvent::Connect(id) => println!("connect {id}"),
             DockEvent::OtherComputer => println!("other computer"),
             DockEvent::Placed(place) => println!("place {}", place.to_text()),
+            DockEvent::Separate(on) => println!("separate {on}"),
+            DockEvent::Inside(on) => println!("inside {on}"),
             DockEvent::Restart => cx.quit(),
         })
         .detach();

@@ -57,6 +57,8 @@ fn open(cx: &mut TestAppContext) -> (Entity<Dock>, Events, &mut VisualTestContex
                 DockEvent::Connect(id) => format!("connect {id}"),
                 DockEvent::OtherComputer => "other".into(),
                 DockEvent::Placed(place) => format!("place {}", place.to_text()),
+                DockEvent::Separate(on) => format!("separate {on}"),
+                DockEvent::Inside(on) => format!("inside {on}"),
                 DockEvent::Restart => "restart".into(),
             });
         })
@@ -141,14 +143,43 @@ fn the_buttons_open_servers_and_pin(cx: &mut TestAppContext) {
         let line = row(&dock, line, cx);
         cx.simulate_click(line, Modifiers::default());
     }
-    for button in [1, 2] {
+    for button in [1, 2, 3, 3, 4] {
         let button = at(&dock, None, button, cx);
         cx.simulate_click(button, Modifiers::default());
     }
     assert_eq!(
         *events.borrow(),
-        ["connect a", "other", "place left 0.500 hidden", "restart"]
+        [
+            "connect a",
+            "other",
+            "place left 0.500 hidden",
+            "inside true",
+            "separate true",
+            "separate false",
+            "restart"
+        ]
     );
+}
+
+#[gpui_kit::test]
+fn it_goes_into_a_window_and_fits_a_low_one(cx: &mut TestAppContext) {
+    let (dock, _, cx) = open(cx);
+    let window = Monitor {
+        left: 300,
+        top: 200,
+        width: 640,
+        height: 120,
+        primary: false,
+        scale: 150,
+    };
+    dock.update(cx, |dock, cx| {
+        dock.set_over(Some(window), cx);
+        assert_eq!(dock.monitor, window);
+        let geometry = dock.geometry();
+        let area = geometry.dock();
+        assert!(area.top >= 0. && area.top + area.height <= geometry.height, "{area:?}");
+        assert!(dock.height() > 120, "all of it can be reached");
+    });
 }
 
 #[gpui_kit::test]

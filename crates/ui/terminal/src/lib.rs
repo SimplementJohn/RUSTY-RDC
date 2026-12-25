@@ -22,6 +22,9 @@ pub type SetTextSize = Rc<dyn Fn(f32, &mut App)>;
 /// `true`: to the next session. `false`: to the one before.
 pub type Switch = Rc<dyn Fn(bool, &mut App)>;
 
+/// From a task: GPUI is not updating.
+pub type Show = Rc<dyn Fn(isize)>;
+
 pub struct Options {
     /// The name of the server.
     pub title: SharedString,
@@ -31,6 +34,8 @@ pub struct Options {
     pub switch: Switch,
     /// It went to full screen or back.
     pub arranged: Rc<dyn Fn(&mut App)>,
+    /// Shows the window, given as its number, in the place of another one.
+    pub show: Option<Show>,
     /// The user wants the lost connection back. Its progress comes to [`TerminalHandle::set_link`].
     pub reconnect: Rc<dyn Fn(&mut App)>,
 }
@@ -46,6 +51,7 @@ pub enum Link {
 /// Opens at once.
 pub fn open(terminal: Terminal, options: Options, ended: Ended, cx: &mut App) -> TerminalHandle {
     let hwnd = Rc::new(Cell::new(0));
+    let show = options.show.clone();
     let view = cx.new(|cx| View::new(terminal, options, hwnd.clone(), ended, cx));
     let shown = view.clone();
     let opening = view.update(cx, |view, cx| view.window_options(cx));
@@ -76,8 +82,11 @@ pub fn open(terminal: Terminal, options: Options, ended: Ended, cx: &mut App) ->
         // shows itself.
         win::window::set_client_size(hwnd, width, height);
         win::window::center(hwnd);
-        win::window::set_visible(hwnd, true);
         win::window::set_app_icon(hwnd);
+        if let Some(show) = show {
+            return show(hwnd);
+        }
+        win::window::set_visible(hwnd, true);
         win::foreground::bring(hwnd);
     })
     .detach();
@@ -109,12 +118,13 @@ impl TerminalHandle {
         Some(self.hwnd()).filter(|hwnd| *hwnd != 0).into_iter().collect()
     }
 
-    pub fn activate(&self, cx: &mut App) {
+    /// `show` brings the window to the front, given as its number.
+    pub fn activate(&self, show: impl FnOnce(isize) + 'static, cx: &mut App) {
         let hwnd = self.hwnd();
         // GPUI must not be updating.
         cx.spawn(async move |_| {
             if hwnd != 0 {
-                win::foreground::bring(hwnd);
+                show(hwnd);
             }
         })
         .detach();
@@ -136,6 +146,11 @@ impl TerminalHandle {
     /// The monitor it fills.
     pub fn only_monitor(&self, cx: &App) -> Option<Monitor> {
         self.view.read(cx).only_monitor()
+    }
+
+    /// Takes the full screen of the window it replaces, or its lack of it. The caller moves the window.
+    pub fn set_fullscreen(&self, fullscreen: bool, cx: &mut App) {
+        self.view.update(cx, |view, cx| view.set_fullscreen(fullscreen, cx));
     }
 
     /// Whether the keys that go to another session are for us, or for the program that runs there.

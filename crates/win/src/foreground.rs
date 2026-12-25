@@ -9,25 +9,30 @@ use windows::Win32::{
         Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent},
         Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
         WindowsAndMessaging::{
-            EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, GetForegroundWindow,
-            GetWindowThreadProcessId, IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow, WINEVENT_OUTOFCONTEXT,
+            EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART,
+            GetForegroundWindow, GetWindowThreadProcessId, IsIconic, OBJID_WINDOW, SW_RESTORE, SetForegroundWindow,
+            ShowWindow, WINEVENT_OUTOFCONTEXT,
         },
     },
 };
 
 type Changed = Rc<dyn Fn()>;
+type Moved = Rc<dyn Fn(isize)>;
 
 thread_local! {
     static CHANGED: RefCell<Option<Changed>> = RefCell::default();
+    static MOVED: RefCell<Option<Moved>> = RefCell::default();
 }
 
 /// Calls back until it is dropped.
-pub struct Watch(HWINEVENTHOOK);
+pub struct Watch(Vec<HWINEVENTHOOK>);
 
 /// `changed` runs in the message loop of this thread, when another window comes to the front and when one is minimized
-/// or restored. It must not use GPUI. One at a time.
-pub fn watch(changed: impl Fn() + 'static) -> Option<Watch> {
+/// or restored. `moved` runs when a window of this program moves or changes its size. They must not use GPUI. One at a
+/// time.
+pub fn watch(changed: impl Fn() + 'static, moved: impl Fn(isize) + 'static) -> Option<Watch> {
     CHANGED.set(Some(Rc::new(changed)));
+    MOVED.set(Some(Rc::new(moved)));
     // SAFETY: out of context: Windows calls `event` from the message loop of this thread, for as long as the hook lives.
     let hook = unsafe {
         SetWinEventHook(
@@ -40,14 +45,36 @@ pub fn watch(changed: impl Fn() + 'static) -> Option<Watch> {
             WINEVENT_OUTOFCONTEXT,
         )
     };
-    (!hook.is_invalid()).then_some(Watch(hook))
+    // SAFETY: as above. Only for this process: every program moves things all the time.
+    let places = unsafe {
+        SetWinEventHook(
+            EVENT_OBJECT_LOCATIONCHANGE,
+            EVENT_OBJECT_LOCATIONCHANGE,
+            None,
+            Some(moved_event),
+            GetCurrentProcessId(),
+            0,
+            WINEVENT_OUTOFCONTEXT,
+        )
+    };
+    if hook.is_invalid() {
+        log::warn!("Windows does not tell which window is in front");
+    }
+    let watch = Watch([hook, places].into_iter().filter(|hook| !hook.is_invalid()).collect());
+    (!hook.is_invalid()).then_some(watch)
 }
+
+/// Windows tells about every window by itself.
+pub fn follow(_: isize) {}
 
 impl Drop for Watch {
     fn drop(&mut self) {
-        // SAFETY: hooked by this thread, and unhooked once.
-        _ = unsafe { UnhookWinEvent(self.0) };
+        for hook in self.0.drain(..) {
+            // SAFETY: hooked by this thread, and unhooked once.
+            _ = unsafe { UnhookWinEvent(hook) };
+        }
         CHANGED.set(None);
+        MOVED.set(None);
     }
 }
 
@@ -65,6 +92,17 @@ unsafe extern "system" fn event(_: HWINEVENTHOOK, event: u32, _: HWND, _: i32, _
     let changed = CHANGED.try_with(|changed| changed.borrow().clone()).ok().flatten();
     if let Some(changed) = changed {
         changed();
+    }
+}
+
+unsafe extern "system" fn moved_event(_: HWINEVENTHOOK, _: u32, hwnd: HWND, object: i32, child: i32, _: u32, _: u32) {
+    // The mouse pointer and the parts of windows move too.
+    if object != OBJID_WINDOW.0 || child != 0 || hwnd.is_invalid() {
+        return;
+    }
+    let moved = MOVED.try_with(|moved| moved.borrow().clone()).ok().flatten();
+    if let Some(moved) = moved {
+        moved(hwnd.0 as isize);
     }
 }
 

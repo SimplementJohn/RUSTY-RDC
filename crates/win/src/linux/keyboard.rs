@@ -86,7 +86,7 @@ impl Capture {
                     focus(false);
                     focus(true);
                 }
-                Happened::Grabbed | Happened::State => {}
+                Happened::Grabbed | Happened::State | Happened::Moved => {}
             }
         });
         Ok(Self { window, state })

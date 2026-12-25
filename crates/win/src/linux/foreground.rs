@@ -15,10 +15,11 @@ use super::{
 /// Calls back until it is dropped.
 pub struct Watch(());
 
-/// `changed` runs in the thread of the windows, when another window comes to the front. It must not use GPUI. One at a
-/// time.
-pub fn watch(changed: impl Fn() + 'static) -> Option<Watch> {
+/// `changed` runs in the thread of the windows, when another window comes to the front. `moved` runs when one of those
+/// given to [`follow`] moves or changes its size. They must not use GPUI. One at a time.
+pub fn watch(changed: impl Fn() + 'static, moved: impl Fn(isize) + 'static) -> Option<Watch> {
     events::display()?;
+    events::MOVED.set(Some(Rc::new(moved)));
     events::FRONT.set(Some(Rc::new(changed)));
     Some(Watch(()))
 }
@@ -26,6 +27,14 @@ pub fn watch(changed: impl Fn() + 'static) -> Option<Watch> {
 impl Drop for Watch {
     fn drop(&mut self) {
         _ = events::FRONT.try_with(|front| front.take());
+        _ = events::MOVED.try_with(|moved| moved.take());
+    }
+}
+
+/// Tells the [`Watch`] where this window goes.
+pub fn follow(hwnd: isize) {
+    if let Some(window) = super::x11::window(hwnd) {
+        events::select(window);
     }
 }
 

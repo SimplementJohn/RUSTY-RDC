@@ -203,12 +203,16 @@ impl Remote {
                     return cx.update(|cx| remote.update(cx, |remote, cx| remote.finish(Some(failure), cx)));
                 }
             }
-            let (layout, size) = cx.update(|cx| {
+            let (layout, size, show) = cx.update(|cx| {
                 let remote = remote.read(cx);
-                (remote.layout(), remote.first_window_size())
+                (remote.layout(), remote.first_window_size(), remote.options.show.clone())
             });
             if there == 0 {
-                layout.show(size);
+                layout.dress();
+                match (show, layout.windows.first()) {
+                    (Some(show), Some(&(main, _))) => show(main),
+                    _ => layout.show(size),
+                }
             } else {
                 layout.dress();
                 layout.apply();
@@ -366,6 +370,22 @@ impl Remote {
             // Whatever was asked for before, the desktop is another one now.
             self.asked = None;
         }
+    }
+
+    /// Takes the full screen of the window it replaces, on this monitor, or its lack of it. The caller moves the window.
+    pub fn set_fullscreen(&mut self, on: Option<Monitor>, cx: &mut Context<Self>) {
+        // Several monitors are its own affair.
+        if self.spans() {
+            return;
+        }
+        self.fullscreen = on.is_some();
+        if let Some(window) = self.windows.first_mut() {
+            window.monitor = on.or(window.monitor);
+        }
+        if on.is_some() {
+            self.options.monitors = on.into_iter().collect();
+        }
+        cx.notify();
     }
 
     /// The user drags the connection bar. Far enough down, full screen ends and the mouse holds a window: then returns
@@ -682,7 +702,6 @@ impl Layout {
         let Some(&(main, monitor)) = self.windows.first() else {
             return;
         };
-        self.dress();
         native::place(main, size, monitor.map(|monitor| (monitor.left, monitor.top)));
         if self.fullscreen {
             self.apply();

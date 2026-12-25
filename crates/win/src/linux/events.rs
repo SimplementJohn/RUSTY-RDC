@@ -28,14 +28,18 @@ pub(crate) enum Happened {
     Grabbed,
     /// Maximized, minimized, full screen...
     State,
+    /// To another place, or to another size.
+    Moved,
 }
 
 type Handler = Rc<dyn Fn(Happened)>;
 type Changed = Rc<dyn Fn()>;
+type Moved = Rc<dyn Fn(isize)>;
 
 thread_local! {
     static HANDLERS: RefCell<ByWindow<Vec<Handler>>> = RefCell::default();
     pub(crate) static FRONT: RefCell<Option<Changed>> = RefCell::default();
+    pub(crate) static MOVED: RefCell<Option<Moved>> = RefCell::default();
 }
 
 /// `None`: another window is in front.
@@ -67,6 +71,11 @@ pub(crate) fn display() -> Option<&'static Display> {
 /// `handler` runs in [`run`], until [`ignore`].
 pub(crate) fn listen(window: Window, handler: impl Fn(Happened) + 'static) {
     HANDLERS.with_borrow_mut(|handlers| handlers.entry(window).or_default().push(Rc::new(handler)));
+    select(window);
+}
+
+/// The X server tells about this window.
+pub(crate) fn select(window: Window) {
     if let Some(display) = display() {
         let mask = EventMask::KEY_PRESS
             | EventMask::KEY_RELEASE
@@ -98,6 +107,12 @@ pub async fn run() {
             }
             continue;
         };
+        if happened == Happened::Moved {
+            if let Some(moved) = MOVED.with_borrow(Clone::clone) {
+                moved(window as isize);
+            }
+            continue;
+        }
         let handlers = HANDLERS.with_borrow(|handlers| handlers.get(&window).cloned());
         for handler in handlers.unwrap_or_default() {
             handler(happened);
@@ -142,6 +157,7 @@ fn message(display: &Display, event: &Event) -> Option<Message> {
         Event::PropertyNotify(property) if property.atom == atoms._NET_WM_STATE => {
             (Some(property.window), Happened::State)
         }
+        Event::ConfigureNotify(place) => (Some(place.window), Happened::Moved),
         _ => return None,
     })
 }

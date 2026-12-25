@@ -444,8 +444,11 @@ impl Client {
         let name = name.map_or(shell.host.as_str(), Server::title).to_owned();
         let server = shell.server().map(|server| server.id.clone());
         let this = cx.weak_entity();
+        let place = self.place_for_new(cx);
+        let monitor = place.as_ref().and_then(|place| place.monitor);
         let options = terminal::Options {
             title: texts::terminal_title(&name).into(),
+            show: place.map(|place| place.show(true)),
             text_size: self.text_size(),
             set_text_size: self.text_size_setter(cx),
             switch: Rc::new({
@@ -454,7 +457,7 @@ impl Client {
             }),
             arranged: Rc::new({
                 let this = this.clone();
-                move |cx| _ = this.update(cx, |this, cx| this.cover(cx))
+                move |cx| _ = this.update(cx, |this, cx| this.arranged(cx))
             }),
             reconnect: Rc::new({
                 let (this, shell) = (this.clone(), Rc::downgrade(shell));
@@ -475,6 +478,7 @@ impl Client {
             }
         });
         let handle = terminal::open(shell.terminal.clone(), options, ended, cx);
+        handle.set_fullscreen(monitor.is_some(), cx);
         shell.id.set(Some(id));
         *shell.window.borrow_mut() = Some(handle.clone());
         let open = Open {
@@ -604,6 +608,7 @@ impl Client {
             set_text_size: Rc::new(|_, _| {}),
             switch: Rc::new(|_, _| {}),
             arranged: Rc::new(|_| {}),
+            show: None,
             reconnect: Rc::new(|_| {}),
         };
         terminal::open(terminal, options, Box::new(|cx| cx.quit()), cx);
@@ -755,6 +760,90 @@ mod tests {
         until(cx, "the window gone", |cx| !cx.windows().contains(&shown[0]));
         let signed_in = server.seen().iter().filter(|seen| **seen == SshSeen::SignedIn).count();
         assert_eq!(signed_in, 2);
+    }
+
+    #[gpui_kit::test]
+    fn the_sessions_share_one_window_until_the_user_separates_them(cx: &mut TestAppContext) {
+        let servers = [(); 3].map(|()| SshServer::start(Accepts::Password, None).unwrap());
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().into(), None);
+        let mut ids = Vec::new();
+        let mut last = None;
+        for server in &servers {
+            let (client, id) = client(cx, server, &store);
+            credentials::save(Kind::Saved, &id, USERNAME, PASSWORD).unwrap();
+            let address = server.address().to_string();
+            store.set_host_key(&address, server.fingerprint()).unwrap();
+            ids.push(Forget(id));
+            last = Some(client);
+        }
+        // The last one knows all three.
+        let client = last.unwrap();
+        for (count, id) in ids.iter().enumerate() {
+            client.update(cx, |client, cx| client.connect_server(&id.0, cx));
+            until(cx, "a terminal", |cx| {
+                client.read_with(cx, |client, _| {
+                    client.sessions.open.len() == count + 1 && !client.working
+                })
+            });
+        }
+        let on_screen = |cx: &mut TestAppContext| -> Vec<usize> {
+            client.read_with(cx, |client, cx| {
+                let place = |id: &str| ids.iter().position(|known| known.0 == id).unwrap();
+                let open = client.sessions.open.iter();
+                let seen = open.filter(|open| !client.is_hidden(open, cx));
+                seen.map(|open| place(open.server.as_deref().unwrap())).collect()
+            })
+        };
+        assert_eq!(on_screen(cx), [2], "the new one takes the place");
+        client.update(cx, |client, cx| assert!(client.switch_to_server(&ids[0].0, cx)));
+        assert_eq!(on_screen(cx), [0]);
+
+        // The end of one that is hidden changes nothing.
+        let close = |cx: &mut TestAppContext, index: usize| {
+            let handle = client.read_with(cx, |client, _| {
+                let mut open = client.sessions.open.iter();
+                let found = open.find(|open| open.server.as_ref() == Some(&ids[index].0));
+                found.unwrap().handle.clone()
+            });
+            cx.update(|cx| handle.close(cx));
+            cx.run_until_parked();
+        };
+        close(cx, 1);
+        assert_eq!(on_screen(cx), [0]);
+
+        client.update(cx, |client, cx| client.set_separate(true, cx));
+        assert_eq!(on_screen(cx), [0, 2]);
+        assert_eq!(store.preference("separate windows").as_deref(), Some("on"));
+        client.update(cx, |client, cx| client.set_separate(false, cx));
+        assert_eq!(on_screen(cx), [0]);
+        assert_eq!(store.preference("separate windows").as_deref(), Some("off"));
+
+        // The end of the one on the screen shows the next.
+        close(cx, 0);
+        assert_eq!(on_screen(cx), [2]);
+        client.read_with(cx, |client, _| {
+            assert_eq!(client.sessions.active, client.sessions.shown);
+        });
+        close(cx, 2);
+        assert_eq!(on_screen(cx), Vec::<usize>::new());
+    }
+
+    #[gpui_kit::test]
+    fn the_modes_are_read_again(cx: &mut TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().into(), None);
+        let modes = |cx: &mut TestAppContext| {
+            let client = cx.new(|_| Client::new(Arguments::default(), Some(store.clone())));
+            client.update(cx, |client, _| {
+                client.read_modes();
+                (client.sessions.separate, client.sessions.outside)
+            })
+        };
+        assert_eq!(modes(cx), (false, false), "one window, with the dock in it");
+        store.set_preference("separate windows", "on").unwrap();
+        store.set_preference("dock in window", "off").unwrap();
+        assert_eq!(modes(cx), (true, true));
     }
 
     #[gpui_kit::test]

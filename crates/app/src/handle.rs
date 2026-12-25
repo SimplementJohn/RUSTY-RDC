@@ -42,11 +42,12 @@ impl Handle {
         }
     }
 
-    /// `other`: the one that was in front. Two remote desktops slide over each other.
-    pub fn activate(&self, other: Option<&Self>, from_below: bool, cx: &mut App) {
+    /// `other`: the one that was in front. Two remote desktops slide over each other. `show` brings the window to the
+    /// front, given as its number.
+    pub fn activate(&self, other: Option<&Self>, from_below: bool, show: impl FnOnce(isize) + 'static, cx: &mut App) {
         match self {
-            Self::Rdp(handle) => handle.activate(other.and_then(Self::rdp), from_below, cx),
-            Self::Ssh(handle) => handle.activate(cx),
+            Self::Rdp(handle) => handle.activate(other.and_then(Self::rdp), from_below, show, cx),
+            Self::Ssh(handle) => handle.activate(show, cx),
         }
     }
 
@@ -75,6 +76,19 @@ impl Handle {
         match self {
             Self::Rdp(handle) => handle.only_monitor(cx),
             Self::Ssh(handle) => handle.only_monitor(cx),
+        }
+    }
+
+    /// One desktop over several monitors, each with a window.
+    pub fn spans(&self, cx: &App) -> bool {
+        self.rdp().is_some_and(|handle| handle.spans(cx))
+    }
+
+    /// Takes the full screen of the window it replaces, on this monitor, or its lack of it. The caller moves the window.
+    pub fn set_fullscreen(&self, on: Option<Monitor>, cx: &mut App) {
+        match self {
+            Self::Rdp(handle) => handle.set_fullscreen(on, cx),
+            Self::Ssh(handle) => handle.set_fullscreen(on.is_some(), cx),
         }
     }
 

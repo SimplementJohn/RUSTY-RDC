@@ -102,8 +102,8 @@ impl Rows {
         shaped
     }
 
-    /// Everything one frame needs.
-    pub fn frame(&self, screen: &Screen, metrics: Metrics, focused: bool, window: &Window) -> Frame {
+    /// Everything one frame needs. `lit`: not the dark half of a blink.
+    pub fn frame(&self, screen: &Screen, metrics: Metrics, focused: bool, lit: bool, window: &Window) -> Frame {
         let cursor = screen.cursor.map(|cursor| {
             let under = screen.rows[cursor.row]
                 .spans
@@ -128,6 +128,7 @@ impl Rows {
                 shape: cursor.shape,
                 under,
                 focused,
+                lit,
             }
         });
         Frame {
@@ -146,6 +147,7 @@ struct DrawnCursor {
     /// The character, to be read on the cursor.
     under: Option<ShapedLine>,
     focused: bool,
+    lit: bool,
 }
 
 pub struct Frame {
@@ -208,6 +210,9 @@ impl Frame {
         if !cursor.focused {
             // The keyboard is elsewhere.
             window.paint_quad(outline(whole, color, BorderStyle::Solid));
+            return;
+        }
+        if !cursor.lit {
             return;
         }
         let part = match cursor.shape {

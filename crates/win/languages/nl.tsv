@@ -136,6 +136,8 @@ Do you want to delete the credentials saved for this computer?	Wilt u de referen
 Do you want to delete the server “{}” and its saved password?	Wilt u de server “{}” en het opgeslagen wachtwoord verwijderen?
 Do you want to remove the server “{}” from this file?	Wilt u de server '{}' uit dit bestand verwijderen?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Wilt u RUSTY-RDC verwijderen? Uw instellingen, verbindingsbestanden en opgeslagen referenties blijven behouden.
+Dock at the edge of the screen	Dock aan de rand van het scherm
+Dock in the window	Dock in het venster
 Download...	Downloaden...
 Downloading version {}...	Versie {} downloaden...
 Dri&ves	&Stations
@@ -148,6 +150,7 @@ Enter the computer in the General tab first.	Voer eerst de computer in op het ta
 Enter the name of the remote computer.	Voer de naam van de externe computer in.
 Enter your credentials	Voer uw referenties in
 Estimated bandwidth	Geschatte bandbreedte
+Everything in one window	Alles in één venster
 Example: ALT+TAB	Voorbeeld: ALT+TAB
 Experience	Ervaring
 F11 to leave full screen	F11 om volledig scherm te verlaten
@@ -318,6 +321,7 @@ Saved server	Opgeslagen server
 Select &all	&Alles selecteren
 Sent	Verzonden
 Sent again:	Herzonden:
+Separate windows	Aparte vensters
 Server authentication	Serververificatie
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	Met serververificatie wordt gecontroleerd of u verbinding maakt met de bedoelde externe computer. Hoe streng de verificatie moet zijn om verbinding te maken, wordt bepaald door het beveiligingsbeleid van uw systeem.
 Server of the file	Server van het bestand

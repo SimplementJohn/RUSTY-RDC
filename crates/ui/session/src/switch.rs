@@ -63,8 +63,9 @@ impl SessionHandle {
         self.remote.read(cx).hwnds()
     }
 
-    /// In front of `other`, which was there before. In full screen on the same monitor its picture is pushed away.
-    pub fn activate(&self, other: Option<&Self>, from_below: bool, cx: &mut App) {
+    /// In front of `other`, which was there before. In full screen on the same monitor its picture is pushed away. `show`
+    /// brings the main window to the front, given as its number.
+    pub fn activate(&self, other: Option<&Self>, from_below: bool, show: impl FnOnce(isize) + 'static, cx: &mut App) {
         let hwnd = self.hwnd();
         let slides = other.is_some_and(|other| self.slides_over(other, cx));
         if slides && let Some(other) = other {
@@ -85,7 +86,7 @@ impl SessionHandle {
                 cx.background_executor().timer(DRAWS).await;
             }
             if hwnd != 0 {
-                win::foreground::bring(hwnd);
+                show(hwnd);
             }
             _ = remote.update(cx, |remote, cx| {
                 if let Some(slide) = &mut remote.slide {
@@ -123,6 +124,16 @@ impl SessionHandle {
                 cx.notify();
             }
         });
+    }
+
+    /// Takes the full screen of the window it replaces, on this monitor, or its lack of it. The caller moves the window.
+    pub fn set_fullscreen(&self, on: Option<win::monitors::Monitor>, cx: &mut App) {
+        self.remote.update(cx, |remote, cx| remote.set_fullscreen(on, cx));
+    }
+
+    /// One desktop over several monitors, each with a window.
+    pub fn spans(&self, cx: &App) -> bool {
+        self.remote.read(cx).spans()
     }
 
     /// The monitor it fills alone.
