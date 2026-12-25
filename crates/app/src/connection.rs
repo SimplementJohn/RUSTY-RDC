@@ -391,10 +391,17 @@ impl Client {
         let server = server.map(|server| server.id.clone());
         let face = self.face_of(member, server.as_deref());
         let this = cx.weak_entity();
+        let mut monitors = std::mem::take(&mut connection.monitors);
+        // One desktop over several monitors keeps its own windows.
+        let place = self.place_for_new(cx).filter(|_| monitors.len() <= 1);
+        if let Some(place) = &place {
+            monitors = place.monitor.into_iter().collect();
+        }
         let options = session::Options {
             title: texts::session_title(&name).into(),
             settings,
-            monitors: std::mem::take(&mut connection.monitors),
+            monitors,
+            show: place.map(|place| place.show(false)),
             all_monitors: win::monitors::all,
             udp: self.uses_udp(),
             set_udp: self.udp_setter(cx),
@@ -407,7 +414,7 @@ impl Client {
             }),
             arranged: Rc::new({
                 let this = this.clone();
-                move |cx| _ = this.update(cx, |this, cx| this.cover(cx))
+                move |cx| _ = this.update(cx, |this, cx| this.arranged(cx))
             }),
         };
         let ended = Box::new(move |failure, cx: &mut App| {

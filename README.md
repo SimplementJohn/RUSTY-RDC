@@ -149,7 +149,12 @@ The first connection shows the fingerprint of the server, and you decide. If it 
   <sub><b>Figure 7.</b> From left to right: the wave at rest, the dock, the menu of a session, and the servers behind "+". <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </p>
 
-Open as many sessions as you like. A small orange **wave** at the edge of the main screen shows where the **dock** hides: bring the mouse there and it slides out. A click goes to a session, and in full screen one picture pushes the other away.
+Open as many sessions as you like: they share **one window**. A small orange **wave** at its edge shows where the **dock** hides: bring the mouse there and it slides out. A click goes to another session, remote desktop or terminal, in the same place and at the same size. In full screen one picture pushes the other away.
+
+Two buttons of the dock change that, and are remembered:
+
+- **Separate windows** gives each session a window of its own, for example to see two side by side
+- **Dock at the edge of the screen** takes the dock out of the window. It then stays at the edge of the main screen, also over other programs, until the last session is closed
 
 - Drag a tile to change the order, right-click to minimize or disconnect
 - Right-click also opens the Task Manager of the remote computer, sends `Ctrl+Alt+Del`, locks it, restarts it, shuts it down, or allows 60 pictures a second instead of 30

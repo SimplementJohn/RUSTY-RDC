@@ -1,4 +1,5 @@
-//! Where everything is, in logical pixels of the window of the dock. The window is as high as the monitor.
+//! Where everything is, in logical pixels of the window of the dock. The window is as high as the monitor, or as the
+//! session it is in.
 
 /// Room for the dock, and for what opens beside it.
 pub const WINDOW: f32 = 324.;
@@ -107,6 +108,11 @@ pub struct Geometry {
 impl Geometry {
     fn fixed(&self) -> f32 {
         2. * PAD + GRIP + SEPARATOR + self.buttons as f32 * (BUTTON + 4.)
+    }
+
+    /// The window is at least this high, even over a lower one.
+    pub fn least(&self) -> f32 {
+        2. * EDGE + self.fixed() + self.sessions as f32 * (SMALLEST + GAP)
     }
 
     /// Many sessions make smaller tiles.

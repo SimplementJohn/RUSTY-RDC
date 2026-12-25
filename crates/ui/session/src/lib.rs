@@ -41,12 +41,17 @@ pub struct Options {
     pub face: Option<Face>,
     /// To the next session, or the one before.
     pub switch: Switch,
+    /// Shows the window, given as its number, in the place of another one.
+    pub show: Option<Show>,
     /// It went to full screen or back, or to other monitors.
     pub arranged: Rc<dyn Fn(&mut App)>,
 }
 
 pub use pins::Pins;
 pub use placement::desktop_over;
+
+/// From a task: GPUI is not updating.
+pub type Show = Rc<dyn Fn(isize)>;
 
 /// `true`: to the next one.
 pub type Switch = Rc<dyn Fn(bool, &mut App)>;

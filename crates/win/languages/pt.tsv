@@ -136,6 +136,8 @@ Do you want to delete the credentials saved for this computer?	Deseja excluir as
 Do you want to delete the server “{}” and its saved password?	Deseja excluir o servidor “{}” e sua senha salva?
 Do you want to remove the server “{}” from this file?	Deseja remover o servidor “{}” deste arquivo?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Deseja desinstalar o RUSTY-RDC? Suas configurações, arquivos de conexão e credenciais salvas serão mantidos.
+Dock at the edge of the screen	Dock na borda da tela
+Dock in the window	Dock na janela
 Download...	Baixar...
 Downloading version {}...	Baixando a versão {}...
 Dri&ves	&Unidades
@@ -148,6 +150,7 @@ Enter the computer in the General tab first.	Informe primeiro o computador na gu
 Enter the name of the remote computer.	Digite o nome do computador remoto.
 Enter your credentials	Insira suas credenciais
 Estimated bandwidth	Largura de banda estimada
+Everything in one window	Tudo em uma janela
 Example: ALT+TAB	Exemplo: ALT+TAB
 Experience	Experiência
 F11 to leave full screen	F11 para sair do ecrã inteiro
@@ -318,6 +321,7 @@ Saved server	Servidor salvo
 Select &all	Selecionar &tudo
 Sent	Enviado
 Sent again:	Reenviado:
+Separate windows	Janelas separadas
 Server authentication	Autenticação do servidor
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	A autenticação do servidor verifica se você está se conectando ao computador remoto desejado. O nível de verificação exigido para a conexão é determinado pela política de segurança do sistema.
 Server of the file	Servidor do arquivo

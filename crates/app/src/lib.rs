@@ -14,6 +14,7 @@ mod opened;
 mod remote;
 mod servers;
 mod sessions;
+mod shared;
 mod terminals;
 mod texts;
 mod updates;

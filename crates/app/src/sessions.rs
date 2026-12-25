@@ -17,6 +17,7 @@ use crate::{
     connection::{Attempt, Flags},
     demo,
     handle::Handle,
+    shared::{INSIDE, Place as Shared},
     texts,
 };
 
@@ -54,11 +55,19 @@ pub(crate) struct Sessions {
     pub attempting: Option<u64>,
     last_id: u64,
     /// The one that was in front last.
-    active: Option<u64>,
+    pub active: Option<u64>,
+    /// Each session has a window of its own on the screen, instead of one for all.
+    pub separate: bool,
+    /// The dock is at the edge of the main screen, instead of the session in front.
+    pub outside: bool,
+    /// The one that has the window of all.
+    pub shown: Option<u64>,
+    /// Where that window is, or was last.
+    pub place: Option<Shared>,
     /// Messages about sessions that failed. The program waits for them.
     notices: usize,
     /// From the first session on.
-    dock: Option<Entity<Dock>>,
+    pub dock: Option<Entity<Dock>>,
     front: Option<Front>,
     /// Asked for during another attempt.
     pub waiting: VecDeque<Attempt>,
@@ -90,7 +99,7 @@ pub(crate) fn face(card: &Card) -> Face {
 }
 
 impl Sessions {
-    fn position(&self, id: u64) -> Option<usize> {
+    pub fn position(&self, id: u64) -> Option<usize> {
         self.open.iter().position(|open| open.id == id)
     }
 
@@ -128,9 +137,12 @@ impl Sessions {
 
 impl Client {
     pub(crate) fn add_session(&mut self, open: Open, cx: &mut Context<Self>) {
-        self.sessions.active = Some(open.id);
-        self.sessions.open.push(open);
         self.open_dock(cx);
+        self.sessions.active = Some(open.id);
+        if !self.sessions.separate && !open.handle.spans(cx) {
+            self.sessions.shown = Some(open.id);
+        }
+        self.sessions.open.push(open);
         self.sessions_changed(cx);
     }
 
@@ -159,6 +171,10 @@ impl Client {
         if self.sessions.active == Some(id) {
             self.sessions.active = None;
         }
+        if self.sessions.shown == Some(id) {
+            self.sessions.shown = None;
+        }
+        self.show_neighbour(index, cx);
         self.sessions_changed(cx);
         if self.sessions.open.is_empty() {
             if self.has_launcher() {
@@ -242,12 +258,14 @@ impl Client {
         }
     }
 
-    fn switch(&mut self, from: Option<usize>, to: usize, from_below: bool, cx: &mut Context<Self>) {
+    pub(crate) fn switch(&mut self, from: Option<usize>, to: usize, from_below: bool, cx: &mut Context<Self>) {
         let open = &self.sessions.open;
         let other = from.filter(|from| *from != to).map(|from| open[from].handle.clone());
         let handle = open[to].handle.clone();
-        self.sessions.active = Some(open[to].id);
-        handle.activate(other.as_ref(), from_below, cx);
+        let id = open[to].id;
+        self.sessions.active = Some(id);
+        self.bring(id, &handle, other.as_ref(), from_below, cx);
+        self.cover(cx);
         self.show_dock(cx);
     }
 
@@ -261,12 +279,14 @@ impl Client {
         let mut open = self.sessions.open.iter();
         if let Some(open) = open.find(|open| open.handle.windows(cx).contains(&front)) {
             self.sessions.active = Some(open.id);
+            foreground::follow(open.handle.hwnd());
         }
+        self.remember_place(cx);
         self.cover(cx);
         self.show_dock(cx);
     }
 
-    /// A session behind the one that fills its screen draws nothing.
+    /// A session without a window on the screen, or behind the one that fills its screen, draws nothing.
     pub(crate) fn cover(&self, cx: &mut Context<Self>) {
         let open = &self.sessions.open;
         let active = open.iter().find(|open| Some(open.id) == self.sessions.active);
@@ -276,7 +296,7 @@ impl Client {
         for open in open {
             let covered =
                 filled.is_some() && Some(open.id) != self.sessions.active && open.handle.only_monitor(cx) == filled;
-            open.handle.set_covered(covered, cx);
+            open.handle.set_covered(covered || self.is_hidden(open, cx), cx);
         }
     }
 
@@ -286,16 +306,33 @@ impl Client {
         if self.sessions.dock.is_some() {
             return;
         }
+        self.read_modes();
         let place = self.store.as_ref().and_then(|store| store.preference(DOCK));
         let place = place.map_or_else(dock::Place::default, |place| dock::Place::from_text(&place));
         self.sessions.dock = self.new_dock(place, cx);
 
         let (sender, mut changes) = mpsc::unbounded_channel();
-        let watch = foreground::watch(move || _ = sender.send(()));
+        let moves = sender.clone();
+        // `None`: another window is in front.
+        let watch = foreground::watch(move || _ = sender.send(None), move |hwnd| _ = moves.send(Some(hwnd)));
         let task = cx.spawn(async move |this, cx| {
-            while changes.recv().await.is_some() {
-                while changes.try_recv().is_ok() {}
-                if this.update(cx, |this, cx| this.front_changed(cx)).is_err() {
+            while let Some(first) = changes.recv().await {
+                // A window that is dragged tells it many times.
+                let mut all = vec![first];
+                while let Ok(change) = changes.try_recv() {
+                    if !all.contains(&change) {
+                        all.push(change);
+                    }
+                }
+                let told = this.update(cx, |this, cx| {
+                    for change in all {
+                        match change {
+                            Some(hwnd) => this.window_moved(hwnd, cx),
+                            None => this.front_changed(cx),
+                        }
+                    }
+                });
+                if told.is_err() {
                     break;
                 }
             }
@@ -355,17 +392,28 @@ impl Client {
             _ => None,
         };
         let active = self.sessions.active;
-        // 0 between two windows: nothing changes for that.
-        let ours = (foreground::window() != 0).then(foreground::is_ours);
+        let front = foreground::window();
         let visible = if self.sessions.open.is_empty() {
             Some(false)
+        } else if self.sessions.outside {
+            // Also over other programs: it is the way back to the sessions.
+            Some(true)
         } else {
-            ours
+            let mut open = self.sessions.open.iter();
+            // 0 between two windows: nothing changes for that.
+            (front != 0).then(|| open.any(|open| open.handle.windows(cx).contains(&front)))
         };
+        let over = self.inside_of_active();
+        let (separate, inside) = (self.sessions.separate, !self.sessions.outside);
         dock.update(cx, |dock, cx| {
             dock.set_sessions(items, active, cx);
             dock.set_servers(servers, cx);
             dock.set_update(update, cx);
+            dock.set_modes(separate, inside, cx);
+            // Minimized, it has no place, and the dock does not show.
+            if over.is_some() || !inside {
+                dock.set_over(over, cx);
+            }
             if let Some(visible) = visible {
                 dock.set_visible(visible, cx);
             }
@@ -397,6 +445,7 @@ impl Client {
             dock.set_sessions(items, Some(active), cx);
             dock.set_servers(servers, cx);
             dock.set_update(Some("9.9.9".into()), cx);
+            dock.set_modes(false, true, cx);
             dock.set_visible(true, cx);
         });
     }
@@ -405,7 +454,7 @@ impl Client {
         if self.arguments.demo.is_some() {
             return match event {
                 DockEvent::Activate(id) => self.fill_demo_dock(*id, cx),
-                DockEvent::Reorder(_) | DockEvent::Placed(_) => {}
+                DockEvent::Reorder(_) | DockEvent::Placed(_) | DockEvent::Separate(_) | DockEvent::Inside(_) => {}
                 _ => self.tell(texts::demo(), cx),
             };
         }
@@ -416,7 +465,13 @@ impl Client {
         match event {
             DockEvent::Activate(id) if self.sessions.position(*id).is_none() => self.connect_member(*id, cx),
             DockEvent::Activate(id) => self.switch_to(*id, cx),
-            DockEvent::Minimize(id) => _ = handle(id).map(|handle| handle.minimize(cx)),
+            DockEvent::Minimize(id) => {
+                // They share one window.
+                let hidden = self.sessions.position(*id).map(|index| &self.sessions.open[index]);
+                let hidden = hidden.is_some_and(|open| self.is_hidden(open, cx));
+                let id = self.sessions.shown.filter(|_| hidden).unwrap_or(*id);
+                _ = handle(&id).map(|handle| handle.minimize(cx));
+            }
             DockEvent::Close(id) if self.sessions.position(*id).is_none() => self.leave_group(*id, cx),
             // Its end comes back here.
             DockEvent::Close(id) => _ = handle(id).map(|handle| cx.defer(move |cx| handle.close(cx))),
@@ -434,6 +489,12 @@ impl Client {
                 {
                     log::warn!("the place of the dock is not saved: {error}");
                 }
+            }
+            DockEvent::Separate(on) => self.set_separate(*on, cx),
+            DockEvent::Inside(on) => {
+                self.sessions.outside = !on;
+                self.save_mode(INSIDE, *on);
+                self.show_dock(cx);
             }
             DockEvent::Restart => self.restart(cx),
         }

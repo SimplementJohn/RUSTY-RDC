@@ -247,6 +247,96 @@ pub fn bring_to(hwnd: isize, at: (i32, i32)) {
     }
 }
 
+/// Where a window is, and how much of the screen it fills. For another one that takes its place: see [`replace`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    /// The content, outside of full screen: left, top, width and height.
+    place: (i32, i32, u32, u32),
+    /// What the window manager draws around it: left, right, top and bottom.
+    frame: [i32; 4],
+    maximized: bool,
+    pub fullscreen: Option<(i32, i32, u32, u32)>,
+}
+
+/// `None` for a window that is minimized or gone.
+pub fn look(hwnd: isize) -> Option<Look> {
+    let (display, window) = on(hwnd)?;
+    if display.has_state(window, display.atoms._NET_WM_STATE_HIDDEN) {
+        return None;
+    }
+    let bounds = display.bounds(window)?;
+    let full = display.has_state(window, display.atoms._NET_WM_STATE_FULLSCREEN);
+    let before = BEFORE.with_borrow(|all| all.get(&window).copied());
+    Some(Look {
+        place: before.filter(|_| full).unwrap_or(bounds),
+        frame: display.frame(window),
+        maximized: !full && is_maximized(hwnd),
+        fullscreen: full.then_some(bounds),
+    })
+}
+
+/// Shows a window where another one was, then hides that one: `old`, or 0. `maximizes`: it can be maximized, else it
+/// only gets the size.
+pub fn replace(hwnd: isize, look: Look, maximizes: bool, old: isize) {
+    let Some((display, window)) = on(hwnd) else { return };
+    let atoms = &display.atoms;
+    if look.fullscreen.is_none() && display.has_state(window, atoms._NET_WM_STATE_FULLSCREEN) {
+        leave_fullscreen(hwnd);
+    }
+    let maximized = [atoms._NET_WM_STATE_MAXIMIZED_HORZ, atoms._NET_WM_STATE_MAXIMIZED_VERT];
+    let maximize = look.maximized && maximizes;
+    if is_maximized(hwnd) && !maximize {
+        display.set_states(window, maximized, false);
+    }
+    let (left, top, width, height) = look.place;
+    let (left, top) = (left - look.frame[0], top - look.frame[2]);
+    if let Some(bounds) = look.fullscreen {
+        enter_fullscreen(hwnd, bounds);
+        BEFORE.with_borrow_mut(|all| all.insert(window, look.place));
+    } else if maximize {
+        display.set_states(window, maximized, true);
+    } else {
+        keep_place(display, window, left, top);
+        move_to(display, window, (left, top, width, height));
+    }
+    super::foreground::bring(hwnd);
+    if look.fullscreen.is_none() && !maximize {
+        // The window manager may have chosen a place of its own when it appeared.
+        move_to(display, window, (left, top, width, height));
+    }
+    if old != 0 && old != hwnd {
+        set_visible(old, false);
+    }
+}
+
+/// Shows a window behind the one in front, a little beside its place so that both can be seen.
+pub fn show_beside(hwnd: isize, steps: i32) {
+    const STEP: i32 = 30;
+    let Some((display, window)) = on(hwnd) else { return };
+    if !display.has_state(window, display.atoms._NET_WM_STATE_FULLSCREEN)
+        && let Some((left, top, width, height)) = display.bounds(window)
+    {
+        let (left, top) = (left + steps * STEP, top + steps * STEP);
+        keep_place(display, window, left, top);
+        move_to(display, window, (left, top, width, height));
+    }
+    display.send(display.connection.map_window(window));
+}
+
+/// The inside of a window on the screens: left, top, width and height. `None` when it is minimized or gone.
+pub fn client_bounds(hwnd: isize) -> Option<(i32, i32, u32, u32)> {
+    let (display, window) = on(hwnd)?;
+    if display.has_state(window, display.atoms._NET_WM_STATE_HIDDEN) {
+        return None;
+    }
+    display.bounds(window)
+}
+
+/// Whether the place where text goes blinks. The desktops have no common setting for it.
+pub fn caret_blinks() -> bool {
+    true
+}
+
 /// Shows a window in front, or hides it from the screen and the taskbar.
 pub fn set_visible(hwnd: isize, visible: bool) {
     let Some((display, window)) = on(hwnd) else { return };

@@ -124,6 +124,7 @@ fn main() -> anyhow::Result<()> {
                             face: None,
                             switch: Rc::new(|_, _| {}),
                             arranged: Rc::new(|_| {}),
+                            show: None,
                         };
                         let ended = |failure, cx: &mut App| {
                             println!("ended: {failure:?}");

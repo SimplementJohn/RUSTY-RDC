@@ -38,6 +38,7 @@ fn bench(cx: &mut TestAppContext) -> Bench {
                 move |next, _| switched.borrow_mut().push(next)
             }),
             arranged: Rc::new(|_| {}),
+            show: None,
             reconnect: Rc::new({
                 let reconnections = reconnections.clone();
                 move |_| reconnections.set(reconnections.get() + 1)
@@ -172,6 +173,50 @@ fn a_lost_connection_keeps_the_text_and_comes_back_with_enter(cx: &mut TestAppCo
         assert_eq!(view.screen().rows[0].spans[0].text, "still here");
     });
     assert!(!bench.ended.get());
+}
+
+#[gpui_kit::test]
+fn the_cursor_blinks_while_the_terminal_waits(cx: &mut TestAppContext) {
+    let bench = bench(cx);
+    let lit = |cx: &mut TestAppContext| bench.handle.view.read_with(cx, |view, _| view.cursor_is_lit());
+    let wait = |cx: &mut TestAppContext, milliseconds: u64| {
+        cx.executor().advance_clock(Duration::from_millis(milliseconds));
+        cx.run_until_parked();
+    };
+    let mut window = main_window(cx);
+    window.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    assert!(lit(cx));
+    wait(cx, 610);
+    assert!(!lit(cx), "the dark half");
+    wait(cx, 600);
+    assert!(lit(cx));
+    // Typing keeps it whole.
+    wait(cx, 610);
+    assert!(!lit(cx));
+    window.simulate_input("a");
+    assert!(lit(cx));
+    wait(cx, 400);
+    window.simulate_keystrokes("up");
+    wait(cx, 400);
+    assert!(lit(cx));
+    // What is typed goes nowhere, or nobody looks.
+    let lost = Failure {
+        kind: FailureKind::Lost,
+        detail: String::new(),
+    };
+    cx.update(|cx| bench.handle.set_link(Link::Lost(lost), cx));
+    cx.run_until_parked();
+    wait(cx, 610);
+    assert!(lit(cx));
+    cx.update(|cx| bench.handle.set_link(Link::Connected, cx));
+    cx.run_until_parked();
+    wait(cx, 610);
+    assert!(!lit(cx));
+    window.deactivate_window();
+    cx.run_until_parked();
+    wait(cx, 610);
+    assert!(lit(cx));
 }
 
 #[gpui_kit::test]

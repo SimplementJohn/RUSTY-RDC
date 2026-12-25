@@ -26,6 +26,8 @@ const NOTCH: f32 = 3.;
 const FIRST: (f32, f32) = (110., 32.);
 /// How long full screen says how to leave it.
 const HINT: Duration = Duration::from_secs(4);
+/// Each half of a blink of the cursor: slow, to say that the terminal waits for text without asking for attention.
+const BLINK: Duration = Duration::from_millis(600);
 /// The keys that GPUI would take for itself.
 const CONTEXT: &str = "Terminal";
 
@@ -57,6 +59,12 @@ pub struct View {
     covered: bool,
     fullscreen: bool,
     hint: Option<Task<()>>,
+    /// The cursor shows: not the dark half of a blink.
+    lit: bool,
+    /// While the terminal waits for text.
+    blink: Option<Task<()>>,
+    /// Where the cursor was drawn last.
+    cursor_at: Option<(usize, usize)>,
     window: Option<AnyWindowHandle>,
     hwnd: Rc<Cell<isize>>,
     dark: Option<bool>,
@@ -96,6 +104,9 @@ impl View {
             covered: false,
             fullscreen: false,
             hint: None,
+            lit: true,
+            blink: None,
+            cursor_at: None,
             window: None,
             hwnd,
             dark: None,
@@ -182,8 +193,49 @@ impl View {
     }
 
     pub fn set_covered(&mut self, covered: bool, cx: &mut Context<Self>) {
+        if covered {
+            self.stay_lit();
+        }
         if std::mem::replace(&mut self.covered, covered) && !covered {
             cx.notify();
+        }
+    }
+
+    /// Takes the full screen of the window it replaces, or its lack of it. The caller moves the window.
+    pub fn set_fullscreen(&mut self, fullscreen: bool, cx: &mut Context<Self>) {
+        self.fullscreen = fullscreen;
+        self.hint = None;
+        cx.notify();
+    }
+
+    // The cursor.
+
+    /// Whole again, until the next drawing makes it blink from the start.
+    fn stay_lit(&mut self) {
+        self.lit = true;
+        self.blink = None;
+    }
+
+    /// Before each drawing. `waits`: the keyboard is here, and what is typed reaches the server.
+    fn follow_cursor(&mut self, waits: bool, cx: &mut Context<Self>) {
+        let at = self.screen.cursor.as_ref().map(|cursor| (cursor.row, cursor.column));
+        let moved = std::mem::replace(&mut self.cursor_at, at) != at;
+        if moved || !waits || at.is_none() {
+            self.stay_lit();
+        }
+        if waits && at.is_some() && self.blink.is_none() && win::window::caret_blinks() {
+            self.blink = Some(cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(BLINK).await;
+                    let toggled = this.update(cx, |view, cx| {
+                        view.lit = !view.lit;
+                        cx.notify();
+                    });
+                    if toggled.is_err() {
+                        break;
+                    }
+                }
+            }));
         }
     }
 
@@ -298,6 +350,7 @@ impl View {
         }
         if let Some(bytes) = bytes {
             cx.stop_propagation();
+            self.stay_lit();
             self.terminal.input(bytes);
             cx.notify();
         }
@@ -679,6 +732,11 @@ impl View {
     }
 
     #[cfg(test)]
+    pub fn cursor_is_lit(&self) -> bool {
+        self.lit
+    }
+
+    #[cfg(test)]
     pub fn is_asking(&self) -> bool {
         self.pasting.is_some()
     }
@@ -740,7 +798,8 @@ impl Render for View {
         }
         self.rows.update(&self.screen, metrics, window);
         let focused = self.is_connected() && window.is_window_active() && self.focus.is_focused(window);
-        let frame = self.rows.frame(&self.screen, metrics, focused, window);
+        self.follow_cursor(focused && !self.covered && self.pasting.is_none(), cx);
+        let frame = self.rows.frame(&self.screen, metrics, focused, self.lit, window);
         widgets::keep_all_keys(&self.focus, window, cx);
 
         div()
@@ -797,6 +856,7 @@ impl EntityInputHandler for View {
         if self.is_connected() && self.pasting.is_none() {
             // The keys that send control characters came as keys.
             let typed: String = text.chars().filter(|c| !c.is_control()).collect();
+            self.stay_lit();
             self.terminal.input(typed);
         }
         cx.notify();

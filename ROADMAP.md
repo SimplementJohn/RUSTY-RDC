@@ -66,6 +66,7 @@ Released as an early version. The open boxes are written and wait for a check ag
 
 - [x] SSH servers in the list, the dock and the `.rrdp` files, each in a terminal window
 - [x] Password, key file or SSH agent
+- [x] One window for every session, with the dock in it
 - [ ] File transfer (SFTP) in the same connection
 - [ ] Tunnels
 
