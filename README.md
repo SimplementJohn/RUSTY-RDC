@@ -14,17 +14,30 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Steam%20Deck-3b3b3b)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 
-[Install](#install) · [Features](#features) · [Languages](#eight-languages) · [How it works](#how-it-works) · [Limitations](#limitations) · [Roadmap](ROADMAP.md)
+[What's new](#whats-new-in-0100) · [Install](#install) · [Features](#features) · [Languages](#eight-languages) · [How it works](#how-it-works) · [Problems](#when-something-goes-wrong) · [Limitations](#limitations) · [Roadmap](ROADMAP.md)
 
-<a href="https://github.com/SimplementJohn/RUSTY-RDC/releases/latest"><img src="docs/images/hero.png" alt="The launcher, its Local Resources tab, and a session with the Stats for nerds panel" width="900"></a>
+<a href="https://github.com/SimplementJohn/RUSTY-RDC/releases/latest"><img src="docs/images/hero.png" alt="The launcher, its Local Resources tab, and a session with the Stats for nerds panel" width="900"></a><br>
+<sub><b>Figure 1.</b> The launcher, its Local Resources tab, and a session with the Stats for nerds panel. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 
 </div>
 
 > [!NOTE]
-> Unofficial project, not affiliated with Microsoft. Windows and Remote Desktop Connection are products of Microsoft. Every picture here shows made-up data.
+> Unofficial project, not affiliated with Microsoft. Windows and Remote Desktop Connection are products of Microsoft. Every picture here shows made-up data, and its caption names the version of RUSTY-RDC it was taken from.
 
 > [!WARNING]
 > **Status: early.** First sessions with real Windows computers opened, on one and on three monitors. Everything else is tested against its own small RDP server, **not yet against real Windows hosts**: sound, drives, printers, gateway, remote restart... Keep `mstsc` at hand, and do not rely on RUSTY-RDC for important work yet.
+
+## What's new in 0.10.0
+
+| | |
+|---|---|
+| **No more cuts at the first sound** | Over UDP, the first sound of a session ended it. It no longer does. Should a session fail with UDP for another reason, it goes on without it by itself |
+| **The clipboard no longer freezes the windows** | A screenshot tool or the clipboard history could stop every window for 10 seconds while the remote computer answered |
+| **One question per file** | A file opened several times while the program starts is asked about once |
+| **The wave is orange again** | The [dock](#every-session-one-dock) and the [connection bar](#one-bar-every-monitor) have the same look in every style, with a curve into the edge of the screen |
+| **Two styles instead of three** | [Rusty and Original](#two-styles). Mica stays, as a material of Rusty |
+
+The first two are covered by tests, but were not yet tried again with a real Windows host. Every version is described in the [releases](https://github.com/SimplementJohn/RUSTY-RDC/releases).
 
 ## Install
 
@@ -42,7 +55,10 @@ Start the `.exe`. It runs as it is.
 
 To keep it, press **Install...** in the GitHub tab. It needs no administrator rights. RUSTY-RDC then is in the Start menu and in the settings of Windows, where you can uninstall it, and saved connections get an icon of their own:
 
-<img src="docs/images/file-icon.png" alt="The icon of a saved connection, in its sizes" width="420">
+<p align="center">
+  <img src="docs/images/file-icon.png" alt="The icon of a saved connection, in its sizes" width="420"><br>
+  <sub><b>Figure 2.</b> The icon of a saved connection, in its sizes. <i>RUSTY-RDC 0.3.0, Windows 11.</i></sub>
+</p>
 
 - `.rrdp` files open with RUSTY-RDC at once. They hold one computer, as `.rdp` files do (choose the type in "Save As"), or a group of them.
 - `.rdp` files stay with `mstsc` until you choose otherwise. Windows lets only you do that: **Open .rdp files...** in the GitHub tab, once installed, says what to choose and opens the right page.
@@ -65,7 +81,10 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 > [!IMPORTANT]
 > The Linux version is new. It was tested on a virtual screen with the test server, **not yet on a real Steam Deck** nor on a real desktop. [What is missing on Linux](#limitations).
 
-![RUSTY-RDC on Linux](docs/images/linux.png)
+<p align="center">
+  <img src="docs/images/linux.png" alt="RUSTY-RDC on Linux"><br>
+  <sub><b>Figure 3.</b> The Servers and General tabs on Linux. The look has changed since: see <a href="#two-styles">Two styles</a>. <i>RUSTY-RDC 0.8.0, Ubuntu.</i></sub>
+</p>
 
 ## Features
 
@@ -80,13 +99,19 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 
 ### Your servers, one click away
 
-![The saved servers, and the window to edit one](docs/images/servers.png)
+<p align="center">
+  <img src="docs/images/servers.png" alt="The saved servers, and the window to edit one"><br>
+  <sub><b>Figure 4.</b> The saved servers, and the window to edit one. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
 Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, or the keyring of your Linux desktop, the settings to an `.rdp` file that `mstsc` can open.
 
 Right-click a server and choose **Save as a file...** to take it with you, or **Save As...** in the Servers or the General tab to put all your servers in one file. Two kinds of file:
 
-![The choice between the two kinds of file](docs/images/format.png)
+<p align="center">
+  <img src="docs/images/format.png" alt="The choice between the two kinds of file"><br>
+  <sub><b>Figure 5.</b> The choice between the two kinds of file. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
 | | `.rrdp` | `.rdp` |
 |---|---|---|
@@ -98,11 +123,12 @@ Right-click a server and choose **Save as a file...** to take it with you, or **
 
 ### Every session, one dock
 
-![The dock at the edge of the screen](docs/images/dock.png)
+<p align="center">
+  <img src="docs/images/dock.png" alt="The dock at the edge of the screen"><br>
+  <sub><b>Figure 6.</b> From left to right: the wave at rest, the dock, the menu of a session, and the servers behind "+". <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
 Open as many sessions as you like. A small orange **wave** at the edge of the main screen shows where the **dock** hides: bring the mouse there and it slides out. A click goes to a session, and in full screen one picture pushes the other away.
-
-<img align="right" src="docs/images/remote-actions.png" alt="The menu of a tile in the dock" width="240">
 
 - Drag a tile to change the order, right-click to minimize or disconnect
 - Right-click also opens the Task Manager of the remote computer, sends `Ctrl+Alt+Del`, locks it, restarts it, shuts it down, or allows 60 pictures a second instead of 30
@@ -110,35 +136,58 @@ Open as many sessions as you like. A small orange **wave** at the edge of the ma
 - **+** opens a saved server or any other computer without leaving the session
 - `Ctrl+Alt+Left` and `Ctrl+Alt+Right` change session from the keyboard
 
-<br clear="right">
-
 ### Several servers in one file
 
-![The window that makes a group](docs/images/group.png)
+<p align="center">
+  <img src="docs/images/group.png" alt="The window that makes a group" width="480"><br>
+  <sub><b>Figure 7.</b> The window that makes a group. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
 **Make a group...** in the Servers tab puts several computers in one `.rrdp` file. Tick them, sort them, and give each a colour and a logo before you save. A double-click on the file shows the list, connects to all of them and fills the dock. A session you closed stays there in grey: a click connects again. Passwords are never in the file.
 
 To change a `.rrdp` file later, right-click it and choose **Configure with RUSTY-RDC** (on Windows 11, under "Show more options"), or open it with **Open...** in the launcher. The Servers tab then shows the servers of the file: add, edit, sort or remove them, or take some from your own. Each change is saved in the file at once. The switch of each card says whether it **starts with the file**: start one, and the others wait in the dock for a click. **Close the file** brings your own servers back. A file with one computer can get others there too.
 
-![A file open in the Servers tab](docs/images/file.png)
+<p align="center">
+  <img src="docs/images/file.png" alt="A file open in the Servers tab" width="420"><br>
+  <sub><b>Figure 8.</b> A file open in the Servers tab. The switches choose what starts with it. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
 ### Bring your list
 
-![The window that shows what an import found](docs/images/import.png)
+<p align="center">
+  <img src="docs/images/import.png" alt="The window that shows what an import found" width="560"><br>
+  <sub><b>Figure 9.</b> What an import found, before anything is saved. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
 **Import...** in the Servers tab reads the lists of **RDCMan** and **mRemoteNG** (`.rdg`, `confCons.xml`, `.csv`) and as many `.rdp` files as you select. You see every computer before anything is saved. Folders become **tags**: a click on one shows its servers. Add a note, or mark your favourites to keep them first. Passwords are never read: each server asks once.
 
 ### Two styles
 
-![The Rusty and Original styles](docs/images/styles.png)
+<p align="center">
+  <img src="docs/images/styles.png" alt="The Rusty and Original styles"><br>
+  <sub><b>Figure 10.</b> Rusty and Original, with the light theme. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
-**Rusty** is the default: the layout you know, larger, in your accent colour, over Mica, Mica Alt or acrylic. **Original** looks like `mstsc`. All follow the light or dark theme of Windows, and the GitHub tab changes them at once.
+| | Rusty, the default | Original (Windows) |
+|---|---|---|
+| Look | The layout you know, larger, with rounded cards | That of `mstsc` |
+| Colours | The accent colour of your Windows | Those of `mstsc` |
+| Behind the window | Mica, Mica Alt or acrylic, with the opacity you choose, or a plain colour | A plain colour |
+| Icons | Our own | Those of your Windows |
 
-![The icons of the Rusty style](docs/images/icons.png)
+Both follow the light or dark theme of Windows and have the same dock and connection bar. **Appearance** in the GitHub tab changes the style at once. If you used the Mica style of an earlier version, you now have Rusty with Mica.
+
+<p align="center">
+  <img src="docs/images/icons.png" alt="The icons of the Rusty style"><br>
+  <sub><b>Figure 11.</b> The icons of the Rusty style. <i>RUSTY-RDC 0.2.0, Windows 11.</i></sub>
+</p>
 
 ### Stats for nerds
 
-<img align="right" src="docs/images/stats-panel.png" alt="The Stats for nerds panel" width="300">
+<table align="right"><tr><td align="center">
+  <img src="docs/images/stats-panel.png" alt="The Stats for nerds panel" width="300"><br>
+  <sub><b>Figure 12.</b> The Stats for nerds panel.<br><i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</td></tr></table>
 
 Press `Ctrl+Alt+S` in a session, or click the signal icon of the connection bar.
 
@@ -150,19 +199,25 @@ Press `Ctrl+Alt+S` in a session, or click the signal icon of the connection bar.
 
 **Pin a chart** and it stays on the screen when you close the panel: only the curve, no text, in the corner you choose. The mouse goes through it.
 
-**UDP** runs beside TCP. With TCP, a lost packet holds up all that follow; UDP can shorten these hitches. Untick it if the connection becomes unstable: it counts from the next connection on.
+**UDP** runs beside TCP. With TCP, a lost packet holds up all that follow; UDP can shorten these hitches. If a session fails with UDP, RUSTY-RDC connects again without it, once. Untick it to do without from the next connection on.
 
 Nothing is measured while the panel is closed and no chart is pinned. A computer that does not answer pings is shown as such, not as "100 % lost".
 
 <br clear="both">
 
-![Three pinned charts in a corner, and the panel](docs/images/stats.png)
+<p align="center">
+  <img src="docs/images/stats.png" alt="Three pinned charts in a corner, and the panel"><br>
+  <sub><b>Figure 13.</b> Three pinned charts in a corner, and the panel. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
 ### One bar, every monitor
 
-![The connection bar of full screen](docs/images/connection-bar.png)
+<p align="center">
+  <img src="docs/images/connection-bar.png" alt="The connection bar of full screen"><br>
+  <sub><b>Figure 14.</b> The connection bar at the top of a full-screen session. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
-Drag the bar along the edge, or onto another monitor: the session follows. The button beside the pin puts the running session on **all your monitors**, and back to one. Pulled down into a window, the session goes back to one monitor and takes the size of the window.
+The grey bar hangs from the top of the screen, with a curve on each side. Drag it along the edge, or onto another monitor: the session follows. The button beside the pin puts the running session on **all your monitors**, and back to one. Pulled down into a window, the session goes back to one monitor and takes the size of the window.
 
 ### Eight languages
 
@@ -187,7 +242,8 @@ French and English use the words of `mstsc`. The six others were translated with
 - Network Level Authentication (CredSSP), Remote Desktop gateway, automatic reconnection
 - UDP beside TCP on direct connections, H.264 with the decoder of Windows
 - Dynamic resize, full screen, several monitors
-- Clipboard (text and files), sound, microphone, drives, printers, ports, smart cards, WebAuthn
+- Clipboard (text and files), on a thread of its own so that a slow server never blocks the windows
+- Sound, microphone, drives, printers, ports, smart cards, WebAuthn
 - Windows key combinations sent to the remote computer (Alt+Tab, the Windows key, Ctrl+Alt+End)
 
 </details>
@@ -208,7 +264,10 @@ French and English use the words of `mstsc`. The six others were translated with
 - It restarts by itself when nobody uses it, or when you press **Restart**. The dock shows a dot
 - The GitHub tab turns updates off
 
-<img src="docs/images/github-tab.png" alt="The GitHub tab" width="380">
+<p align="center">
+  <img src="docs/images/github-tab.png" alt="The GitHub tab" width="380"><br>
+  <sub><b>Figure 15.</b> The GitHub tab while an update arrives. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+</p>
 
 </details>
 
@@ -321,6 +380,16 @@ The engine writes the remote picture into a framebuffer cut in tiles. The sessio
 </details>
 
 The reasons behind the main choices are in [docs/decisions](docs/decisions/README.md).
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| A session ends, or connects again and again | Press `Ctrl+Alt+S`, untick **Allow UDP beside TCP**, and connect again. Before 0.10.0 the first sound could end a session: update |
+| Every window stands still for some seconds after a copy or a screenshot | Update to 0.10.0 or later |
+| "Windows protected your PC" | The program has no Authenticode signature yet. [Verify the download](SECURITY.md#verify-a-download) first |
+| A double-click opens a `.rdp` file with `mstsc` | **Open .rdp files...** in the GitHub tab, once installed |
+| Anything else | **Logs** in the GitHub tab opens the folder of `rusty-rdc.log`. Read it, then attach it to an [issue](https://github.com/SimplementJohn/RUSTY-RDC/issues): it holds no password, and names and addresses are replaced by `***`. The line `RUSTY-RDC ends` says that the program ended by itself |
 
 ## Limitations
 
