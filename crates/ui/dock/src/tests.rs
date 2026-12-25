@@ -153,7 +153,7 @@ fn the_buttons_open_servers_and_pin(cx: &mut TestAppContext) {
             "connect a",
             "other",
             "place left 0.500 hidden",
-            "inside true",
+            "inside false",
             "separate true",
             "separate false",
             "restart"
