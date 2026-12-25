@@ -47,6 +47,8 @@ pub struct Item {
     pub open: bool,
     /// `false` while the connection is lost.
     pub connected: bool,
+    /// A terminal: nothing in its menu is for Windows.
+    pub ssh: bool,
 }
 
 /// A saved server.
@@ -692,7 +694,7 @@ impl Dock {
                 .border_2()
                 .border_color(theme::dock())
                 .bg(theme::session_dot(item.connected));
-            let (open, connected) = (item.open, item.open && item.connected);
+            let (open, windows) = (item.open, item.open && item.connected && !item.ssh);
             let tile = div()
                 .id(("session", id as usize))
                 .absolute()
@@ -718,7 +720,7 @@ impl Dock {
                 .on_mouse_down(
                     MouseButton::Right,
                     cx.listener(move |this, _, _, cx| {
-                        this.set_panel(Some(Panel::Menu { id, open, connected }), cx);
+                        this.set_panel(Some(Panel::Menu { id, open, windows }), cx);
                     }),
                 )
                 .into_any_element();

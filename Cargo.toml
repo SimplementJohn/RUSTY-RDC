@@ -4,6 +4,7 @@ members = [
     "crates/credentials",
     "crates/engine",
     "crates/rdpfile",
+    "crates/ssh",
     "crates/test-server",
     "crates/updater",
     "crates/win",
@@ -20,6 +21,7 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+alacritty_terminal = "0.26"
 anyhow = "1"
 ashpd = { version = "0.13", default-features = false }
 async-io = "2"
@@ -59,6 +61,18 @@ oo7 = { version = "0.7", default-features = false, features = ["async-std", "nat
 raw-window-handle = "0.6"
 rcgen = "0.14"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "system-proxy"] }
+russh = { version = "0.67.1", default-features = false, features = [
+    "aws-lc-rs",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "flate2",
+    "kex-dh",
+    "kex-ecdh",
+    "kex-mlkem",
+    "key-ecdsa",
+    "key-encryption",
+    "key-rsa",
+] }
 rustls = { version = "0.23", default-features = false }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
@@ -112,6 +126,8 @@ engine = { path = "crates/engine" }
 launcher = { path = "crates/ui/launcher" }
 rdpfile = { path = "crates/rdpfile" }
 session = { path = "crates/ui/session" }
+ssh = { path = "crates/ssh" }
+terminal = { path = "crates/ui/terminal" }
 test-server = { path = "crates/test-server" }
 ui-kit = { path = "crates/ui/ui-kit" }
 dock = { path = "crates/ui/dock" }

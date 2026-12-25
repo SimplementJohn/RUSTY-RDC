@@ -4,17 +4,18 @@
 
 # RUSTY-RDC
 
-**Windows Remote Desktop Connection, rebuilt in Rust. Same windows, same options, same `.rdp` files. For Windows, Linux and the Steam Deck.**
+**Windows Remote Desktop Connection, rebuilt in Rust. Same windows, same options, same `.rdp` files. With SSH terminals beside your remote desktops. For Windows, Linux and the Steam Deck.**
 
 [![Test](https://github.com/SimplementJohn/RUSTY-RDC/actions/workflows/test.yml/badge.svg)](https://github.com/SimplementJohn/RUSTY-RDC/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/SimplementJohn/RUSTY-RDC?color=ff7a00)](https://github.com/SimplementJohn/RUSTY-RDC/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-2024-dea584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![GPUI](https://img.shields.io/badge/UI-GPUI-c4642d)](https://www.gpui.rs/)
 [![IronRDP](https://img.shields.io/badge/protocol-IronRDP-8a4a2b)](https://github.com/Devolutions/IronRDP)
+[![russh](https://img.shields.io/badge/SSH-russh-8a4a2b)](https://github.com/Eugeny/russh)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Steam%20Deck-3b3b3b)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 
-[What's new](#whats-new-in-0100) · [Install](#install) · [Features](#features) · [Languages](#eight-languages) · [How it works](#how-it-works) · [Problems](#when-something-goes-wrong) · [Limitations](#limitations) · [Roadmap](ROADMAP.md)
+[What's new](#whats-new-in-0110) · [Install](#install) · [Features](#features) · [Languages](#eight-languages) · [How it works](#how-it-works) · [Problems](#when-something-goes-wrong) · [Limitations](#limitations) · [Roadmap](ROADMAP.md)
 
 <a href="https://github.com/SimplementJohn/RUSTY-RDC/releases/latest"><img src="docs/images/hero.png" alt="The launcher, its Local Resources tab, and a session with the Stats for nerds panel" width="900"></a><br>
 <sub><b>Figure 1.</b> The launcher, its Local Resources tab, and a session with the Stats for nerds panel. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
@@ -25,19 +26,18 @@
 > Unofficial project, not affiliated with Microsoft. Windows and Remote Desktop Connection are products of Microsoft. Every picture here shows made-up data, and its caption names the version of RUSTY-RDC it was taken from.
 
 > [!WARNING]
-> **Status: early.** First sessions with real Windows computers opened, on one and on three monitors. Everything else is tested against its own small RDP server, **not yet against real Windows hosts**: sound, drives, printers, gateway, remote restart... Keep `mstsc` at hand, and do not rely on RUSTY-RDC for important work yet.
+> **Status: early.** First sessions with real Windows computers opened, on one and on three monitors. Everything else is tested against its own small RDP server, **not yet against real Windows hosts**: sound, drives, printers, gateway, remote restart... SSH terminals were tried with OpenSSH on one computer, not yet with servers in daily use. Keep `mstsc` at hand, and do not rely on RUSTY-RDC for important work yet.
 
-## What's new in 0.10.0
+## What's new in 0.11.0
 
 | | |
 |---|---|
-| **No more cuts at the first sound** | Over UDP, the first sound of a session ended it. It no longer does. Should a session fail with UDP for another reason, it goes on without it by itself |
-| **The clipboard no longer freezes the windows** | A screenshot tool or the clipboard history could stop every window for 10 seconds while the remote computer answered |
-| **One question per file** | A file opened several times while the program starts is asked about once |
-| **The wave is orange again** | The [dock](#every-session-one-dock) and the [connection bar](#one-bar-every-monitor) have the same look in every style, with a curve into the edge of the screen |
-| **Two styles instead of three** | [Rusty and Original](#two-styles). Mica stays, as a material of Rusty |
+| **SSH servers** | A saved server is now a remote desktop or a [terminal](#ssh-the-same-way). Choose **Terminal (SSH)** at the top of the window that adds a server. Both kinds share the list, the dock and the `.rrdp` files |
+| **Three ways to sign in** | A password, a key file or the SSH agent. The key of each server is shown before anything is sent to it |
+| **When the connection drops** | The text stays, and Enter connects again |
+| **Saved passwords are found every time** | Windows could say that a saved password was missing while another one was being written |
 
-The first two are covered by tests, but were not yet tried again with a real Windows host. Every version is described in the [releases](https://github.com/SimplementJohn/RUSTY-RDC/releases).
+File transfer and tunnels over SSH are not there yet: see the [roadmap](ROADMAP.md). Every version is described in the [releases](https://github.com/SimplementJohn/RUSTY-RDC/releases).
 
 ## Install
 
@@ -91,6 +91,7 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 | | |
 |---|---|
 | **Servers** | Saved with a colour, a logo, tags and a note. [Import](#bring-your-list) from RDCMan and mRemoteNG |
+| **SSH** | [Terminals](#ssh-the-same-way) in the same list and the same dock: password, key file or agent |
 | **Sessions** | Several at once in a [dock](#every-session-one-dock), one or all monitors, automatic reconnection |
 | **Files** | `.rdp` as `mstsc`, or [`.rrdp`](#several-servers-in-one-file) with several servers in one |
 | **Remote PC** | Task Manager, lock, restart, shut down, 60 pictures a second |
@@ -100,8 +101,8 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 ### Your servers, one click away
 
 <p align="center">
-  <img src="docs/images/servers.png" alt="The saved servers, and the window to edit one"><br>
-  <sub><b>Figure 4.</b> The saved servers, and the window to edit one. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <img src="docs/images/servers.png" alt="The saved servers, and the window to edit an SSH server"><br>
+  <sub><b>Figure 4.</b> The saved servers, and the window to edit an SSH server. <i>RUSTY-RDC 0.11.0, Windows 11.</i></sub>
 </p>
 
 Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, or the keyring of your Linux desktop, the settings to an `.rdp` file that `mstsc` can open.
@@ -121,11 +122,31 @@ Right-click a server and choose **Save as a file...** to take it with you, or **
 | Note, password | no | no |
 | Opens with `mstsc` | no | yes |
 
+### SSH, the same way
+
+<p align="center">
+  <img src="docs/images/terminal.png" alt="The terminal of an SSH server"><br>
+  <sub><b>Figure 6.</b> The terminal of an SSH server. <i>RUSTY-RDC 0.11.0, Windows 11.</i></sub>
+</p>
+
+Add a server, choose **Terminal (SSH)**, and it gets the `>_` logo and port 22. A click opens its terminal, in a window of its own. `vim`, `htop` and `tmux` have their colours and the mouse.
+
+| To | Do this |
+|---|---|
+| Copy | Select, then `Ctrl+C` or `Ctrl+Shift+C`. With nothing selected, `Ctrl+C` stops the command as usual |
+| Paste | `Ctrl+V`, `Ctrl+Shift+V` or a right-click. Several lines are asked about first, unless the program there can take them safely |
+| Search | `Ctrl+Shift+F`, in the last 10,000 lines |
+| Change the size of the text | `Ctrl` and the wheel. `Ctrl+0` goes back |
+| Go full screen | `F11` or `Alt+Enter` |
+| Go to the next session | `Ctrl+Alt+Right`, or `Left` for the one before |
+
+The first connection shows the fingerprint of the server, and you decide. If it changes later, a warning says so, with **No** as the default.
+
 ### Every session, one dock
 
 <p align="center">
   <img src="docs/images/dock.png" alt="The dock at the edge of the screen"><br>
-  <sub><b>Figure 6.</b> From left to right: the wave at rest, the dock, the menu of a session, and the servers behind "+". <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 7.</b> From left to right: the wave at rest, the dock, the menu of a session, and the servers behind "+". <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </p>
 
 Open as many sessions as you like. A small orange **wave** at the edge of the main screen shows where the **dock** hides: bring the mouse there and it slides out. A click goes to a session, and in full screen one picture pushes the other away.
@@ -140,7 +161,7 @@ Open as many sessions as you like. A small orange **wave** at the edge of the ma
 
 <p align="center">
   <img src="docs/images/group.png" alt="The window that makes a group" width="480"><br>
-  <sub><b>Figure 7.</b> The window that makes a group. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 8.</b> The window that makes a group. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </p>
 
 **Make a group...** in the Servers tab puts several computers in one `.rrdp` file. Tick them, sort them, and give each a colour and a logo before you save. A double-click on the file shows the list, connects to all of them and fills the dock. A session you closed stays there in grey: a click connects again. Passwords are never in the file.
@@ -149,14 +170,14 @@ To change a `.rrdp` file later, right-click it and choose **Configure with RUSTY
 
 <p align="center">
   <img src="docs/images/file.png" alt="A file open in the Servers tab" width="420"><br>
-  <sub><b>Figure 8.</b> A file open in the Servers tab. The switches choose what starts with it. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 9.</b> A file open in the Servers tab. The switches choose what starts with it. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </p>
 
 ### Bring your list
 
 <p align="center">
   <img src="docs/images/import.png" alt="The window that shows what an import found" width="560"><br>
-  <sub><b>Figure 9.</b> What an import found, before anything is saved. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 10.</b> What an import found, before anything is saved. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </p>
 
 **Import...** in the Servers tab reads the lists of **RDCMan** and **mRemoteNG** (`.rdg`, `confCons.xml`, `.csv`) and as many `.rdp` files as you select. You see every computer before anything is saved. Folders become **tags**: a click on one shows its servers. Add a note, or mark your favourites to keep them first. Passwords are never read: each server asks once.
@@ -165,7 +186,7 @@ To change a `.rrdp` file later, right-click it and choose **Configure with RUSTY
 
 <p align="center">
   <img src="docs/images/styles.png" alt="The Rusty and Original styles"><br>
-  <sub><b>Figure 10.</b> Rusty and Original, with the light theme. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 11.</b> Rusty and Original, with the light theme. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </p>
 
 | | Rusty, the default | Original (Windows) |
@@ -179,14 +200,14 @@ Both follow the light or dark theme of Windows and have the same dock and connec
 
 <p align="center">
   <img src="docs/images/icons.png" alt="The icons of the Rusty style"><br>
-  <sub><b>Figure 11.</b> The icons of the Rusty style. <i>RUSTY-RDC 0.2.0, Windows 11.</i></sub>
+  <sub><b>Figure 12.</b> The icons of the Rusty style. <i>RUSTY-RDC 0.2.0, Windows 11.</i></sub>
 </p>
 
 ### Stats for nerds
 
 <table align="right"><tr><td align="center">
   <img src="docs/images/stats-panel.png" alt="The Stats for nerds panel" width="300"><br>
-  <sub><b>Figure 12.</b> The Stats for nerds panel.<br><i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 13.</b> The Stats for nerds panel.<br><i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </td></tr></table>
 
 Press `Ctrl+Alt+S` in a session, or click the signal icon of the connection bar.
@@ -207,14 +228,14 @@ Nothing is measured while the panel is closed and no chart is pinned. A computer
 
 <p align="center">
   <img src="docs/images/stats.png" alt="Three pinned charts in a corner, and the panel"><br>
-  <sub><b>Figure 13.</b> Three pinned charts in a corner, and the panel. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 14.</b> Three pinned charts in a corner, and the panel. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </p>
 
 ### One bar, every monitor
 
 <p align="center">
   <img src="docs/images/connection-bar.png" alt="The connection bar of full screen"><br>
-  <sub><b>Figure 14.</b> The connection bar at the top of a full-screen session. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 15.</b> The connection bar at the top of a full-screen session. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </p>
 
 The grey bar hangs from the top of the screen, with a curve on each side. Drag it along the edge, or onto another monitor: the session follows. The button beside the pin puts the running session on **all your monitors**, and back to one. Pulled down into a window, the session goes back to one monitor and takes the size of the window.
@@ -253,6 +274,8 @@ French and English use the words of `mstsc`. The six others were translated with
 
 - Server certificates are always checked. If one cannot be verified, the Advanced tab decides: warn, refuse or connect
 - Passwords are saved only in the Windows Credential Manager or the keyring of the Linux desktop, never in an `.rdp` file, a log or a command line
+- The key of an SSH server is checked before anything of yours is sent. A new or changed key is never accepted without you
+- The passphrase of a key file never goes to a server, the agent is never forwarded, and a server cannot read or write your clipboard
 - Every release is signed, and the program checks it before it updates itself
 
 </details>
@@ -266,7 +289,7 @@ French and English use the words of `mstsc`. The six others were translated with
 
 <p align="center">
   <img src="docs/images/github-tab.png" alt="The GitHub tab" width="380"><br>
-  <sub><b>Figure 15.</b> The GitHub tab while an update arrives. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 16.</b> The GitHub tab while an update arrives. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </p>
 
 </details>
@@ -295,7 +318,7 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/lang:<code>` | Language for this run: `de`, `en`, `es`, `fr`, `it`, `nl`, `pl` or `pt` |
 | `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
 | `/style:original`, `/style:rusty` | Style for this run |
-| `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel, `--demo:update` a new version, `--demo:download` one on its way |
+| `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel, `--demo:terminal` a terminal, `--demo:update` a new version, `--demo:download` one on its way |
 | `/edit <file.rdp>` | Open the file in the launcher |
 | `/l` | List the monitors |
 | `/?` | Help |
@@ -332,10 +355,12 @@ flowchart TD
         launcher["launcher"]
         dialogs["dialogs"]
         session["session"]
+        terminal["terminal"]
         dock["dock"]
         uikit["ui-kit"]
     end
     engine["engine: one RDP session"]
+    ssh["ssh: one SSH session"]
     rdpfile["rdpfile: .rdp files, settings"]
     credentials["credentials"]
     win["win: Win32, X11"]
@@ -346,6 +371,8 @@ flowchart TD
     launcher --> uikit
     dialogs --> uikit
     session --> uikit
+    terminal --> uikit
+    terminal --> ssh
     dock --> uikit
     ui --> engine
     ui --> rdpfile
@@ -355,6 +382,7 @@ flowchart TD
     engine --> rdpfile
     engine --> ironrdp
     ironrdp <-->|"TLS, CredSSP, RDP"| host
+    ssh <-->|"SSH"| host
 ```
 
 The engine writes the remote picture into a framebuffer cut in tiles. The session window uploads only the tiles that changed to the GPU.
@@ -368,14 +396,16 @@ The engine writes the remote picture into a framebuffer cut in tiles. The sessio
 | `crates/ui/launcher` | The main window and its seven tabs |
 | `crates/ui/dialogs` | Credentials, certificate, audio, resources, gateway and error windows |
 | `crates/ui/session` | The remote desktop window, connection bar, stats, full screen |
+| `crates/ui/terminal` | The window of an SSH server |
 | `crates/ui/dock` | The dock at the edge of the screen |
 | `crates/ui/ui-kit` | Theme and widgets |
 | `crates/engine` | One session over IronRDP: configuration, events, certificates, reconnection |
+| `crates/ssh` | One SSH session over russh, and the screen of its terminal, with the engine of Alacritty |
 | `crates/rdpfile` | Reads and writes `.rdp` and `.rrdp` files, typed settings, saved servers, imports |
 | `crates/credentials` | Saved sign-ins in the Windows Credential Manager, or the keyring of Linux |
 | `crates/updater` | Finds, checks and installs new versions from GitHub |
 | `crates/win` | The languages, and what Win32 or X11 does: keyboard, monitors, icons, registry, file dialogs |
-| `crates/test-server` | A local RDP server, for tests only |
+| `crates/test-server` | A local RDP server and a local SSH server, for tests only |
 
 </details>
 
@@ -395,6 +425,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 - **Passwords saved by `mstsc` cannot be reused.** Windows does not give them to other applications. Enter them once in RUSTY-RDC.
 - **Web account sign-in (Entra ID) does not work.** It needs an application registered in Entra. The option is shown and saved, and connecting with it says so.
+- SSH has no file transfer and no tunnels yet. Servers that only know old methods, such as `ssh-rsa` with SHA-1, are refused. An SSH server cannot be saved as an `.rdp` file: `mstsc` knows no SSH.
 - `/shadow` and `/control` are not supported. They answer with a message.
 - Mica and acrylic need Windows 11 22H2 or newer. Before that, the windows have a plain colour.
 - UDP and H.264 are on, but no test covers a whole session with them yet: the test server has neither. A session that fails while UDP is on goes on over TCP by itself.
@@ -405,13 +436,13 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 ## Your data
 
-RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Windows Credential Manager under `RustyRDC/`. On Linux that is `~/.config/rusty-rdc` and the keyring. Saved servers are in its `servers` folder, without their passwords. It imports `Documents\Default.rdp` at the first start, and never changes the settings, history or sign-ins of `mstsc`.
+RUSTY-RDC keeps its settings in `%APPDATA%\RustyRDC` and its sign-ins in the Windows Credential Manager under `RustyRDC/`. On Linux that is `~/.config/rusty-rdc` and the keyring. Saved servers are in its `servers` folder, without their passwords. The keys of the SSH servers you accepted are in `ssh hosts.txt`. A key file stays where it is: only its path is kept. It imports `Documents\Default.rdp` at the first start, and never changes the settings, history or sign-ins of `mstsc`.
 
 "Logs" in the GitHub tab opens the folder of `rusty-rdc.log`: starts, connections, errors, crashes and freezes. It holds no password, and the names of computers and users and the addresses are replaced by `***`. It stays on your computer.
 
 ### Network
 
-RUSTY-RDC connects to the computers you ask for, pings them once a second while "Stats for nerds" is open or one of its charts is pinned, and connects to `api.github.com` and `github.com` to look for updates while the box in the GitHub tab is ticked, or when you press "Check now". It sends no telemetry.
+RUSTY-RDC connects to the computers you ask for, pings the remote desktops once a second while "Stats for nerds" is open or one of its charts is pinned, and connects to `api.github.com` and `github.com` to look for updates while the box in the GitHub tab is ticked, or when you press "Check now". It sends no telemetry.
 
 ## Contributing
 

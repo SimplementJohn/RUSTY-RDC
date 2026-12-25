@@ -6,13 +6,14 @@ use credentials::Kind;
 use dialogs::{Format, PasswordChange, ServerAnswer};
 use gpui_kit::*;
 use launcher::{Card, Tab};
-use rdpfile::{Document, Group, Logo, Member, Server, Settings, Store, Value};
+use rdpfile::{Document, Group, Logo, Member, Protocol, Server, Settings, SshSignIn, Store, Value};
 use ui_kit::{i18n::tr, tile::Decoded};
 
 use crate::{
     client::{Client, answer, same_address},
     demo,
-    groups::Shown,
+    groups::{Shown, same_server},
+    terminals::KEY_USER,
     texts,
 };
 
@@ -38,6 +39,25 @@ pub(crate) fn cards(store: &Store) -> Vec<Card> {
         .collect()
 }
 
+/// What is saved to sign in to a server: its password, or the passphrase of its key.
+fn secret(protocol: &Protocol) -> Option<Kind> {
+    match protocol {
+        Protocol::Rdp | Protocol::Ssh(SshSignIn::Password) => Some(Kind::Saved),
+        Protocol::Ssh(SshSignIn::Key(_)) => Some(Kind::Key),
+        Protocol::Ssh(SshSignIn::Agent) => None,
+    }
+}
+
+fn delete_secrets(id: &str) -> Result<(), credentials::Error> {
+    credentials::delete(Kind::Saved, id)?;
+    credentials::delete(Kind::Key, id)
+}
+
+/// Windows does not tell `Alice` from `alice`; an SSH server does.
+pub(crate) fn same_user(protocol: &Protocol, a: &str, b: &str) -> bool {
+    a == b || (!protocol.is_ssh() && a.to_lowercase() == b.to_lowercase())
+}
+
 impl Client {
     pub(crate) fn card(&self, id: &str) -> Option<Card> {
         self.cards.iter().find(|card| card.server.id == id).cloned()
@@ -54,7 +74,7 @@ impl Client {
         if offered.is_some_and(|address| {
             self.cards
                 .iter()
-                .any(|card| same_address(card.server.address(), address))
+                .any(|card| !card.server.protocol.is_ssh() && same_address(card.server.address(), address))
         }) {
             self.offer = None;
             self.show_offer(cx);
@@ -82,13 +102,23 @@ impl Client {
         let Some(known) = self.card(&server.id) else {
             return Ok(());
         };
-        let username = |server: &Server| server.document.str("username").unwrap_or_default().to_lowercase();
+        match (&known.server.protocol, &server.protocol) {
+            // A passphrase goes with its key, not with a computer or a user.
+            (Protocol::Ssh(SshSignIn::Key(before)), Protocol::Ssh(SshSignIn::Key(now))) if before == now => {
+                return Ok(());
+            }
+            (Protocol::Rdp, Protocol::Rdp)
+            | (Protocol::Ssh(SshSignIn::Password), Protocol::Ssh(SshSignIn::Password)) => {}
+            _ => return delete_secrets(&server.id),
+        }
+        let username = |server: &Server| server.document.str("username").unwrap_or_default().to_owned();
+        let same = |a: &str, b: &str| same_user(&server.protocol, a, b);
         let other_user = match credentials::load(Kind::Saved, &server.id) {
-            Ok(saved) => saved.is_some_and(|saved| saved.username.to_lowercase() != username(server)),
+            Ok(saved) => saved.is_some_and(|saved| !same(&saved.username, &username(server))),
             // It cannot be read now, a closed keyring for one: what was known decides.
-            Err(_) => username(&known.server) != username(server),
+            Err(_) => !same(&username(&known.server), &username(server)),
         };
-        if other_user || !same_address(known.server.address(), server.address()) {
+        if other_user || !same_server(&known.server, server) {
             credentials::delete(Kind::Saved, &server.id)?;
         }
         Ok(())
@@ -132,8 +162,10 @@ impl Client {
     pub(crate) fn edit(&mut self, card: Card, cx: &mut Context<Self>) {
         let username = card.server.document.str("username").unwrap_or_default();
         let has_password = self.arguments.demo.is_none()
-            && matches!(credentials::load(Kind::Saved, &card.server.id),
-                Ok(Some(saved)) if username.is_empty() || saved.username.eq_ignore_ascii_case(username));
+            && secret(&card.server.protocol).is_some_and(|kind| {
+                matches!(credentials::load(kind, &card.server.id), Ok(Some(saved))
+                    if kind == Kind::Key || username.is_empty() || same_user(&card.server.protocol, &saved.username, username))
+            });
         let done = answer(cx, |this: &mut Self, given: Option<ServerAnswer>, cx| {
             if let Some(given) = given {
                 this.save_server(given, cx);
@@ -159,7 +191,7 @@ impl Client {
         } = given;
         // The old password first: should it stay, the file must not name the new computer.
         let forgotten = match password {
-            PasswordChange::Delete => credentials::delete(Kind::Saved, &server.id),
+            PasswordChange::Delete => delete_secrets(&server.id),
             PasswordChange::Keep | PasswordChange::Replace(_) => self.forget_other_password(&server),
         };
         if !self.succeeded(forgotten, cx) {
@@ -173,8 +205,15 @@ impl Client {
             return;
         }
         if let PasswordChange::Replace(password) = password {
-            let username = server.document.str("username").unwrap_or_default();
-            self.succeeded(credentials::save(Kind::Saved, &server.id, username, &password), cx);
+            let saved = match secret(&server.protocol) {
+                Some(Kind::Key) => credentials::save(Kind::Key, &server.id, KEY_USER, &password),
+                Some(kind) => {
+                    let username = server.document.str("username").unwrap_or_default();
+                    credentials::save(kind, &server.id, username, &password)
+                }
+                None => Ok(()),
+            };
+            self.succeeded(saved, cx);
         }
         // The tabs would write the old state back.
         if self.is_editing(&server.id) {
@@ -246,6 +285,7 @@ impl Client {
             logo: card.server.logo.clone(),
             tags: card.server.tags.clone(),
             note: card.server.note.clone(),
+            protocol: card.server.protocol.clone(),
             ..Server::new(card.server.document.clone())
         };
         let mut saved = store.save_server(&copy);
@@ -274,6 +314,8 @@ impl Client {
             return self.tell(text, cx);
         }
         let count = self.cards.len() + usize::from(self.card(&server.id).is_none());
+        // Windows knows nothing of SSH.
+        let is_ssh = server.protocol.is_ssh();
         let done = answer(cx, |this: &mut Self, format: Option<Format>, cx| {
             let Some(format) = format else { return };
             let owner = this.owner();
@@ -298,9 +340,17 @@ impl Client {
                 }
             }
         });
-        let mut choices = vec![Format::Rusty, Format::Windows];
+        let mut choices = vec![Format::Rusty];
+        if !is_ssh {
+            choices.push(Format::Windows);
+        }
         if or_every && count > 1 {
             choices.insert(0, Format::Every(count));
+        }
+        // No question with one answer.
+        if let [Format::Rusty] = choices[..] {
+            // It updates this client, which is being updated.
+            return cx.defer(move |cx| done(Some(Format::Rusty), cx));
         }
         dialogs::format(self.owner(), choices, done, cx);
     }
@@ -346,7 +396,7 @@ impl Client {
         }
         let Some(store) = &self.store else { return };
         // The password first: no card would be left to delete it from.
-        let deleted = credentials::delete(Kind::Saved, id)
+        let deleted = delete_secrets(id)
             .map_err(|error| error.to_string())
             .and_then(|()| store.delete_server(id).map_err(|error| error.to_string()));
         if let Err(error) = deleted {
@@ -382,7 +432,7 @@ impl Client {
         let Some(address) = document.str("full address").map(str::to_owned) else {
             return;
         };
-        let known = |card: &Card| same_address(card.server.address(), &address);
+        let known = |card: &Card| !card.server.protocol.is_ssh() && same_address(card.server.address(), &address);
         if self.cards.iter().any(known) || !store.first_time(&address) {
             return;
         }
@@ -397,7 +447,7 @@ mod tests {
     use credentials::Kind;
     use dialogs::{PasswordChange, ServerAnswer};
     use gpui_kit::{AppContext as _, TestAppContext};
-    use rdpfile::{Document, Logo, Server, Store, Value};
+    use rdpfile::{Document, Logo, Protocol, Server, SshSignIn, Store, Value};
 
     use crate::{arguments::Arguments, client::Client};
 
@@ -406,7 +456,7 @@ mod tests {
 
     impl Drop for Forget {
         fn drop(&mut self) {
-            _ = credentials::delete(Kind::Saved, &self.0);
+            _ = super::delete_secrets(&self.0);
         }
     }
 
@@ -472,6 +522,52 @@ mod tests {
             assert_eq!(client.cards.len(), 1);
         });
         assert_eq!(password(&id), None);
+    }
+
+    #[gpui_kit::test]
+    fn a_password_never_changes_protocol_and_a_passphrase_stays_with_its_key(cx: &mut TestAppContext) {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().into(), None);
+        let client = cx.new(|_| Client::new(Arguments::default(), Some(store)));
+        let mut server = Server::new(Document::default());
+        server.document.set("full address", Value::Str("srv.example:22".into()));
+        server.document.set("username", Value::Str("alice".into()));
+        let id = server.id.clone();
+        let _forget = Forget(id.clone());
+        let client_user = std::cell::Cell::new("alice");
+        let mut save = |protocol: Protocol, password, address: &str| {
+            let mut server = server.clone();
+            server.document.set("username", Value::Str(client_user.get().into()));
+            server.protocol = protocol;
+            server.document.set("full address", Value::Str(address.into()));
+            let answer = ServerAnswer {
+                server,
+                picture: None,
+                password,
+                more: false,
+            };
+            client.update(cx, |client, cx| client.save_server(answer, cx));
+            [Kind::Saved, Kind::Key].map(|kind| credentials::load(kind, &id).unwrap().is_some())
+        };
+        let new = || PasswordChange::Replace("not-real".to_owned().into());
+        let key = |path: &str| Protocol::Ssh(SshSignIn::Key(path.into()));
+        let (keep, here) = (|| PasswordChange::Keep, "srv.example:22");
+        assert_eq!(save(Protocol::Rdp, new(), here), [true, false]);
+        assert_eq!(save(Protocol::Ssh(SshSignIn::Password), keep(), here), [false, false]);
+        assert_eq!(save(Protocol::Ssh(SshSignIn::Password), new(), here), [true, false]);
+        assert_eq!(
+            save(Protocol::Ssh(SshSignIn::Password), keep(), "srv.example:2222"),
+            [false, false]
+        );
+        assert_eq!(save(Protocol::Ssh(SshSignIn::Password), new(), here), [true, false]);
+        // `Alice` is somebody else there.
+        client_user.set("Alice");
+        assert_eq!(save(Protocol::Ssh(SshSignIn::Password), keep(), here), [false, false]);
+        assert_eq!(save(key("C:/keys/a"), new(), here), [false, true]);
+        assert_eq!(save(key("C:/keys/a"), keep(), "other.example:22"), [false, true]);
+        assert_eq!(save(key("C:/keys/b"), keep(), here), [false, false]);
+        assert_eq!(save(key("C:/keys/b"), new(), here), [false, true]);
+        assert_eq!(save(Protocol::Ssh(SshSignIn::Agent), keep(), here), [false, false]);
     }
 
     #[gpui_kit::test]

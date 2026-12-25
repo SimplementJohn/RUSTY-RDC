@@ -2,7 +2,9 @@ use std::{cell::RefCell, rc::Rc};
 
 use engine::{CertificateInfo, CertificateReply};
 use gpui_kit::{AnyWindowHandle, App, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
-use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, GatewayLogon, GatewayUsage};
+use rdpfile::{
+    AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, GatewayLogon, GatewayUsage, Logo, Protocol, SshSignIn,
+};
 #[cfg_attr(windows, path = "tests/owner_windows.rs")]
 #[cfg_attr(target_os = "linux", path = "tests/owner_linux.rs")]
 mod owner;
@@ -10,8 +12,9 @@ mod owner;
 use owner::Owner;
 
 use super::{
-    AudioChoice, Done, GroupEntry, ImportEntry, PasswordChange, ResourceChoice, audio, certificate, confirm, gateway,
-    group, import, message, progress, resources, server, sign_in,
+    AskAnswer, Asked, AskedField, AudioChoice, Done, GroupEntry, HostKeyQuestion, ImportEntry, PasswordChange,
+    ResourceChoice, ask, audio, certificate, confirm, gateway, group, host_key, import, message, progress, resources,
+    server, sign_in,
 };
 
 type Answers<T> = Rc<RefCell<Vec<Option<T>>>>;
@@ -249,6 +252,90 @@ fn a_server_is_filled_in_with_the_keyboard(cx: &mut TestAppContext) {
     assert!(!answer.more && answer.picture.is_none());
     assert!(!format!("{answer:?}").contains("not-a-password"));
     assert!(matches!(answer.password, PasswordChange::Replace(password) if *password == "not-a-password"));
+}
+
+#[gpui_kit::test]
+fn an_ssh_server_gets_its_port_and_its_logo(cx: &mut TestAppContext) {
+    let new = rdpfile::Server::new(rdpfile::Document::default());
+    let (answers, mut window) = show(cx, |done, cx| server(0, new.clone(), None, Some(false), done, cx));
+    window.simulate_keystrokes("alt-h alt-d");
+    // As for the program of the command line.
+    window.simulate_input("alice@srv-ssh.example");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(answer.server.address(), "srv-ssh.example:22");
+    assert_eq!(answer.server.document.str("username"), Some("alice"));
+    assert_eq!(answer.server.protocol, Protocol::Ssh(SshSignIn::Password));
+    assert_eq!(answer.server.logo, Logo::Drawn("terminal".into()));
+
+    // Back to a remote desktop: as if nothing had happened.
+    let (answers, mut window) = show(cx, |done, cx| server(0, new.clone(), None, Some(false), done, cx));
+    window.simulate_keystrokes("alt-h alt-r alt-d");
+    window.simulate_input("srv.example");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(answer.server.address(), "srv.example");
+    assert_eq!(answer.server.logo, new.logo);
+    assert_eq!(answer.server.protocol, Protocol::Rdp);
+
+    // The logo the user chose stays.
+    let mut chosen = new;
+    chosen.logo = Logo::Drawn("cloud".into());
+    let (answers, mut window) = show(cx, |done, cx| server(0, chosen, None, Some(false), done, cx));
+    window.simulate_keystrokes("alt-h alt-d");
+    window.simulate_input("[2001:db8::1]:2222");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(answer.server.address(), "[2001:db8::1]:2222");
+    assert_eq!(answer.server.logo, Logo::Drawn("cloud".into()));
+}
+
+#[gpui_kit::test]
+fn questions_are_answered_in_their_order(cx: &mut TestAppContext) {
+    let asked = Asked {
+        heading: "srv-ssh.example".into(),
+        fields: vec![
+            AskedField {
+                caption: "User".into(),
+                visible: true,
+                required: true,
+                value: String::new(),
+            },
+            AskedField {
+                caption: "Password".into(),
+                ..AskedField::default()
+            },
+        ],
+        ..Asked::default()
+    };
+    let (answers, mut window) = show(cx, |done, cx| ask(0, "SSH", asked, done, cx));
+    window.simulate_keystrokes("enter");
+    assert!(answers.borrow().is_empty(), "a user is needed");
+    window.simulate_input("alice");
+    window.simulate_keystrokes("tab");
+    window.simulate_input("not-a-password");
+    window.simulate_keystrokes("enter");
+    let AskAnswer { answers, remember } = answers.borrow_mut().remove(0).unwrap();
+    let answers: Vec<_> = answers.iter().map(|answer| answer.as_str()).collect();
+    assert_eq!(answers, ["alice", "not-a-password"]);
+    assert!(!remember);
+}
+
+#[gpui_kit::test]
+fn the_key_of_a_server_is_accepted_only_on_yes(cx: &mut TestAppContext) {
+    for known in [None, Some("SHA256:other".to_owned())] {
+        let asked = HostKeyQuestion {
+            host: "srv-ssh.example:22".into(),
+            algorithm: "ssh-ed25519".into(),
+            fingerprint: "SHA256:demo".into(),
+            known,
+        };
+        for (keys, expected) in [("enter", None), ("escape", None), ("alt-o", Some(()))] {
+            let (answers, mut window) = show(cx, |done, cx| host_key(0, asked.clone(), done, cx));
+            window.simulate_keystrokes(keys);
+            assert_eq!(*answers.borrow(), [expected], "{keys}");
+        }
+    }
 }
 
 #[gpui_kit::test]

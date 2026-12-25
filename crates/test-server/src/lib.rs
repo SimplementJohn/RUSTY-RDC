@@ -1,6 +1,7 @@
-//! A small RDP server for the tests, bound to 127.0.0.1, with a made-up account.
+//! A small RDP server for the tests, and one for SSH in [`ssh`], bound to 127.0.0.1, with a made-up account.
 
 mod desktop;
+pub mod ssh;
 
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};

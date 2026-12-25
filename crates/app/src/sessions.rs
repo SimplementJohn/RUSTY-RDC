@@ -6,8 +6,7 @@ use dock::{Dock, DockEvent, Item};
 use engine::Failure;
 use gpui_kit::*;
 use launcher::{Card, Tab, UpdateState};
-use rdpfile::{Document, Logo, Server, Settings};
-use session::SessionHandle;
+use rdpfile::{Document, Logo, Protocol, Server, Settings};
 use tokio::sync::mpsc;
 use ui_kit::{i18n::tr, tile::Face};
 use win::{foreground, single_instance::Receiver};
@@ -16,7 +15,9 @@ use crate::{
     arguments::Arguments,
     client::{Client, File, answer, cannot_open, read_file, read_file_to_edit},
     connection::{Attempt, Flags},
-    demo, texts,
+    demo,
+    handle::Handle,
+    texts,
 };
 
 /// The name of the preference.
@@ -26,7 +27,7 @@ const PREVIEW: (u32, u32) = (448, 252);
 
 pub(crate) struct Open {
     pub id: u64,
-    pub handle: SessionHandle,
+    pub handle: Handle,
     pub host: String,
     pub name: String,
     /// The id of the saved server.
@@ -333,16 +334,18 @@ impl Client {
                     face: self.face_of(Some(open.id), open.server.as_deref()).unwrap_or_default(),
                     open: true,
                     connected: open.connected,
+                    ssh: open.handle.is_ssh(),
                 });
             }
             let member = self.sessions.member(*id)?;
             Some(Item {
                 id: member.id,
                 name: member.server.title().to_owned().into(),
-                address: member.server.address().to_owned().into(),
+                address: member.server.shown_address().to_owned().into(),
                 face: member.face.clone(),
                 open: false,
                 connected: false,
+                ssh: member.server.protocol.is_ssh(),
             })
         };
         let items = self.sessions.order.iter().filter_map(item).collect();
@@ -502,6 +505,7 @@ impl Client {
             let mut document = document.unwrap_or_default();
             settings.apply_to(&mut document);
             let attempt = Attempt {
+                protocol: Protocol::Rdp,
                 settings,
                 document,
                 server: None,
@@ -522,6 +526,7 @@ impl Client {
     /// Whoever made the file chose where it connects, and what of this computer it shares.
     pub(crate) fn ask_about_file(&mut self, document: Document, arguments: &Arguments, cx: &mut Context<Self>) {
         let attempt = Attempt {
+            protocol: Protocol::Rdp,
             settings: self.settings_for(&document, arguments),
             document,
             server: None,

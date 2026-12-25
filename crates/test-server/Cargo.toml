@@ -13,6 +13,7 @@ anyhow.workspace = true
 async-trait.workspace = true
 ironrdp = { workspace = true, features = ["displaycontrol", "pdu", "server"] }
 rcgen.workspace = true
+russh.workspace = true
 rustls = { workspace = true, features = ["aws_lc_rs"] }
 tempfile.workspace = true
 tokio.workspace = true

@@ -472,6 +472,44 @@ pub fn demo_desktop() -> Background {
     )
 }
 
+/// A terminal is opaque in every style: programs choose their colours for a plain ground.
+pub fn terminal_ground() -> Rgba {
+    rgb(if is_dark() { 0x17171a } else { 0xfcfcfd })
+}
+
+pub fn terminal_text() -> Rgba {
+    rgb(if is_dark() { 0xe6e6e9 } else { 0x1f1f23 })
+}
+
+/// Behind the selected text, which keeps its colours.
+pub fn terminal_selection() -> Rgba {
+    if is_dark() { rgba(0x4a7fd08c) } else { rgba(0x8fbdf5a6) }
+}
+
+pub fn terminal_cursor() -> Rgba {
+    dock_accent()
+}
+
+/// The character under it.
+pub fn on_terminal_cursor() -> Rgba {
+    rgb(0x17171a)
+}
+
+/// The 16 colours programs know by their number: black, red, green, yellow, blue, magenta, cyan, white, then brighter
+/// ones. Each can be read on the ground, or nearly is it.
+pub fn terminal_color(index: u8) -> Rgba {
+    const DARK_ONES: [u32; 16] = [
+        0x4b4b52, 0xf4716b, 0x5cc46c, 0xd9a63a, 0x6ba8ff, 0xc890f0, 0x4fc1cc, 0xc9c9ce, 0x85858d, 0xff938c, 0x7ee08b,
+        0xf0c35a, 0x93c2ff, 0xdcb0ff, 0x79dbe4, 0xffffff,
+    ];
+    const LIGHT_ONES: [u32; 16] = [
+        0x24242a, 0xb3261e, 0x1c6e2c, 0x7d5700, 0x1d5fbf, 0x8a3ab9, 0x0f6b75, 0x6b6b73, 0x55555c, 0xc2352c, 0x1f7a36,
+        0x8a6100, 0x2a6bd0, 0x9647c4, 0x13747f, 0x8a8a92,
+    ];
+    let colors = if is_dark() { DARK_ONES } else { LIGHT_ONES };
+    rgb(colors[usize::from(index % 16)])
+}
+
 /// The gradient of the banner: rows and their colours.
 pub fn banner_rows() -> [(f32, Rgba); 8] {
     const LIGHT: [u32; 8] = [
@@ -558,6 +596,12 @@ mod tests {
                 ("notice", on_notice(), notice()),
                 ("dock", on_dock(), over(dock(), rgb(0xffffff))),
                 ("faint on dock", faint_on_dock(), over(dock(), rgb(0xffffff))),
+                ("terminal", terminal_text(), terminal_ground()),
+                (
+                    "text under the cursor of a terminal",
+                    on_terminal_cursor(),
+                    terminal_cursor(),
+                ),
                 ("notice button", on_notice_button(), notice_button()),
                 ("disabled", disabled_text(), over(card(), face())),
             ] {

@@ -1,6 +1,7 @@
 //! Saved sign-ins, in the Windows Credential Manager, or on Linux in the keyring of the desktop, and nowhere else.
 //!
-//! Ours are named `RustyRDC/<host>`, or `RustyRDC/saved/<id>` for a saved server. mstsc saves `TERMSRV/<host>` domain
+//! Ours are named `RustyRDC/<host>`, `RustyRDC/saved/<id>` for a saved server, or
+//! `RustyRDC/key/<id>` for the passphrase of its key. mstsc saves `TERMSRV/<host>` domain
 //! credentials, whose password Windows gives to no application: we read their user name only, and never change them.
 
 #[cfg_attr(windows, path = "windows.rs")]
@@ -31,6 +32,8 @@ pub enum Kind {
     Gateway,
     /// Of a saved server: its id stands for the host. Two of them can be the same computer with two accounts.
     Saved,
+    /// The passphrase of the key of a saved server, by its id. It never goes to the server, so it is no password of it.
+    Key,
 }
 
 fn target(kind: Kind, host: &str) -> Option<String> {
@@ -39,6 +42,7 @@ fn target(kind: Kind, host: &str) -> Option<String> {
         Kind::Server => format!("RustyRDC/{host}"),
         Kind::Gateway => format!("RustyRDC/gateway/{host}"),
         Kind::Saved => format!("RustyRDC/saved/{host}"),
+        Kind::Key => format!("RustyRDC/key/{host}"),
     })
 }
 

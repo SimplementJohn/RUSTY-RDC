@@ -198,6 +198,9 @@ impl Client {
             cx.on_window_closed(|cx, _| cx.quit()).detach();
             return;
         }
+        if self.arguments.demo_terminal {
+            return self.show_demo_terminal(cx);
+        }
         if let Some(tab) = self.arguments.demo {
             self.document = demo::document();
             if self.arguments.demo_update {
@@ -456,7 +459,7 @@ impl Client {
                 _ = launcher.update(cx, |_, window, _| window.set_window_title(texts::title()));
             }
             for (session, name) in sessions {
-                session.set_title(texts::session_title(&name).into(), cx);
+                session.set_name(&name, cx);
             }
         });
     }
@@ -818,7 +821,8 @@ impl Client {
         }
         let document = self.current_document(&settings);
         let mut is_saved = false;
-        for card in &self.cards {
+        // The tabs are about a remote desktop.
+        for card in self.cards.iter().filter(|card| !card.server.protocol.is_ssh()) {
             let saved = Settings::from_document(&card.server.document);
             let mut asked = settings.clone();
             // The tabs only suggest the name.
@@ -833,7 +837,7 @@ impl Client {
             }
             let mut asked_document = document.clone();
             asked.apply_to(&mut asked_document);
-            is_saved |= groups::is_same(&card.server.document, &asked_document);
+            is_saved |= groups::is_same(&card.server, &rdpfile::Server::new(asked_document));
         }
         let shown = Shown {
             server: rdpfile::Server::new(document),

@@ -62,7 +62,14 @@ Released as an early version. The open boxes are written and wait for a check ag
 - [ ] One account for several servers
 - [ ] Your own tools in the menu of a server
 
-## 0.10: tools for a session
+## 0.11: SSH servers too
+
+- [x] SSH servers in the list, the dock and the `.rrdp` files, each in a terminal window
+- [x] Password, key file or SSH agent
+- [ ] File transfer (SFTP) in the same connection
+- [ ] Tunnels
+
+## 0.12: tools for a session
 
 - [ ] Reconnect, restart the clipboard, type a text, take a picture
 - [ ] A history of connections, and the sessions of last time
@@ -86,5 +93,5 @@ Released as an early version. The open boxes are written and wait for a check ag
 | macOS | Much of the program talks to the system. Microsoft has a client of its own there. |
 | Remote Desktop server | This is a client. |
 | Folders of servers | Tags do the same, and a server can have several. |
-| SSH, VNC and other protocols | One program that does Remote Desktop well. |
+| VNC and other protocols | One program that does Remote Desktop and SSH well. |
 | Reading the passwords `mstsc` saved | Windows protects them from other applications on purpose. |

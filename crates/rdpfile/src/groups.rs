@@ -6,7 +6,7 @@
 
 use std::fmt::Write as _;
 
-use crate::{Document, Logo, ParseError, Server, Value, servers::NAME, without_our_keys};
+use crate::{Document, Logo, ParseError, Protocol, Server, SshSignIn, Value, servers::NAME, without_our_keys};
 
 const HEADER: &str = "[rusty group]";
 const SECTION: &str = "[rusty server]";
@@ -121,6 +121,7 @@ impl Member {
                 logo: server.logo,
                 tags: server.tags,
                 waits: server.waits,
+                protocol: without_key(server.protocol),
                 ..Server::new(without_our_keys(&server.document))
             },
             picture,
@@ -133,6 +134,7 @@ impl Member {
             // The user may give the file away.
             note: String::new(),
             favorite: false,
+            protocol: without_key(self.server.protocol.clone()),
             ..self.server.clone()
         };
         let mut document = server.to_document();
@@ -141,6 +143,14 @@ impl Member {
             document.set(PICTURE, Value::Other('b', to_hex(picture)));
         }
         document
+    }
+}
+
+/// Where a key is concerns one computer only, and somebody else must not choose the file that is read here.
+fn without_key(protocol: Protocol) -> Protocol {
+    match protocol {
+        Protocol::Ssh(SshSignIn::Key(_)) => Protocol::Ssh(SshSignIn::Key(String::new())),
+        protocol => protocol,
     }
 }
 
@@ -205,6 +215,27 @@ mod tests {
             assert_eq!(read.picture, written.picture);
             assert_ne!(read.server.id, written.server.id);
         }
+    }
+
+    #[test]
+    fn a_group_holds_both_protocols_but_never_the_place_of_a_key() {
+        let mut ssh = member("srv-ssh.example:22", "", 0);
+        ssh.server.protocol = Protocol::Ssh(SshSignIn::Key("C:/secret place/id".into()));
+        let group = Group {
+            members: vec![member("a.example", "", 0), ssh],
+            ..Group::default()
+        };
+        let bytes = group.to_bytes();
+        assert!(!String::from_utf8_lossy(&bytes).contains("secret place"));
+        let read = Group::from_bytes(&bytes).unwrap();
+        let protocols: Vec<_> = read.members.iter().map(|member| &member.server.protocol).collect();
+        let nowhere = Protocol::Ssh(SshSignIn::Key(String::new()));
+        assert_eq!(protocols, [&Protocol::Rdp, &nowhere]);
+        // Written there by somebody else.
+        let text = "[rusty group]\r\n[rusty server]\r\nfull address:s:a.example:22\r\nrusty protocol:s:ssh\r\n\
+                    rusty ssh sign in:s:key\r\nrusty ssh key:s:C:/other\r\n";
+        let read = Group::from_bytes(text.as_bytes()).unwrap();
+        assert_eq!(read.members[0].server.protocol, nowhere);
     }
 
     #[test]

@@ -23,8 +23,8 @@ pub(crate) enum Panel {
     Menu {
         id: u64,
         open: bool,
-        /// The remote computer listens.
-        connected: bool,
+        /// The remote computer is a Windows that listens.
+        windows: bool,
     },
     /// The saved servers, and any other computer.
     Servers,
@@ -55,8 +55,8 @@ impl Panel {
     pub fn height(&self, servers: usize) -> f32 {
         match self {
             Self::Preview { picture, .. } => 2. * PAD + 38. + picture.as_ref().map_or(0., |_| PICTURE.1 + 6.),
-            Self::Menu { open, connected, .. } => {
-                let rows = match (open, connected) {
+            Self::Menu { open, windows, .. } => {
+                let rows = match (open, windows) {
                     (false, _) => 2.,
                     (true, false) => 3.,
                     (true, true) => 9.,
@@ -113,6 +113,8 @@ impl Dock {
                     tr("Fermé : cliquez pour vous connecter", "Closed: click to connect").into()
                 } else if item.connected {
                     item.address.clone()
+                } else if item.ssh {
+                    tr("Connexion perdue", "Connection lost").into()
                 } else {
                     tr("Reconnexion...", "Reconnecting...").into()
                 };
@@ -131,7 +133,7 @@ impl Dock {
                 });
                 vec![div().child(texts).children(picture).into_any_element()]
             }
-            Panel::Menu { id, open, connected } => {
+            Panel::Menu { id, open, windows } => {
                 let id = *id;
                 let action = |place: usize, code, text, event: fn(u64) -> DockEvent, cx: &mut Context<Self>| {
                     row(("action", place), glyph(code), text)
@@ -158,7 +160,7 @@ impl Dock {
                         action(1, "\u{e921}", tr("Réduire", "Minimize"), DockEvent::Minimize, cx),
                         action(2, "\u{e8bb}", tr("Déconnecter", "Disconnect"), DockEvent::Close, cx),
                     ];
-                    if *connected {
+                    if *windows {
                         rows.extend([
                             action(
                                 3,

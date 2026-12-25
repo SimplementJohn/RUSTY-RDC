@@ -13,6 +13,7 @@ engine.workspace = true
 gpui-kit.workspace = true
 log.workspace = true
 rdpfile.workspace = true
+ssh.workspace = true
 tokio.workspace = true
 ui-kit.workspace = true
 win.workspace = true

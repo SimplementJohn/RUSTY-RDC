@@ -69,7 +69,7 @@ impl Client {
     fn do_remote(&mut self, id: u64, action: Remote, cx: &mut Context<Self>) {
         // It may have ended while the question was there.
         let open = self.sessions.open.iter().find(|open| open.id == id && open.connected);
-        let Some(handle) = open.map(|open| open.handle.clone()) else {
+        let Some(handle) = open.and_then(|open| open.handle.rdp().cloned()) else {
             return;
         };
         self.switch_to(id, cx);

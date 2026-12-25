@@ -32,6 +32,8 @@ pub struct Arguments {
     pub uninstall: bool,
     /// `--demo:stats`: the panel of a session instead of the launcher.
     pub demo_stats: bool,
+    /// `--demo:terminal`: the window of an SSH server.
+    pub demo_terminal: bool,
     /// `--demo:update`: as if a new version were ready.
     pub demo_update: bool,
     /// `--demo:download`: as if a new version were on its way.
@@ -78,6 +80,10 @@ impl Arguments {
                 ("demo", Some("stats")) => {
                     parsed.demo = Some(None);
                     parsed.demo_stats = true;
+                }
+                ("demo", Some("terminal")) => {
+                    parsed.demo = Some(None);
+                    parsed.demo_terminal = true;
                 }
                 ("demo", Some("update")) => {
                     parsed.demo = Some(None);
@@ -204,6 +210,7 @@ mod tests {
     fn the_demo_can_open_on_a_tab() {
         assert_eq!(parse("--demo").unwrap().demo, Some(None));
         assert!(!parse("--demo").unwrap().demo_stats && parse("--demo:stats").unwrap().demo_stats);
+        assert!(parse("--demo:terminal").unwrap().demo_terminal);
         assert!(parse("--demo:update").unwrap().demo_update);
         assert!(parse("--demo:download").unwrap().demo_download);
         assert!(parse("--demo:file").unwrap().demo_file);

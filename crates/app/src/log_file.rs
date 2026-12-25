@@ -16,7 +16,7 @@ const NAME: &str = "rusty-rdc.log";
 const OLD_NAME: &str = "rusty-rdc.old.log";
 const MAX_BYTES: u64 = 1024 * 1024;
 const HIDDEN: &str = "***";
-const OURS: [&str; 10] = [
+const OURS: [&str; 12] = [
     "app",
     "credentials",
     "dialogs",
@@ -24,6 +24,8 @@ const OURS: [&str; 10] = [
     "launcher",
     "rdpfile",
     "session",
+    "ssh",
+    "terminal",
     "ui_kit",
     "updater",
     "win",

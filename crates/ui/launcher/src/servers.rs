@@ -406,7 +406,17 @@ impl Launcher {
         let detail = if server.name.is_empty() {
             server.document.str("username").unwrap_or_default()
         } else {
-            server.address()
+            server.shown_address()
+        };
+        let detail = if server.protocol.is_ssh() {
+            // First: the end of a long line is cut.
+            ["SSH", detail]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · ")
+        } else {
+            detail.to_owned()
         };
         let title = if server.favorite {
             format!("★ {}", server.title())
@@ -445,10 +455,7 @@ impl Launcher {
                     .flex_1()
                     .min_w_0()
                     .child(line(title, theme::text()).pr(theme::dp(16.)))
-                    .child(
-                        line(detail.to_owned(), theme::disabled_text())
-                            .when(start.is_some(), |line| line.pr(theme::dp(26.))),
-                    ),
+                    .child(line(detail, theme::disabled_text()).when(start.is_some(), |line| line.pr(theme::dp(26.)))),
             )
             .children(start)
             .child(more);

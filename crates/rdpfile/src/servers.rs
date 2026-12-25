@@ -20,6 +20,9 @@ const NOTE: &str = "rusty note";
 const FAVORITE: &str = "rusty favorite";
 const ORDER: &str = "rusty order";
 const START: &str = "rusty start";
+const PROTOCOL: &str = "rusty protocol";
+const SSH_SIGN_IN: &str = "rusty ssh sign in";
+const SSH_KEY: &str = "rusty ssh key";
 /// The value of [`LOGO`] for a picture of the user. No drawing has this name.
 const PICTURE: &str = "picture";
 /// A picture of ours is far smaller.
@@ -42,8 +45,38 @@ pub struct Server {
     pub favorite: bool,
     /// In a group: it waits in the dock for a click, instead of starting with the others.
     pub waits: bool,
-    /// Every setting of the connection.
+    pub protocol: Protocol,
+    /// Every setting of the connection. For SSH, only the address, always with its port, and the user name count.
     pub document: Document,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Protocol {
+    #[default]
+    Rdp,
+    Ssh(SshSignIn),
+}
+
+impl Protocol {
+    pub fn is_ssh(&self) -> bool {
+        matches!(self, Self::Ssh(_))
+    }
+
+    /// Whatever the way to sign in.
+    pub fn is_same(&self, other: &Self) -> bool {
+        self.is_ssh() == other.is_ssh()
+    }
+}
+
+/// What the user proves who they are with.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SshSignIn {
+    #[default]
+    Password,
+    /// The path of a private key of this computer. Empty when it is not known yet.
+    Key(String),
+    /// The keys of the SSH agent.
+    Agent,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,7 +110,7 @@ impl Server {
     /// Its address without a name.
     pub fn title(&self) -> &str {
         if self.name.is_empty() {
-            self.address()
+            self.shown_address()
         } else {
             &self.name
         }
@@ -85,6 +118,16 @@ impl Server {
 
     pub fn address(&self) -> &str {
         self.document.str("full address").unwrap_or_default()
+    }
+
+    /// Without the port every SSH server has.
+    pub fn shown_address(&self) -> &str {
+        let address = self.address();
+        if self.protocol.is_ssh() {
+            address.strip_suffix(":22").unwrap_or(address)
+        } else {
+            address
+        }
     }
 
     pub(crate) fn from_document(id: String, document: Document) -> Self {
@@ -105,6 +148,7 @@ impl Server {
             note: document.str(NOTE).unwrap_or_default().to_owned(),
             favorite: document.int(FAVORITE) == Some(1),
             waits: document.int(START) == Some(0),
+            protocol: protocol(&document),
             document,
         }
     }
@@ -138,8 +182,38 @@ impl Server {
         } else {
             document.remove(START);
         }
+        for key in [PROTOCOL, SSH_SIGN_IN, SSH_KEY] {
+            document.remove(key);
+        }
+        if let Protocol::Ssh(sign_in) = &self.protocol {
+            document.set(PROTOCOL, Value::Str(SSH.into()));
+            let (name, key) = match sign_in {
+                SshSignIn::Password => ("password", None),
+                SshSignIn::Key(path) => (KEY, Some(path)),
+                SshSignIn::Agent => (AGENT, None),
+            };
+            document.set(SSH_SIGN_IN, Value::Str(name.into()));
+            if let Some(path) = key.filter(|path| !path.is_empty()) {
+                document.set(SSH_KEY, Value::Str(path.clone()));
+            }
+        }
         document
     }
+}
+
+const SSH: &str = "ssh";
+const KEY: &str = "key";
+const AGENT: &str = "agent";
+
+fn protocol(document: &Document) -> Protocol {
+    if document.str(PROTOCOL) != Some(SSH) {
+        return Protocol::Rdp;
+    }
+    Protocol::Ssh(match document.str(SSH_SIGN_IN) {
+        Some(KEY) => SshSignIn::Key(document.str(SSH_KEY).unwrap_or_default().to_owned()),
+        Some(AGENT) => SshSignIn::Agent,
+        _ => SshSignIn::Password,
+    })
 }
 
 /// The tags of a list with commas, each once.
@@ -156,7 +230,19 @@ pub fn tags(text: &str) -> Vec<String> {
 /// The settings alone, for a file to give away.
 pub fn without_our_keys(document: &Document) -> Document {
     let mut document = document.clone();
-    for key in [NAME, COLOR, LOGO, TAGS, NOTE, FAVORITE, ORDER, START] {
+    for key in [
+        NAME,
+        COLOR,
+        LOGO,
+        TAGS,
+        NOTE,
+        FAVORITE,
+        ORDER,
+        START,
+        PROTOCOL,
+        SSH_SIGN_IN,
+        SSH_KEY,
+    ] {
         document.remove(key);
     }
     document
@@ -328,6 +414,38 @@ mod tests {
         assert_eq!(read.document.int("a key of the future"), Some(7));
         assert_eq!(Settings::from_document(&read.document).address, "srv-a.example");
         assert_eq!(without_our_keys(&read.document), saved.document);
+    }
+
+    #[test]
+    fn an_ssh_server_comes_back_and_its_keys_stay_with_us() {
+        let (_folder, store) = store();
+        let key = SshSignIn::Key(r"C:\Users\demo\.ssh\id demo".into());
+        for sign_in in [SshSignIn::Password, key, SshSignIn::Agent] {
+            let mut saved = server("srv-ssh.example:22");
+            saved.protocol = Protocol::Ssh(sign_in);
+            store.save_server(&saved).unwrap();
+            let read = store.servers().into_iter().find(|read| read.id == saved.id).unwrap();
+            assert_eq!(read.protocol, saved.protocol);
+            assert_eq!(
+                (read.title(), read.address()),
+                ("srv-ssh.example", "srv-ssh.example:22")
+            );
+            assert_eq!(without_our_keys(&read.document), saved.document);
+            // Back to a remote desktop: nothing of SSH stays in the file.
+            let back = Server {
+                protocol: Protocol::Rdp,
+                ..read
+            };
+            let text = back.to_document().to_text();
+            assert!(
+                !text.contains("rusty ssh") && !text.contains("rusty protocol"),
+                "{text}"
+            );
+        }
+        // A card of an older version has no protocol, and gets no key for it.
+        let old = server("srv-a.example");
+        assert_eq!(old.protocol, Protocol::Rdp);
+        assert!(!old.to_document().to_text().contains("rusty protocol"));
     }
 
     #[test]

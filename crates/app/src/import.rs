@@ -9,7 +9,8 @@ use rdpfile::{Group, Import, Server, Settings};
 use ui_kit::i18n::tr;
 
 use crate::{
-    client::{Client, answer, same_address},
+    client::{Client, answer},
+    groups::same_server,
     texts,
 };
 
@@ -52,7 +53,7 @@ fn read_all(paths: &[PathBuf]) -> Found {
 /// The same user on the same computer. Two accounts on one computer are two servers.
 fn is_known(server: &Server, known: &Server) -> bool {
     let [a, b] = [server, known].map(|server| Settings::from_document(&server.document));
-    same_address(&a.address, &b.address) && a.username.eq_ignore_ascii_case(&b.username)
+    same_server(server, known) && a.username.eq_ignore_ascii_case(&b.username)
 }
 
 impl Client {

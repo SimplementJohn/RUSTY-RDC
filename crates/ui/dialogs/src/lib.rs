@@ -1,6 +1,7 @@
 //! Modal windows. Each opens above `owner` (an HWND, 0 for none), disables it, and calls back exactly once:
 //! `None` when cancelled or closed.
 
+mod ask;
 mod audio;
 mod certificate;
 mod drives;
@@ -8,6 +9,7 @@ mod format;
 mod frame;
 mod gateway;
 mod group;
+mod host_key;
 mod import;
 mod message;
 mod native;
@@ -48,6 +50,45 @@ pub struct ResourceChoice {
 pub struct SignInAnswer {
     pub sign_in: SignIn,
     pub remember: bool,
+}
+
+/// Questions for one sign-in, all at once.
+#[derive(Clone, Debug, Default)]
+pub struct Asked {
+    pub heading: SharedString,
+    /// May come from the server.
+    pub text: SharedString,
+    pub fields: Vec<AskedField>,
+    /// The caption of a box to tick, where the answers can be kept.
+    pub remember: Option<&'static str>,
+    /// Below, such as what was wrong with the last answer.
+    pub remark: SharedString,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AskedField {
+    /// `&` marks its access key.
+    pub caption: String,
+    /// Not a secret.
+    pub visible: bool,
+    pub required: bool,
+    pub value: String,
+}
+
+/// One answer for each field.
+pub struct AskAnswer {
+    pub answers: Vec<Zeroizing<String>>,
+    pub remember: bool,
+}
+
+/// What an SSH server proves to be.
+#[derive(Clone, Debug)]
+pub struct HostKeyQuestion {
+    pub host: String,
+    pub algorithm: String,
+    pub fingerprint: String,
+    /// The fingerprint accepted before, when it was another one.
+    pub known: Option<String>,
 }
 
 #[derive(Debug)]
@@ -148,6 +189,27 @@ pub fn group(
         tr("Groupe de serveurs", "Group of servers"),
         group::WIDTH,
         move |closer, window, cx| group::GroupForm::new(name, entries, file, closer, window, cx),
+        cx,
+    );
+}
+
+pub fn ask(owner: isize, title: &str, asked: Asked, done: Done<AskAnswer>, cx: &mut App) {
+    open(
+        Closer::new(owner, done),
+        title,
+        ask::WIDTH,
+        move |closer, window, cx| ask::AskForm::new(asked, closer, window, cx),
+        cx,
+    );
+}
+
+/// `Some(())`: the user trusts it.
+pub fn host_key(owner: isize, asked: HostKeyQuestion, done: Done<()>, cx: &mut App) {
+    open(
+        Closer::new(owner, done),
+        "SSH",
+        host_key::WIDTH,
+        move |closer, _, _| host_key::HostKeyForm::new(asked, closer),
         cx,
     );
 }
@@ -264,12 +326,21 @@ pub fn gateway(owner: isize, current: Gateway, done: Done<Gateway>, cx: &mut App
 }
 
 pub fn failure(owner: isize, host: &str, failure: &Failure, done: Done<()>, cx: &mut App) {
-    let (host, failure) = (host.to_owned(), failure.clone());
+    let text = message::explain(failure.kind).replace("{host}", host);
+    show_failure(owner, parts::app_title(), text, failure.detail.clone(), done, cx);
+}
+
+pub fn ssh_failure(owner: isize, host: &str, failure: &ssh::Failure, done: Done<()>, cx: &mut App) {
+    let text = message::explain_ssh(failure.kind).replace("{host}", host);
+    show_failure(owner, "SSH", text, failure.detail.clone(), done, cx);
+}
+
+fn show_failure(owner: isize, title: &str, text: String, detail: String, done: Done<()>, cx: &mut App) {
     open(
         Closer::new(owner, done),
-        parts::app_title(),
+        title,
         message::FAILURE_WIDTH,
-        move |closer, _, _| message::FailureMessage::new(&host, &failure, closer),
+        move |closer, _, _| message::FailureMessage::new(text, detail, closer),
         cx,
     );
 }

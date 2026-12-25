@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use dialogs::{GroupAnswer, GroupEntry};
 use gpui_kit::*;
 use launcher::Card;
-use rdpfile::{Document, Group, Logo, Member, Server, Settings};
+use rdpfile::{Group, Logo, Member, Server, Settings};
 use ui_kit::tile::{Decoded, Face};
 
 use crate::{
@@ -24,12 +24,30 @@ pub(crate) fn decoded(member: &Member) -> Option<ui_kit::tile::Picture> {
     Decoded::read(picture).map(Into::into)
 }
 
+/// The same computer, reached with the same protocol.
+pub(crate) fn same_server(a: &Server, b: &Server) -> bool {
+    if a.protocol.is_ssh() && b.protocol.is_ssh() {
+        let [a, b] = [a, b].map(|server| ssh::split_address(server.address()));
+        return a
+            .zip(b)
+            .is_some_and(|(a, b)| a.0.eq_ignore_ascii_case(b.0) && a.1 == b.1);
+    }
+    a.protocol.is_same(&b.protocol) && same_address(a.address(), b.address())
+}
+
 /// Whether the password of a saved server may serve for a computer of a file: the same user, on the same computer,
 /// reached and checked in the same way.
-pub(crate) fn is_same(saved: &Document, asked: &Document) -> bool {
-    let [saved, asked] = [saved, asked].map(Settings::from_document);
-    same_address(&saved.address, &asked.address)
-        && saved.username.eq_ignore_ascii_case(&asked.username)
+pub(crate) fn is_same(saved: &Server, asked: &Server) -> bool {
+    if !same_server(saved, asked) {
+        return false;
+    }
+    let is_ssh = saved.protocol.is_ssh();
+    let [saved, asked] = [saved, asked].map(|server| Settings::from_document(&server.document));
+    if is_ssh {
+        // Whose names tell capital letters from small ones.
+        return saved.username == asked.username;
+    }
+    saved.username.eq_ignore_ascii_case(&asked.username)
         && saved.gateway == asked.gateway
         && saved.authentication == asked.authentication
 }
@@ -71,7 +89,7 @@ impl Client {
         let mut servers: Vec<_> = self.cards.iter().map(|card| (card.server.clone(), false)).collect();
         servers.retain(|(server, _)| {
             let mut members = group.members.iter();
-            !members.any(|member| is_same(&member.server.document, &server.document))
+            !members.any(|member| is_same(&member.server, server))
         });
         self.group_dialog(group, servers, Some(path), cx);
     }
@@ -162,7 +180,8 @@ impl Client {
         let starting = group.starting();
         for (member, starts) in group.members.into_iter().zip(starting) {
             let same = |place: &&Place| {
-                place.server.document == member.server.document && place.server.name == member.server.name
+                let (there, asked) = (&place.server, &member.server);
+                (&there.document, &there.name, &there.protocol) == (&asked.document, &asked.name, &asked.protocol)
             };
             // Opened a second time: the place is there already.
             if let Some(place) = self.sessions.group.iter().find(same) {
@@ -202,9 +221,12 @@ impl Client {
         }
         let Some(place) = self.sessions.member(id) else { return };
         let document = place.server.document.clone();
+        let server = self.saved_server(&place.server);
         let attempt = Attempt {
+            // The saved one knows which key.
+            protocol: server.as_ref().unwrap_or(&place.server).protocol.clone(),
             settings: Settings::from_document(&document),
-            server: self.saved_server(&document),
+            server,
             document,
             member: Some(id),
             from_file: true,
@@ -214,9 +236,9 @@ impl Client {
     }
 
     /// Whose password is in Windows already.
-    fn saved_server(&self, asked: &Document) -> Option<Server> {
+    fn saved_server(&self, asked: &Server) -> Option<Server> {
         let mut cards = self.cards.iter().map(|card| &card.server);
-        cards.find(|server| is_same(&server.document, asked)).cloned()
+        cards.find(|server| is_same(server, asked)).cloned()
     }
 
     /// Its tile leaves the dock.
@@ -232,7 +254,7 @@ mod tests {
     // Not everything: GPUI has a `test` macro of its own.
     use gpui_kit::{AppContext, TestAppContext};
     use launcher::Card;
-    use rdpfile::{Document, Group, Member, Server, Value};
+    use rdpfile::{Document, Group, Member, Protocol, Server, SshSignIn, Value};
 
     use super::{Client, Flags, Shown, with_shown};
     use crate::{
@@ -322,17 +344,32 @@ mod tests {
                 server: saved.clone(),
                 picture: None,
             }];
-            assert_eq!(client.saved_server(&saved.document), Some(saved.clone()));
+            assert_eq!(client.saved_server(&saved), Some(saved.clone()));
             for (key, value) in [
                 ("username", Value::Str("bob".into())),
                 ("full address", Value::Str("b.example".into())),
                 ("gatewayhostname", Value::Str("gateway.example".into())),
                 ("authentication level", Value::Int(0)),
             ] {
-                let mut other = saved.document.clone();
-                other.set(key, value);
+                let mut other = saved.clone();
+                other.document.set(key, value);
                 assert_eq!(client.saved_server(&other), None, "{key}");
             }
+            // The same address, but a terminal: another program answers there.
+            let mut other = saved.clone();
+            other.protocol = Protocol::Ssh(SshSignIn::Password);
+            assert_eq!(client.saved_server(&other), None);
+
+            // The file does not say where the key is, nor always the port.
+            other.protocol = Protocol::Ssh(SshSignIn::Key("C:/keys/demo".into()));
+            other.document.set("full address", Value::Str("a.example:22".into()));
+            client.cards[0].server = other.clone();
+            let mut asked = other.clone();
+            asked.protocol = Protocol::Ssh(SshSignIn::Key(String::new()));
+            asked.document.set("full address", Value::Str("A.example".into()));
+            assert_eq!(client.saved_server(&asked), Some(other));
+            asked.document.set("full address", Value::Str("a.example:2222".into()));
+            assert_eq!(client.saved_server(&asked), None);
         });
     }
 
