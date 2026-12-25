@@ -26,15 +26,14 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | Groups | Several computers in one `.rrdp` file. The question before connecting names every one of them. See `docs/decisions/0012`. |
 | Import | From the lists of other programs, after a window that shows every computer. No password is read, and nothing more of this computer is shared. See `docs/decisions/0013`. |
 | Strip | Above the banner, one at a time, always with a way to close it: a new version, or a computer worth saving. |
-| Several sessions | One program holds them all. The dock at the edge of the main monitor leads from one to another, hides by itself, never takes the keyboard and moves only when Windows allows animations. `Ctrl+Alt+Left` and `Right` do the same. See `docs/decisions/0011`. |
+| Several sessions | One program holds them all. The dock at the edge of the main monitor leads from one to another, hides by itself, never takes the keyboard and moves only when Windows allows animations. It is dark with an orange wave in every style, also the original one. `Ctrl+Alt+Left` and `Right` do the same. See `docs/decisions/0011`. |
 | Remote actions | In the menu of a session in the dock, through the keyboard of the session. What disturbs others asks first. See `docs/decisions/0014`. |
-| Mica style | The default. Layout and sizes of the original one, with the orange of the logo, our icons and Mica behind the windows. |
-| Rusty style | Its own look, chosen in the GitHub tab. Same windows, texts, order and behaviour. |
+| Rusty style | The default. Its own look; the GitHub tab chooses the style and the material. Same windows, texts, order and behaviour. |
 | Stats for nerds | Ctrl+Alt+S, or the signal icon. The ping goes only to the computer the user connects to, and only while the panel is open or a chart is pinned. What cannot be measured says so. See `docs/decisions/0008` and `0016`. |
 | Installing | From the GitHub tab, for the current user only. `.rrdp` files are ours, with the content of an `.rdp` file or a group. For `.rdp` files we are only offered to the user: never take them from `mstsc`. See `docs/decisions/0009`. |
-| Connection bar | It can be dragged to another monitor, and has a button for all monitors. Dragged down, or with a double-click, it makes the session a window, as the title bar of a maximized window does. A window leaves the other monitors and has a desktop of its own size. It is bevelled in the Mica and Rusty styles. |
+| Connection bar | It can be dragged to another monitor, and has a button for all monitors. Dragged down, or with a double-click, it makes the session a window, as the title bar of a maximized window does. A window leaves the other monitors and has a desktop of its own size. It hangs from the edge of the screen with a wave on each side, in the same grey in every style, also the original one: the user wants it so. |
 | Logo | Ours, in the title bar, the taskbar and the banner. |
-| Icons | Our own in the Mica and Rusty styles. The original style reads those of the local `mstsc`, with a plain drawing where there is none. |
+| Icons | Our own in the Rusty style. The original style reads those of the local `mstsc`, with a plain drawing where there is none. |
 | Bugs of mstsc | A bug that only affects the local window may be fixed. |
 | Speed | Faster, less memory. |
 | Languages | That of Windows if we have it, else English. The GitHub tab changes it. See `docs/decisions/0017`. |

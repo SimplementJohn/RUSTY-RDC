@@ -293,8 +293,7 @@ impl Dock {
     }
 
     fn start_ripple(&mut self, cx: &mut Context<Self>) {
-        // The original style has no wave.
-        if self.visible && self.animated && self.out.target() == 0. && theme::has_own_icons() {
+        if self.visible && self.animated && self.out.target() == 0. {
             self.ripple = Some(Instant::now());
             cx.notify();
         }
@@ -659,21 +658,6 @@ impl Dock {
         .h(px(area.height))
     }
 
-    /// The original style: a plain handle.
-    fn handle(&self) -> impl IntoElement + use<> {
-        let area = self.geometry().strip();
-        let handle = div()
-            .absolute()
-            .top(px(area.top + area.height / 4.))
-            .h(px(area.height / 2.))
-            .w(px(5.))
-            .bg(theme::dock_accent());
-        match self.place.side {
-            Side::Left => handle.left_0().rounded_r(px(3.)),
-            Side::Right => handle.right_0().rounded_l(px(3.)),
-        }
-    }
-
     fn sessions(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let geometry = self.geometry();
         let side = geometry.tile();
@@ -841,7 +825,7 @@ impl Dock {
             .top(px(area.top))
             .w(px(area.width))
             .h(px(area.height))
-            .rounded(px(if theme::has_own_icons() { 16. } else { 4. }))
+            .rounded(px(16.))
             .border_1()
             .border_color(theme::dock_border())
             .bg(theme::dock())
@@ -905,10 +889,8 @@ impl Render for Dock {
             if let Some(area) = self.panel_area() {
                 root = root.children(self.panel_view(area, window, cx));
             }
-        } else if theme::has_own_icons() {
-            root = root.child(self.wave(now));
         } else {
-            root = root.child(self.handle());
+            root = root.child(self.wave(now));
         }
         root
     }

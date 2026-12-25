@@ -15,7 +15,7 @@ Released as an early version. The open boxes are written and wait for a check ag
 
 ## 0.2: faster, and easier to look into
 
-- [x] Three styles, with icons of our own
+- [x] Two styles, with icons of our own
 - [x] Stats for nerds: ping, lost packets, throughput, pictures per second
 - [x] The connection bar goes to another monitor, one button for all monitors
 - [ ] UDP and H.264, checked against a real Windows host

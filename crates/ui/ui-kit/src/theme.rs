@@ -1,6 +1,5 @@
 //! Colours and metrics. The light palette of the original style is measured on the reference screenshots at 100 %; the
-//! dark one keeps the same roles on dark greys, with the blue of Windows. The Mica style has the same layout, the orange
-//! of the logo, and lets the material of the window through.
+//! dark one keeps the same roles on dark greys, with the blue of Windows.
 //!
 //! These functions answer for the current theme, which follows Windows: call them while rendering, never keep a colour
 //! and never write one (`rgb(...)`) in a view. Add a role here instead.
@@ -106,8 +105,6 @@ pub struct Appearance {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
-    /// The layout of mstsc with our own colours and icons, over Mica.
-    Mica,
     /// As mstsc, with its icons.
     Original,
     /// Fluent cards over a window material, after Rusty Files.
@@ -125,7 +122,7 @@ pub enum Material {
 
 impl Appearance {
     pub const DEFAULT: Self = Self {
-        style: Style::Mica,
+        style: Style::Rusty,
         material: Material::Mica,
         opacity: 50,
     };
@@ -156,10 +153,6 @@ pub fn is_rusty() -> bool {
     appearance().style == Style::Rusty
 }
 
-fn is_mica() -> bool {
-    appearance().style == Style::Mica
-}
-
 /// Whether the icons are our own rather than those of mstsc.
 pub fn has_own_icons() -> bool {
     appearance().style != Style::Original
@@ -180,7 +173,7 @@ pub fn init(cx: &mut App) {
 pub fn dress(window: &mut Window) {
     let backdrop = match (appearance().style, appearance().material) {
         (Style::Original, _) | (Style::Rusty, Material::Solid) => None,
-        (Style::Mica, _) | (_, Material::Mica) => Some(Backdrop::Mica),
+        (_, Material::Mica) => Some(Backdrop::Mica),
         (_, Material::MicaAlt) => Some(Backdrop::MicaAlt),
         (_, Material::Acrylic) => Some(Backdrop::Acrylic),
     };
@@ -208,15 +201,6 @@ fn ground() -> Rgba {
     };
     let color = rgb(if is_dark() { 0x202020 } else { 0xf3f3f3 });
     Rgba { a: alpha, ..color }
-}
-
-/// The bottom layer of the Mica style. Its tint is the grey of the original layout.
-fn mica_ground() -> Rgba {
-    let (color, alpha) = if is_dark() { (0x161617, 0.45) } else { (0xf0f0f0, 0.35) };
-    Rgba {
-        a: if HAS_BACKDROP.get() { alpha } else { 1. },
-        ..rgb(color)
-    }
 }
 
 /// The accent colour the user chose in Windows, in the shade Windows itself uses on this theme.
@@ -269,18 +253,13 @@ pub fn refresh_accent(window: &mut Window) {
     }
 }
 
-/// `name: light, dark; Rusty light, Rusty dark => Mica light, Mica dark;` Without the last pair, the Mica style has the
-/// colours of the original one.
+/// `name: light, dark; Rusty light, Rusty dark;`
 macro_rules! roles {
     ($(
         $(#[$doc:meta])*
-        $name:ident: $light:literal, $dark:literal; $rusty_light:expr, $rusty_dark:expr
-            $(=> $mica_light:expr, $mica_dark:expr)?;
+        $name:ident: $light:literal, $dark:literal; $rusty_light:expr, $rusty_dark:expr;
     )*) => {
         $($(#[$doc])* pub fn $name() -> Rgba {
-            $(if is_mica() {
-                return if is_dark() { $mica_dark } else { $mica_light };
-            })?
             match (is_rusty(), is_dark()) {
                 (false, false) => rgb($light),
                 (false, true) => rgb($dark),
@@ -293,16 +272,12 @@ macro_rules! roles {
 
 roles! {
     /// Behind everything.
-    face: 0xf0f0f0, 0x161617; ground(), ground()
-        => mica_ground(), mica_ground();
+    face: 0xf0f0f0, 0x161617; ground(), ground();
     /// Tab pages and dialogs.
-    page: 0xf9f9f9, 0x1c1c1e; rgba(0xffffff00), rgba(0xffffff00)
-        => rgba(0xffffff80), rgba(0xffffff0a);
+    page: 0xf9f9f9, 0x1c1c1e; rgba(0xffffff00), rgba(0xffffff00);
     /// Tabs that are not selected, and the faint shadow of the page.
-    tab: 0xf3f3f3, 0x161617; rgba(0xffffff00), rgba(0xffffff00)
-        => rgba(0xffffff30), rgba(0xffffff05);
-    tab_border: 0xe5e5e5, 0x333336; rgba(0xffffff00), rgba(0xffffff00)
-        => rgba(0x0000001a), rgba(0xffffff1c);
+    tab: 0xf3f3f3, 0x161617; rgba(0xffffff00), rgba(0xffffff00);
+    tab_border: 0xe5e5e5, 0x333336; rgba(0xffffff00), rgba(0xffffff00);
     /// Text fields, and the upper part of message boxes.
     field: 0xffffff, 0x0f0f10; rgba(0xffffffc0), rgba(0xffffff0f);
     field_border: 0x8a8a8a, 0x5a5a5f; rgba(0x00000030), rgba(0xffffff24);
@@ -313,16 +288,12 @@ roles! {
     /// The darker edge under a button.
     control_edge: 0xbababa, 0x3f3f42; rgba(0x00000018), rgba(0xffffff00);
     /// The same, under the default button.
-    default_edge: 0x006bbe, 0x2f7fb8; rgba(0xffffff00), rgba(0xffffff00)
-        => rgb(0x9a3f12), rgb(0xa84f27);
+    default_edge: 0x006bbe, 0x2f7fb8; rgba(0xffffff00), rgba(0xffffff00);
     disabled_control: 0xf5f5f5, 0x232325; rgba(0xffffff50), rgba(0xffffff0a);
     disabled_border: 0xe5e5e5, 0x2c2c2f; rgba(0x00000010), rgba(0xffffff10);
-    button_hover: 0xe0eef9, 0x38383c; rgba(0xffffffff), rgba(0xffffff22)
-        => rgb(0xfdeee5), rgb(0x38383c);
-    button_pressed: 0xcce4f7, 0x232325; rgba(0x00000010), rgba(0xffffff0c)
-        => rgb(0xf9dccb), rgb(0x232325);
-    button_pressed_border: 0x005499, 0x2f7fb8; rgba(0x0000001c), rgba(0xffffff1a)
-        => rgb(0x9a3f12), rgb(0xa84f27);
+    button_hover: 0xe0eef9, 0x38383c; rgba(0xffffffff), rgba(0xffffff22);
+    button_pressed: 0xcce4f7, 0x232325; rgba(0x00000010), rgba(0xffffff0c);
+    button_pressed_border: 0x005499, 0x2f7fb8; rgba(0x0000001c), rgba(0xffffff1a);
     /// Closed lists.
     list_border: 0xd2d2d2, 0x4a4a4e; rgba(0x0000001c), rgba(0xffffff1a);
     list_hover: 0xf6f6f6, 0x38383c; rgba(0xffffffff), rgba(0xffffff22);
@@ -330,22 +301,18 @@ roles! {
     /// Open lists.
     popup: 0xffffff, 0x2c2c2f; rgba(0xf9f9f9ff), rgba(0x2c2c2cff);
     popup_border: 0x8a8a8a, 0x4a4a4e; rgba(0x00000024), rgba(0xffffff24);
-    row_hover: 0xe0eef9, 0x38383c; rgba(0x0000000c), rgba(0xffffff14)
-        => rgb(0xfdeee5), rgb(0x38383c);
+    row_hover: 0xe0eef9, 0x38383c; rgba(0x0000000c), rgba(0xffffff14);
     /// The arrow of lists.
     arrow: 0x707070, 0xa1a1a6; rgba(0x5d5d5dff), rgba(0xc8c8c8ff);
     disabled_arrow: 0xb0b0b0, 0x5a5a5f; rgba(0xa0a0a0ff), rgba(0x707070ff);
     text: 0x000000, 0xf4f4f5; rgba(0x000000e6), rgba(0xfffffff2);
     disabled_text: 0x6d6d6d, 0x8e8e93; rgba(0x000000a0), rgba(0xffffffa0);
     /// Group boxes.
-    border: 0xdcdcdc, 0x3f3f42; rgba(0x00000014), rgba(0xffffff16)
-        => rgba(0x00000022), rgba(0xffffff20);
+    border: 0xdcdcdc, 0x3f3f42; rgba(0x00000014), rgba(0xffffff16);
     /// Default button and focused fields.
-    focus_border: 0x0078d4, 0x4cc2ff; windows_accent(), windows_accent()
-        => rgb(0xce6a3b), rgb(0xce6a3b);
+    focus_border: 0x0078d4, 0x4cc2ff; windows_accent(), windows_accent();
     /// Ticked boxes, slider thumbs, progress.
-    accent: 0x005fb8, 0x4cc2ff; windows_accent(), windows_accent()
-        => rgb(0xb04a18), rgb(0xce6a3b);
+    accent: 0x005fb8, 0x4cc2ff; windows_accent(), windows_accent();
     on_accent: 0xffffff, 0x0f0f10; rgba(0xffffffff), rgba(0x000000e6);
     /// Boxes and radio buttons that are not ticked.
     mark: 0xf3f3f3, 0x0f0f10; rgba(0x00000008), rgba(0xffffff0a);
@@ -354,41 +321,28 @@ roles! {
     /// Also fills a ticked one.
     disabled_mark_border: 0xc5c5c5, 0x4a4a4e; rgba(0x00000038), rgba(0xffffff38);
     /// Lists that scroll, and their bar.
-    list: 0xffffff, 0x161617; rgba(0xffffff60), rgba(0x00000024)
-        => rgba(0xffffff70), rgba(0x00000030);
+    list: 0xffffff, 0x161617; rgba(0xffffff60), rgba(0x00000024);
     scroll_track: 0xf0f0f0, 0x232325; rgba(0xffffff00), rgba(0xffffff00);
-    scroll_thumb: 0xcdcdcd, 0x5a5a5f; rgba(0x00000060), rgba(0xffffff60)
-        => rgb(0xce6a3b), rgb(0xa84f27);
-    scroll_thumb_lit: 0xa6a6a6, 0x8e8e93; rgba(0x00000090), rgba(0xffffff98)
-        => rgb(0xb04a18), rgb(0xe08a5c);
+    scroll_thumb: 0xcdcdcd, 0x5a5a5f; rgba(0x00000060), rgba(0xffffff60);
+    scroll_thumb_lit: 0xa6a6a6, 0x8e8e93; rgba(0x00000090), rgba(0xffffff98);
     /// Sliders.
     track: 0xe7eaea, 0x2c2c2f; rgba(0x00000050), rgba(0xffffff50);
     track_border: 0xd6d6d6, 0x3f3f42; rgba(0xffffff00), rgba(0xffffff00);
     tick: 0xc4c4c4, 0x5a5a5f; rgba(0x00000038), rgba(0xffffff38);
     disabled_thumb: 0xcccccc, 0x4a4a4e; rgba(0xb0b0b0ff), rgba(0x606060ff);
     /// Selected text and list rows.
-    selection: 0x0078d7, 0x1f5f99; windows_accent(), windows_accent()
-        => rgb(0xb04a18), rgb(0x7a4329);
+    selection: 0x0078d7, 0x1f5f99; windows_accent(), windows_accent();
     on_selection: 0xffffff, 0xf4f4f5; rgba(0xffffffff), rgba(0x000000e6);
-    link: 0x0066cc, 0x4cc2ff; windows_accent(), windows_accent()
-        => rgb(0xb04a18), rgb(0xe08a5c);
-    banner_title: 0x003399, 0xf4f4f5; rgba(0x000000e6), rgba(0xfffffff2)
-        => rgb(0x1b1b1b), rgb(0xf4f4f5);
+    link: 0x0066cc, 0x4cc2ff; windows_accent(), windows_accent();
+    banner_title: 0x003399, 0xf4f4f5; rgba(0x000000e6), rgba(0xfffffff2);
     /// The round button of "Show Options".
-    round_arrow: 0x2f4a9c, 0x4cc2ff; windows_accent(), windows_accent()
-        => rgb(0xb04a18), rgb(0xe08a5c);
-    round_border: 0xa3b0db, 0x4a4a4e; rgba(0x0000001c), rgba(0xffffff1a)
-        => rgb(0xe3b9a3), rgb(0x4a4a4e);
+    round_arrow: 0x2f4a9c, 0x4cc2ff; windows_accent(), windows_accent();
+    round_border: 0xa3b0db, 0x4a4a4e; rgba(0x0000001c), rgba(0xffffff1a);
     round_face: 0xe4e9e6, 0x2c2c2f; rgba(0xffffffc0), rgba(0xffffff14);
     round_top: 0xfdfefe, 0x3f3f42; rgba(0xffffff00), rgba(0xffffff00);
     round_above_middle: 0xdce2df, 0x333336; rgba(0xffffff00), rgba(0xffffff00);
     round_below_middle: 0xd3dad6, 0x2c2c2f; rgba(0xffffff00), rgba(0xffffff00);
     round_bottom: 0xe9efeb, 0x333336; rgba(0xffffff00), rgba(0xffffff00);
-    /// The connection bar of a session.
-    bar: 0x0063b1, 0x2c2c2f; rgba(0x202020ff), rgba(0x202020ff)
-        => rgba(0x1f1612ff), rgba(0x1f1612ff);
-    bar_hover: 0x2a7fc9, 0x3f3f42; rgba(0xffffff24), rgba(0xffffff24);
-    on_bar: 0xffffff, 0xf4f4f5; rgba(0xffffffff), rgba(0xffffffff);
     close_hover: 0xc42b1c, 0xc42b1c; rgba(0xc42b1cff), rgba(0xc42b1cff);
     /// Tooltips.
     hint: 0xf9f9f9, 0x2c2c2f; rgba(0xf9f9f9ff), rgba(0x2c2c2cff);
@@ -397,55 +351,72 @@ roles! {
     /// Around a remote desktop smaller than its window.
     surround: 0x202020, 0x202020; rgba(0x202020ff), rgba(0x202020ff);
     /// Behind a dialog.
-    dialog: 0xf9f9f9, 0x1c1c1e; ground(), ground()
-        => mica_ground(), mica_ground();
+    dialog: 0xf9f9f9, 0x1c1c1e; ground(), ground();
     /// The upper part of a dialog, with its message.
-    message: 0xffffff, 0x0f0f10; rgba(0xffffff80), rgba(0xffffff0a)
-        => rgba(0xffffff80), rgba(0x00000040);
+    message: 0xffffff, 0x0f0f10; rgba(0xffffff80), rgba(0xffffff0a);
     /// Under the content of a group box. The classic one is only a line.
-    card: 0xf9f9f9, 0x1c1c1e; rgba(0xffffff99), rgba(0xffffff0d)
-        => rgba(0xffffff80), rgba(0xffffff0a);
+    card: 0xf9f9f9, 0x1c1c1e; rgba(0xffffff99), rgba(0xffffff0d);
     /// The strip at the top of the main window, and its main button.
-    notice: 0x0063b1, 0x1f5f99; rgba(0x202020ff), rgba(0x383838ff)
-        => rgb(0xb04a18), rgb(0x8f3f17);
+    notice: 0x0063b1, 0x1f5f99; rgba(0x202020ff), rgba(0x383838ff);
     on_notice: 0xffffff, 0xffffff; rgba(0xffffffff), rgba(0xffffffff);
     notice_button: 0xffffff, 0xffffff; rgba(0xffffffff), rgba(0xffffffff);
-    on_notice_button: 0x003e6f, 0x003e6f; rgba(0x202020ff), rgba(0x202020ff)
-        => rgb(0x7a2f0c), rgb(0x7a2f0c);
-    /// The dock beside the sessions, over any picture.
-    dock: 0xf3f3f3, 0x2c2c2f; rgba(0x202020f2), rgba(0x202020f2)
-        => rgba(0x1f1612f2), rgba(0x1f1612f2);
-    dock_border: 0xa0a0a0, 0x5a5a5f; rgba(0xffffff30), rgba(0xffffff30)
-        => rgba(0xff9a5050), rgba(0xff9a5050);
-    dock_hover: 0xd9e8f5, 0x3f3f42; rgba(0xffffff24), rgba(0xffffff24)
-        => rgba(0xffffff24), rgba(0xffffff24);
-    on_dock: 0x000000, 0xf4f4f5; rgb(0xffffff), rgb(0xffffff)
-        => rgb(0xffffff), rgb(0xffffff);
-    faint_on_dock: 0x5d5d5d, 0xb0b0b5; rgba(0xffffffb8), rgba(0xffffffb8)
-        => rgba(0xffffffb8), rgba(0xffffffb8);
-    /// The session in front, and the wave at the edge.
-    dock_accent: 0x0078d4, 0x4cc2ff; rgb(ACCENT.get().1), rgb(ACCENT.get().1)
-        => rgb(0xf0722a), rgb(0xf0722a);
+    on_notice_button: 0x003e6f, 0x003e6f; rgba(0x202020ff), rgba(0x202020ff);
 }
 
-/// The connection bar hangs from the edge of the screen, with a bevel. That of the original style is a plain strip.
-pub fn has_bevelled_bar() -> bool {
-    appearance().style != Style::Original
+/// The connection bar of a session is the same grey in every style and theme: it lies over the remote picture, which
+/// shows through a little.
+fn bar_shades() -> [Rgba; 2] {
+    [rgba(0x3b3b3ff0), rgba(0x29292cf0)]
 }
 
-/// Under the text of the bevelled bar. The remote picture shows through a little.
 pub fn bar_ground() -> Background {
-    let (top, bottom) = if is_rusty() {
-        (rgba(0x3b2a21f0), rgba(0x1a120ef0))
-    } else {
-        (rgba(0x333d4bf0), rgba(0x181c24f0))
-    };
+    let [top, bottom] = bar_shades();
     linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(bottom, 1.))
 }
 
-/// The bevel: a dark line outside, a light one inside.
-pub fn bar_edges() -> [Rgba; 2] {
-    [rgba(0x00000073), rgba(0xffffff40)]
+/// The bevel: a dark line outside, a light one inside. Both fade out where the bar leaves the edge of the screen.
+pub fn bar_edges() -> [Background; 2] {
+    [(0x00000020, 0x00000080), (0xffffff08, 0xffffff48)].map(|(top, bottom)| {
+        linear_gradient(
+            180.,
+            linear_color_stop(rgba(top), 0.),
+            linear_color_stop(rgba(bottom), 1.),
+        )
+    })
+}
+
+pub fn bar_hover() -> Rgba {
+    rgba(0xffffff24)
+}
+
+pub fn on_bar() -> Rgba {
+    rgb(0xf4f4f5)
+}
+
+/// The dock beside the sessions, over any picture: dark, with the orange of the logo, in every style and theme.
+pub fn dock() -> Rgba {
+    rgba(0x1f1612f2)
+}
+
+pub fn dock_border() -> Rgba {
+    rgba(0xff9a5050)
+}
+
+pub fn dock_hover() -> Rgba {
+    rgba(0xffffff24)
+}
+
+pub fn on_dock() -> Rgba {
+    rgb(0xffffff)
+}
+
+pub fn faint_on_dock() -> Rgba {
+    rgba(0xffffffb8)
+}
+
+/// The session in front, and the wave at the edge.
+pub fn dock_accent() -> Rgba {
+    rgb(0xf0722a)
 }
 
 /// The dot of a session in the dock.
@@ -511,27 +482,11 @@ pub fn banner_rows() -> [(f32, Rgba); 8] {
     ];
     const TOPS: [f32; 8] = [0., 10., 20., 32., 44., 55., 61., 67.];
     let colors = if is_dark() { DARK_ROWS } else { LIGHT };
-    std::array::from_fn(|index| {
-        let color = if is_mica() {
-            // A glow of the logo that fades out over the material.
-            let strength = if is_dark() { 0.16 } else { 0.22 };
-            Rgba {
-                a: strength * (1. - index as f32 / 7.),
-                ..rgb(0xff7a00)
-            }
-        } else {
-            rgb(colors[index])
-        };
-        (TOPS[index], color)
-    })
+    std::array::from_fn(|index| (TOPS[index], rgb(colors[index])))
 }
 
 /// The line under the banner, from top to bottom.
 pub fn banner_groove() -> [Rgba; 5] {
-    if is_mica() {
-        let none = rgba(0xffffff00);
-        return [none, none, tab_border(), none, none];
-    }
     let colors = if is_dark() {
         [0x1c1c1e, 0x262628, 0x333336, 0x262628, 0x1a1a1b]
     } else {
@@ -575,8 +530,6 @@ mod tests {
     #[test]
     fn text_is_readable_in_every_theme() {
         for (style, dark) in [
-            (Style::Mica, false),
-            (Style::Mica, true),
             (Style::Original, false),
             (Style::Original, true),
             (Style::Rusty, false),
@@ -600,7 +553,8 @@ mod tests {
                 ("selection", on_selection(), selection()),
                 ("accent", on_accent(), accent()),
                 ("link", link(), over(card(), face())),
-                ("bar", on_bar(), bar()),
+                ("top of the bar", on_bar(), over(bar_shades()[0], rgb(0xffffff))),
+                ("bottom of the bar", on_bar(), over(bar_shades()[1], rgb(0xffffff))),
                 ("notice", on_notice(), notice()),
                 ("dock", on_dock(), over(dock(), rgb(0xffffff))),
                 ("faint on dock", faint_on_dock(), over(dock(), rgb(0xffffff))),

@@ -20,7 +20,7 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0004](0004-icons-come-from-the-local-mstsc.md) | Icons are read from the local mstsc |
 | [0005](0005-own-settings-and-credentials.md) | Own settings folder and own credentials |
 | [0006](0006-dark-theme-and-github-tab.md) | A dark theme, a GitHub tab and automatic updates |
-| [0007](0007-rusty-style.md) | Three styles |
+| [0007](0007-rusty-style.md) | Two styles |
 | [0008](0008-stats-and-udp.md) | Measuring the connection, and UDP |
 | [0009](0009-installs-itself.md) | The program installs itself, and `.rrdp` files |
 | [0010](0010-saved-servers.md) | Saved servers |
@@ -32,3 +32,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0016](0016-pinned-charts.md) | Charts that stay on the screen |
 | [0017](0017-languages.md) | More languages than two |
 | [0018](0018-linux.md) | Linux, as a .deb and an AppImage |
+| [0019](0019-the-clipboard-has-its-own-thread.md) | The clipboard has its own thread |

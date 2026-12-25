@@ -76,7 +76,7 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 | **Files** | `.rdp` as `mstsc`, or [`.rrdp`](#several-servers-in-one-file) with several servers in one |
 | **Remote PC** | Task Manager, lock, restart, shut down, 60 pictures a second |
 | **Stats** | [Ping, losses, throughput](#stats-for-nerds), in a panel or pinned to the screen |
-| **At home** | [Eight languages](#eight-languages), three styles, light and dark, updates by itself |
+| **At home** | [Eight languages](#eight-languages), two styles, light and dark, updates by itself |
 
 ### Your servers, one click away
 
@@ -100,7 +100,7 @@ Right-click a server and choose **Save as a file...** to take it with you, or **
 
 ![The dock at the edge of the screen](docs/images/dock.png)
 
-Open as many sessions as you like. A small **wave** at the edge of the main screen shows where the **dock** hides: bring the mouse there and it slides out. A click goes to a session, and in full screen one picture pushes the other away.
+Open as many sessions as you like. A small orange **wave** at the edge of the main screen shows where the **dock** hides: bring the mouse there and it slides out. A click goes to a session, and in full screen one picture pushes the other away.
 
 <img align="right" src="docs/images/remote-actions.png" alt="The menu of a tile in the dock" width="240">
 
@@ -128,13 +128,13 @@ To change a `.rrdp` file later, right-click it and choose **Configure with RUSTY
 
 **Import...** in the Servers tab reads the lists of **RDCMan** and **mRemoteNG** (`.rdg`, `confCons.xml`, `.csv`) and as many `.rdp` files as you select. You see every computer before anything is saved. Folders become **tags**: a click on one shows its servers. Add a note, or mark your favourites to keep them first. Passwords are never read: each server asks once.
 
-### Three styles
+### Two styles
 
-![The Mica, Original and Rusty styles](docs/images/styles.png)
+![The Rusty and Original styles](docs/images/styles.png)
 
-**Mica** is the default: the layout you know, in orange, over the material of Windows 11. **Original** looks like `mstsc`. **Rusty** is larger, over Mica, Mica Alt or acrylic. All follow the light or dark theme of Windows, and the GitHub tab changes them at once.
+**Rusty** is the default: the layout you know, larger, in your accent colour, over Mica, Mica Alt or acrylic. **Original** looks like `mstsc`. All follow the light or dark theme of Windows, and the GitHub tab changes them at once.
 
-![The icons of the Mica and Rusty styles](docs/images/icons.png)
+![The icons of the Rusty style](docs/images/icons.png)
 
 ### Stats for nerds
 
@@ -235,7 +235,7 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/restrictedAdmin`, `/remoteGuard` | Connect without sending the password to the remote computer |
 | `/lang:<code>` | Language for this run: `de`, `en`, `es`, `fr`, `it`, `nl`, `pl` or `pt` |
 | `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
-| `/style:mica`, `/style:original`, `/style:rusty` | Style for this run |
+| `/style:original`, `/style:rusty` | Style for this run |
 | `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel, `--demo:update` a new version, `--demo:download` one on its way |
 | `/edit <file.rdp>` | Open the file in the launcher |
 | `/l` | List the monitors |
@@ -328,7 +328,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 - **Web account sign-in (Entra ID) does not work.** It needs an application registered in Entra. The option is shown and saved, and connecting with it says so.
 - `/shadow` and `/control` are not supported. They answer with a message.
 - Mica and acrylic need Windows 11 22H2 or newer. Before that, the windows have a plain colour.
-- UDP and H.264 are on, but no test covers them yet: the test server has neither.
+- UDP and H.264 are on, but no test covers a whole session with them yet: the test server has neither. A session that fails while UDP is on goes on over TCP by itself.
 - On Linux there are no smart cards, ports, WebAuthn, H.264 or Mica, and the settings of `mstsc` are not imported. Without a keyring no password is saved. Under Wayland it runs through XWayland.
 - On Linux without a graphics card, as in a virtual machine, Ubuntu 22.04 shows black windows: its Mesa has a flaw. Use a newer system there.
 - No macOS.
