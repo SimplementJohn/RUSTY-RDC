@@ -28,14 +28,14 @@
 > [!WARNING]
 > **Status: early.** First sessions with real Windows computers opened, on one and on three monitors. Everything else is tested against its own small RDP server, **not yet against real Windows hosts**: sound, drives, printers, gateway, remote restart... SSH terminals were tried with OpenSSH on one computer, not yet with servers in daily use. Keep `mstsc` at hand, and do not rely on RUSTY-RDC for important work yet.
 
-## What's new in 0.11.0
+## What's new in 0.12.0
 
 | | |
 |---|---|
-| **SSH servers** | A saved server is now a remote desktop or a [terminal](#ssh-the-same-way). Choose **Terminal (SSH)** at the top of the window that adds a server. Both kinds share the list, the dock and the `.rrdp` files |
-| **Three ways to sign in** | A password, a key file or the SSH agent. The key of each server is shown before anything is sent to it |
-| **When the connection drops** | The text stays, and Enter connects again |
-| **Saved passwords are found every time** | Windows could say that a saved password was missing while another one was being written |
+| **One window** | Every session, remote desktop or terminal, opens in the same window. A click in the [dock](#every-session-one-dock) replaces one with another, in the same place and at the same size |
+| **Separate windows** | A button of the dock gives each session a window of its own again |
+| **The dock in the window** | It is at the edge of the session in front and follows it. Another button puts it at the edge of the screen, where it now stays over other programs |
+| **A cursor that blinks** | A terminal shows that it waits for text |
 
 File transfer and tunnels over SSH are not there yet: see the [roadmap](ROADMAP.md). Every version is described in the [releases](https://github.com/SimplementJohn/RUSTY-RDC/releases).
 
