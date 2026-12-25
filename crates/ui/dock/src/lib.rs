@@ -204,7 +204,7 @@ impl Dock {
             update: None,
             place,
             separate: false,
-            inside: false,
+            inside: true,
             over: None,
             monitor,
             visible: false,
@@ -773,7 +773,8 @@ impl Dock {
 
     fn button(&self, index: usize, button: Button, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let on = match button {
-            Button::Inside => self.inside,
+            // Lit for what differs from the default: one window, with the dock in it.
+            Button::Inside => !self.inside,
             Button::Separate => self.separate,
             _ => false,
         };
