@@ -3,6 +3,7 @@
 use std::{
     ptr::{self, NonNull},
     slice,
+    sync::{Mutex, MutexGuard, PoisonError},
 };
 
 use windows::{
@@ -22,6 +23,13 @@ use crate::{Kind, Saved, normalise};
 #[derive(Debug, thiserror::Error)]
 #[error("Credential Manager: {0}")]
 pub struct Error(#[from] pub windows::core::Error);
+
+/// While an entry is written, Windows can say of another one that it is not there: a password seems lost, or deleted
+/// when it is not. So one access at a time.
+fn alone() -> MutexGuard<'static, ()> {
+    static ACCESS: Mutex<()> = Mutex::new(());
+    ACCESS.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// `host` may carry a port, which is ignored. Case does not matter.
 pub fn load(kind: Kind, host: &str) -> Result<Option<Saved>, Error> {
@@ -53,6 +61,7 @@ pub fn save(kind: Kind, host: &str, username: &str, password: &str) -> Result<()
         UserName: PWSTR(username.as_ptr().cast_mut()),
         ..Default::default()
     };
+    let _alone = alone();
     // SAFETY: every pointer is to a live buffer of this function, the strings end with a NUL, and Windows only reads.
     Ok(unsafe { CredWriteW(&credential, 0) }?)
 }
@@ -62,6 +71,7 @@ pub fn delete(kind: Kind, host: &str) -> Result<(), Error> {
     let Some(target) = target(kind, host) else {
         return Ok(());
     };
+    let _alone = alone();
     // SAFETY: `target` is a string that ends with a NUL.
     match unsafe { CredDeleteW(&target, CRED_TYPE_GENERIC, None) } {
         Err(error) if !is_not_found(&error) => Err(error.into()),
@@ -90,6 +100,7 @@ struct Credential(NonNull<CREDENTIALW>);
 
 impl Credential {
     fn read(target: &HSTRING, kind: CRED_TYPE) -> Result<Option<Self>, Error> {
+        let _alone = alone();
         let mut credential = ptr::null_mut();
         // SAFETY: `target` ends with a NUL, and `credential` is a valid place for the pointer.
         match unsafe { CredReadW(target, kind, None, &mut credential) } {
@@ -146,6 +157,25 @@ impl Drop for Credential {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nothing_seems_lost_while_others_write() {
+        let threads = (0..2).map(|thread| {
+            std::thread::spawn(move || {
+                let host = Host::new(&format!("alone-{thread}"));
+                for _ in 0..8 {
+                    save(Kind::Saved, &host.0, "alice", "not-real").unwrap();
+                    let there = load(Kind::Saved, &host.0).unwrap().is_some();
+                    delete(Kind::Saved, &host.0).unwrap();
+                    assert!(there && load(Kind::Saved, &host.0).unwrap().is_none());
+                }
+            })
+        });
+        threads
+            .collect::<Vec<_>>()
+            .into_iter()
+            .for_each(|thread| thread.join().unwrap());
+    }
 
     /// A made-up host. What a test saves for it is removed, also when the test fails.
     struct Host(String);

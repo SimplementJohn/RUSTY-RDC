@@ -33,3 +33,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0017](0017-languages.md) | More languages than two |
 | [0018](0018-linux.md) | Linux, as a .deb and an AppImage |
 | [0019](0019-the-clipboard-has-its-own-thread.md) | The clipboard has its own thread |
+| [0020](0020-ssh.md) | SSH servers, beside the remote desktops |

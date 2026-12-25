@@ -1,6 +1,6 @@
 //! Messages: plain ones, questions, and why a connection failed.
 
-use engine::{Failure, FailureKind};
+use engine::FailureKind;
 use gpui_kit::*;
 use ui_kit::{
     i18n::tr,
@@ -62,10 +62,10 @@ pub struct FailureMessage {
 }
 
 impl FailureMessage {
-    pub fn new(host: &str, failure: &Failure, closer: Closer<()>) -> Self {
+    pub fn new(text: String, detail: String, closer: Closer<()>) -> Self {
         Self {
-            text: explain(failure.kind).replace("{host}", host),
-            detail: failure.detail.clone(),
+            text,
+            detail,
             expanded: false,
             closer,
         }
@@ -114,7 +114,56 @@ impl Render for FailureMessage {
     }
 }
 
-fn explain(kind: FailureKind) -> &'static str {
+pub fn explain_ssh(kind: ssh::FailureKind) -> &'static str {
+    use ssh::FailureKind as Kind;
+    match kind {
+        Kind::Unknown => tr(
+            "Le serveur « {host} » est introuvable. Vérifiez son nom.",
+            "The server “{host}” cannot be found. Check its name.",
+        ),
+        Kind::Unreachable => tr(
+            "Le serveur « {host} » ne répond pas. Vérifiez qu’il est allumé, que SSH y est activé, et que le port est \
+             le bon.",
+            "The server “{host}” does not answer. Check that it is turned on, that SSH is enabled there, and that the \
+             port is the right one.",
+        ),
+        Kind::HostKey => tr(
+            "La clé du serveur « {host} » n’a pas été acceptée.",
+            "The key of the server “{host}” was not accepted.",
+        ),
+        Kind::SignIn => tr(
+            "Le serveur « {host} » a refusé la connexion.",
+            "The server “{host}” refused the sign-in.",
+        ),
+        Kind::KeyRefused => tr(
+            "Le serveur « {host} » n’accepte pas votre clé. Sa partie publique doit y être ajoutée pour cet \
+             utilisateur.",
+            "The server “{host}” does not accept your key. Its public part has to be added there for this user.",
+        ),
+        Kind::KeyFile => tr(
+            "Le fichier de clé ne peut pas être lu, ou n’est pas une clé privée.",
+            "The key file cannot be read, or is no private key.",
+        ),
+        Kind::KeyLocked => tr(
+            "La phrase secrète de la clé manque ou n’est pas la bonne.",
+            "The passphrase of the key is missing or wrong.",
+        ),
+        Kind::Agent => tr(
+            "Aucun agent SSH ne répond sur cet ordinateur, ou il ne contient aucune clé.",
+            "No SSH agent answers on this computer, or it holds no key.",
+        ),
+        Kind::Lost => tr(
+            "La connexion à « {host} » a été perdue.",
+            "The connection to “{host}” was lost.",
+        ),
+        Kind::Protocol => tr(
+            "Le serveur « {host} » et RUSTY-RDC ne se comprennent pas. Le serveur est peut-être trop ancien.",
+            "The server “{host}” and RUSTY-RDC do not understand each other. The server may be too old.",
+        ),
+    }
+}
+
+pub fn explain(kind: FailureKind) -> &'static str {
     match kind {
         FailureKind::Unknown => tr(
             "Le Bureau à distance ne trouve pas l’ordinateur « {host} ». Cela peut signifier que « {host} » \

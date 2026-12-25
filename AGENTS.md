@@ -1,6 +1,6 @@
 # AGENTS.md
 
-RUSTY-RDC: a native clone of Windows Remote Desktop Connection (`mstsc`) in Rust, with GPUI and IronRDP. For Windows, and for Linux (X11, `docs/decisions/0018`).
+RUSTY-RDC: a native clone of Windows Remote Desktop Connection (`mstsc`) in Rust, with GPUI and IronRDP. It also opens SSH servers. For Windows, and for Linux (X11, `docs/decisions/0018`).
 
 ## Read first
 
@@ -48,6 +48,8 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Which sessions are open, later starts of the program | `crates/app/src/sessions.rs` |
 | Colours, fonts, buttons, lists, sliders | `crates/ui/ui-kit` |
 | Connecting, reconnecting, certificates, what goes to IronRDP | `crates/engine` |
+| Connecting to an SSH server, its screen | `crates/ssh` |
+| The window of a terminal | `crates/ui/terminal` |
 | Tiles and dirty regions | `crates/engine/src/frame.rs` |
 | Keys of `.rdp` files, their defaults | `crates/rdpfile`: file format in `document.rs`, typed settings in `settings.rs` |
 | Saved sign-ins | `crates/credentials` |
@@ -64,9 +66,9 @@ A new option of an `.rdp` file usually touches `rdpfile` (key and type), `launch
 | Layer | Crates | May use |
 |---|---|---|
 | Program | `app` | everything below, not `test-server` in the shipped program |
-| Windows | `launcher`, `dialogs`, `session`, `dock` | `ui-kit` and the base |
+| Windows | `launcher`, `dialogs`, `session`, `terminal`, `dock` | `ui-kit` and the base |
 | Widgets | `ui-kit` | `win` |
-| Base | `engine`, `rdpfile`, `credentials`, `updater`, `win` | `engine` uses `rdpfile` and `credentials`; the others use none of ours |
+| Base | `engine`, `rdpfile`, `credentials`, `ssh`, `updater`, `win` | `engine` uses `rdpfile` and `credentials`; the others use none of ours |
 | Tests | `test-server` | a dev-dependency only |
 
 - The window crates do not use each other. `app` connects them with events and callbacks.

@@ -39,6 +39,7 @@ fn main() {
                 face: face(index),
                 open: index != 2,
                 connected: index != 1 && index != 2,
+                ssh: false,
             })
             .collect();
         let servers = (0..6)

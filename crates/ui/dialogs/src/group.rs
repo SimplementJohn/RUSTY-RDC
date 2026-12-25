@@ -115,7 +115,11 @@ impl GroupForm {
 
     /// The first chosen computer without an address, or `None` when the group can be used.
     fn incomplete(&self) -> Option<usize> {
-        let empty = |entry: &GroupEntry| entry.chosen && entry.server.address().trim().is_empty();
+        let empty = |entry: &GroupEntry| {
+            let address = entry.server.address().trim();
+            let is_wrong = entry.server.protocol.is_ssh() && ssh::split_address(address).is_none();
+            entry.chosen && (address.is_empty() || is_wrong)
+        };
         self.entries.iter().position(empty)
     }
 
@@ -124,9 +128,19 @@ impl GroupForm {
     }
 
     fn group(&self, cx: &App) -> Group {
-        let member = |entry: &GroupEntry| Member {
-            server: entry.server.clone(),
-            picture: entry.file.clone(),
+        let member = |entry: &GroupEntry| {
+            let mut server = entry.server.clone();
+            // An older version must not take it for a remote desktop.
+            if server.protocol.is_ssh()
+                && let Some((host, port)) = ssh::split_address(server.address())
+            {
+                let address = ssh::join_address(host, port);
+                server.document.set("full address", Value::Str(address));
+            }
+            Member {
+                server,
+                picture: entry.file.clone(),
+            }
         };
         Group {
             name: self.title.read(cx).text().trim().to_owned(),
@@ -226,7 +240,11 @@ impl GroupForm {
         } else {
             server.title().to_owned()
         };
-        let detail = if server.name.is_empty() { "" } else { server.address() };
+        let detail = if server.name.is_empty() {
+            ""
+        } else {
+            server.shown_address()
+        };
         let line = |content: String, color| div().flex_1().min_w_0().truncate().child(text(content, color));
         let content = div()
             .w_full()

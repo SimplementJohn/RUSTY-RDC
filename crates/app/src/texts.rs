@@ -15,6 +15,10 @@ pub fn session_title(name: &str) -> String {
     format!("{name} - {}", title())
 }
 
+pub fn terminal_title(name: &str) -> String {
+    format!("{name} - SSH")
+}
+
 pub fn demo() -> &'static str {
     tr(
         "Ceci est une démonstration : rien n’est enregistré et aucune connexion n’est établie.",
@@ -144,7 +148,18 @@ pub fn unknown_group(group: &Group) -> String {
     let settings: Vec<_> = group
         .members
         .iter()
-        .map(|member| Settings::from_document(&member.server.document))
+        .map(|member| {
+            let settings = Settings::from_document(&member.server.document);
+            if member.server.protocol.is_ssh() {
+                // The rest has no effect there, whatever the file says.
+                Settings {
+                    address: settings.address,
+                    ..not_shared()
+                }
+            } else {
+                settings
+            }
+        })
         .collect();
     let mut lines = vec![
         tr(
@@ -160,6 +175,9 @@ pub fn unknown_group(group: &Group) -> String {
         let mut line = settings.address.clone();
         if !member.server.name.is_empty() {
             line = format!("{line} ({})", member.server.name);
+        }
+        if member.server.protocol.is_ssh() {
+            line = format!("{line}, SSH");
         }
         if matches!(settings.gateway.usage, GatewayUsage::Use { .. }) {
             line = format!("{line}, {} {}", tr("passerelle", "gateway"), settings.gateway.host);
@@ -204,6 +222,20 @@ pub fn unknown_group(group: &Group) -> String {
         .into(),
     );
     lines.join("\n")
+}
+
+/// Settings that give nothing of this computer.
+fn not_shared() -> Settings {
+    Settings {
+        clipboard: false,
+        printers: false,
+        smart_cards: false,
+        webauthn: false,
+        ports: false,
+        drives: rdpfile::Drives::default(),
+        audio_capture: rdpfile::AudioCapture::Never,
+        ..Settings::default()
+    }
 }
 
 fn shared_resources(settings: &Settings) -> Vec<&'static str> {

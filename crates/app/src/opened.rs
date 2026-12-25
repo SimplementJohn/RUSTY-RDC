@@ -42,6 +42,7 @@ fn copy(server: &Server) -> Server {
         logo: server.logo.clone(),
         tags: server.tags.clone(),
         waits: server.waits,
+        protocol: server.protocol.clone(),
         ..Server::new(server.document.clone())
     }
 }
@@ -217,7 +218,7 @@ impl Client {
         let Some(opened) = &self.opened else { return };
         let is_there = |server: &Server| {
             let mut members = opened.group.members.iter();
-            members.any(|member| is_same(&member.server.document, &server.document))
+            members.any(|member| is_same(&member.server, server))
         };
         let others = self.cards.iter().filter(|card| !is_there(&card.server));
         let entries: Vec<_> = others

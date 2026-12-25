@@ -44,6 +44,7 @@ ASSETS = (
     ),
     # Only in the Linux programs.
     ("Selawik fonts", "OFL-1.1", ["crates/ui/ui-kit/assets/fonts/selawik-LICENSE.txt"]),
+    ("Cascadia Mono fonts", "OFL-1.1", ["crates/ui/ui-kit/assets/fonts/cascadia-LICENSE.txt"]),
     ("Lucide icons, as a font", "ISC AND MIT", ["crates/ui/ui-kit/assets/fonts/symbols-LICENSE.txt"]),
 )
 

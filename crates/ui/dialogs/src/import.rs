@@ -67,7 +67,7 @@ impl ImportForm {
         } else if server.name.is_empty() {
             String::new()
         } else {
-            server.address().to_owned()
+            server.shown_address().to_owned()
         };
         let cell = |content: String| {
             let line = text(content, theme::disabled_text());

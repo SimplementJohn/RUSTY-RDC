@@ -23,6 +23,8 @@ pub enum Role {
     Default(Action),
     /// Ctrl+Tab switches it, forward or back.
     Tabs(Handler<bool>),
+    /// Every key belongs to it while it has the focus: a terminal.
+    KeepsAll,
 }
 
 type Access = Option<(char, Action)>;
@@ -68,6 +70,11 @@ pub fn register(focus: &FocusHandle, role: Role, access: Option<(char, Action)>,
     });
 }
 
+/// Call it at each render: while `focus` has the keyboard, no key does anything else in its window.
+pub fn keep_all(focus: &FocusHandle, window: &Window, cx: &mut App) {
+    register(focus, Role::KeepsAll, None, window, cx);
+}
+
 pub fn cues_visible(window: &Window, cx: &App) -> bool {
     cx.try_global::<Keys>()
         .is_some_and(|keys| keys.cues.borrow().contains(&window.window_handle().window_id()))
@@ -90,6 +97,9 @@ fn handle(keystroke: &Keystroke, window: &mut Window, cx: &mut App) -> bool {
         return false;
     }
     let focused = targets.iter().position(|(focus, ..)| focus.is_focused(window));
+    if focused.is_some_and(|index| matches!(targets[index].1, Role::KeepsAll)) {
+        return false;
+    }
 
     match keystroke.key.as_str() {
         "tab" if modifiers.control && !modifiers.alt => {

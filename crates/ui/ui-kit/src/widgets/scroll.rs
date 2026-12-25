@@ -1,7 +1,10 @@
-//! A framed list that scrolls, with a bar that shows where it is.
+//! A framed list that scrolls, with a bar that shows where it is. The bar also serves what draws itself.
+
+use std::rc::Rc;
 
 use gpui_kit::*;
 
+use super::Handler;
 use crate::theme;
 
 /// The classic width of the bar. The content stays out of it.
@@ -67,10 +70,52 @@ pub fn scroll_list(
                 .track_scroll(handle)
                 .children(content),
         )
-        .child(bar(handle.clone(), drag))
+        .child({
+            let handle = handle.clone();
+            let place = {
+                let handle = handle.clone();
+                move || Scrolled {
+                    view: handle.bounds().size.height,
+                    hidden: handle.max_offset().y.abs(),
+                    above: -handle.offset().y,
+                }
+            };
+            let go = move |above: Pixels, window: &mut Window, _: &mut App| {
+                handle.set_offset(point(handle.offset().x, -above));
+                window.refresh();
+            };
+            bar(place, Rc::new(go), drag)
+        })
 }
 
-fn bar(handle: ScrollHandle, drag: Entity<Drag>) -> impl IntoElement {
+/// What of a content is in view.
+#[derive(Clone, Copy, Debug)]
+pub struct Scrolled {
+    pub view: Pixels,
+    /// All that is not in view.
+    pub hidden: Pixels,
+    /// The part of it above the view.
+    pub above: Pixels,
+}
+
+/// A bar alone, at the right of its `relative()` parent. `go` gets how much must be above.
+pub fn scroll_bar(
+    id: impl Into<ElementId>,
+    scrolled: Scrolled,
+    go: Handler<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let drag = window.use_keyed_state(id, cx, |_, _| Drag::default());
+    bar(move || scrolled, go, drag).into_any_element()
+}
+
+/// The room it takes.
+pub fn scroll_bar_width() -> Pixels {
+    theme::dp(BAR)
+}
+
+fn bar(place: impl Fn() -> Scrolled + 'static, go: Handler<Pixels>, drag: Entity<Drag>) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
@@ -84,14 +129,14 @@ fn bar(handle: ScrollHandle, drag: Entity<Drag>) -> impl IntoElement {
                 bounds.origin + point(px(0.), end),
                 size(bounds.size.width, bounds.size.height - end * 2.),
             );
-            let hidden = handle.max_offset().y.abs();
-            let view = handle.bounds().size.height;
+            // Only known once the content has its place.
+            let Scrolled { view, hidden, above } = place();
             let length = f32::from(track.size.height);
             let Some(thumb) = Thumb::new(
                 length,
                 view.into(),
                 hidden.into(),
-                f32::from(-handle.offset().y),
+                above.into(),
                 theme::dp(SHORTEST).into(),
             ) else {
                 return;
@@ -103,10 +148,8 @@ fn bar(handle: ScrollHandle, drag: Entity<Drag>) -> impl IntoElement {
             let lit = drag.read(cx).0.is_some() || place.contains(&window.mouse_position());
             paint(bounds, place, lit, window);
 
-            let go = move |scrolled: f32, window: &mut Window| {
-                let scrolled = scrolled.clamp(0., hidden.into());
-                handle.set_offset(point(handle.offset().x, px(-scrolled)));
-                window.refresh();
+            let go = move |scrolled: f32, window: &mut Window, cx: &mut App| {
+                go(px(scrolled.clamp(0., hidden.into())), window, cx);
             };
             let now = thumb.scrolled(thumb.top, length, hidden.into());
             let (press, pressed) = (go.clone(), drag.clone());
@@ -125,7 +168,7 @@ fn bar(handle: ScrollHandle, drag: Entity<Drag>) -> impl IntoElement {
                 } else {
                     theme::dp(STEP).into()
                 };
-                press(if mouse.y < place.top() { now - step } else { now + step }, window);
+                press(if mouse.y < place.top() { now - step } else { now + step }, window, cx);
             });
             let mut was_lit = lit;
             window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
@@ -142,7 +185,7 @@ fn bar(handle: ScrollHandle, drag: Entity<Drag>) -> impl IntoElement {
                 // The button may have been released outside the window.
                 if event.pressed_button == Some(MouseButton::Left) {
                     let top = f32::from(event.position.y - grabbed - track.top());
-                    go(thumb.scrolled(top, length, hidden.into()), window);
+                    go(thumb.scrolled(top, length, hidden.into()), window, cx);
                 } else {
                     drag.update(cx, |drag, _| drag.0 = None);
                     window.refresh();

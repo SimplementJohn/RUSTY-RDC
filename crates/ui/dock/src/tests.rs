@@ -22,6 +22,7 @@ fn item(id: u64) -> Item {
         face: Face::default(),
         open: true,
         connected: true,
+        ssh: false,
     }
 }
 
@@ -158,7 +159,7 @@ fn a_closed_session_takes_its_panel_away(cx: &mut TestAppContext) {
             Some(Panel::Menu {
                 id: 2,
                 open: true,
-                connected: true,
+                windows: true,
             }),
             cx,
         );
@@ -170,12 +171,12 @@ fn a_closed_session_takes_its_panel_away(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_menu_of_a_session_reaches_its_computer(cx: &mut TestAppContext) {
     let (dock, events, cx) = open(cx);
-    for (line, connected) in [(5, true), (8, true)] {
+    for (line, windows) in [(5, true), (8, true)] {
         dock.update(cx, |dock, cx| {
             let menu = Panel::Menu {
                 id: 1,
                 open: true,
-                connected,
+                windows,
             };
             dock.set_panel(Some(menu), cx);
         });

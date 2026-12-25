@@ -9,6 +9,12 @@ pub const TEXT: &str = "Segoe UI";
 #[cfg(not(windows))]
 pub const TEXT: &str = "Selawik";
 
+/// For terminals: every character as wide as the others.
+#[cfg(windows)]
+pub const MONO: &str = "Consolas";
+#[cfg(not(windows))]
+pub const MONO: &str = "Cascadia Mono";
+
 /// The symbols of buttons, with the numbers they have in the font of Windows.
 #[cfg(windows)]
 pub const SYMBOLS: &str = "Segoe MDL2 Assets";
@@ -23,11 +29,13 @@ pub fn load(_: &mut App) {}
 #[cfg(not(windows))]
 pub fn load(cx: &mut App) {
     use std::borrow::Cow;
-    let fonts: [&[u8]; 4] = [
+    let fonts: [&[u8]; 6] = [
         include_bytes!("../assets/fonts/selawk.ttf"),
         include_bytes!("../assets/fonts/selawksb.ttf"),
         include_bytes!("../assets/fonts/selawkb.ttf"),
         include_bytes!("../assets/fonts/symbols.ttf"),
+        include_bytes!("../assets/fonts/cascadia-mono.ttf"),
+        include_bytes!("../assets/fonts/cascadia-mono-bold.ttf"),
     ];
     if let Err(error) = cx.text_system().add_fonts(fonts.map(Cow::Borrowed).into()) {
         log::error!("the fonts do not load: {error:#}");

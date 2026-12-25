@@ -1,6 +1,7 @@
 //! One dialog with fictional data, above a window that owns it: `dialogs <name> [en]`. The answer goes to the title of
 //! the owner. Names: sign_in, retry, certificate, audio, resources, gateway, unknown, unreachable, refused, untrusted,
-//! gateway_failure, ended, protocol, message, confirm, progress, usage. `alone`: without owner.
+//! gateway_failure, ended, protocol, message, confirm, progress, usage, server, server_ssh, server_key, host_key,
+//! changed_key, ask. `alone`: without owner.
 
 // No console window beside the one to look at.
 #![windows_subsystem = "windows"]
@@ -10,7 +11,10 @@ use std::fmt::Debug;
 use dialogs::*;
 use engine::{CertificateInfo, Failure, FailureKind};
 use gpui_kit::*;
-use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, GatewayLogon, GatewayUsage};
+use rdpfile::{
+    AudioCapture, AudioPlayback, AudioQuality, Document, Drives, Gateway, GatewayLogon, GatewayUsage, Logo, Protocol,
+    Server, SshSignIn,
+};
 use ui_kit::{
     i18n::{Language, tr},
     theme,
@@ -33,6 +37,18 @@ fn done<T: Debug + 'static>(owner: AnyWindowHandle) -> Done<T> {
     Box::new(move |answer, cx| {
         _ = owner.update(cx, |_, window, _| window.set_window_title(&format!("{answer:?}")));
     })
+}
+
+fn terminal(sign_in: SshSignIn) -> Server {
+    let document = Document::parse("full address:s:srv-web.example:22\r\nusername:s:alice\r\n").unwrap();
+    Server {
+        name: "Website".into(),
+        color: 4,
+        logo: Logo::Drawn("terminal".into()),
+        tags: vec!["Prod".into()],
+        protocol: Protocol::Ssh(sign_in),
+        ..Server::new(document)
+    }
 }
 
 fn open(name: &str, hwnd: isize, owner: AnyWindowHandle, cx: &mut App) -> Option<Progress> {
@@ -111,6 +127,43 @@ fn open(name: &str, hwnd: isize, owner: AnyWindowHandle, cx: &mut App) -> Option
         }
         "progress" => return Some(progress(hwnd, HOST, Box::new(|cx| cx.quit()), cx)),
         "usage" => usage(hwnd, cx),
+        "server" => server(
+            hwnd,
+            Server::new(Document::default()),
+            None,
+            Some(false),
+            done(owner),
+            cx,
+        ),
+        "server_ssh" => server(hwnd, terminal(SshSignIn::Password), None, Some(true), done(owner), cx),
+        "server_key" => {
+            let key = SshSignIn::Key("C:\\Keys\\web.example".into());
+            server(hwnd, terminal(key), None, Some(false), done(owner), cx);
+        }
+        "host_key" | "changed_key" => {
+            let asked = HostKeyQuestion {
+                host: "srv-web.example".into(),
+                algorithm: "ssh-ed25519".into(),
+                fingerprint: format!("SHA256:{}", "Demo0123".repeat(5)),
+                known: (name == "changed_key").then(|| format!("SHA256:{}", "Known456".repeat(5))),
+            };
+            host_key(hwnd, asked, done(owner), cx);
+        }
+        "ask" => {
+            let asked = Asked {
+                heading: "srv-web.example".into(),
+                text: "Verification code".into(),
+                fields: vec![AskedField {
+                    caption: "Code:".into(),
+                    required: true,
+                    ..AskedField::default()
+                }],
+                remember: None,
+                remark: SharedString::default(),
+            };
+            // The answers are secrets: they cannot be shown.
+            ask(hwnd, "SSH", asked, Box::new(|_, _| {}), cx);
+        }
         "format" => format(
             hwnd,
             vec![Format::Every(2), Format::Rusty, Format::Windows],

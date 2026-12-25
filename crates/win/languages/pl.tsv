@@ -18,11 +18,13 @@
 &More...	&Więcej...
 &Name:	&Nazwa:
 &No	&Nie
+&Passphrase of the key:	&Hasło klucza:
 &Password:	&Hasło:
 &Picture...	&Obraz...
 &Play on this computer	&Odtwórz na tym komputerze
 &Ports	P&orty
 &Remember me	&Zapamiętaj mnie
+&Remember this user	&Zapamiętaj tego użytkownika
 &Restart now	Restart&uj teraz
 &Save	&Zapisz
 &Save the password in Windows	&Zapisz hasło w systemie Windows
@@ -70,6 +72,7 @@ Apply Windows &key combinations:	Zastosuj kombinacje &klawiszy systemu Windows:
 Ask for password (NTLM)	Pytaj o hasło (NTLM)
 Backup at 10 pm	Kopia zapasowa o 22
 Because of a protocol error, this session will be disconnected. Please try connecting to the remote computer again.	Z powodu błędu protokołu ta sesja zostanie rozłączona. Spróbuj ponownie połączyć się z komputerem zdalnym.
+Bro&wse...	Pr&zeglądaj...
 C&lipboard	&Schowek
 C&onnect	&Połącz
 Can shorten the hitches when packets get lost (Wi-Fi, VPN). Untick it if the connection is unstable. Counts from the next connection on.	Może zmniejszyć zacięcia, gdy giną pakiety (Wi-Fi, VPN). Wyczyść, jeśli połączenie jest niestabilne. Działa od następnego połączenia.
@@ -79,6 +82,7 @@ Certificate errors	Błędy certyfikatu
 Check &now	&Sprawdź teraz
 Checking for updates...	Sprawdzanie aktualizacji...
 Choose a picture	Wybierz obraz
+Choose a private key	Wybierz klucz prywatny
 Choose the &color depth of the remote session.	Wybierz &głębię kolorów sesji zdalnej.
 Choose the &size of your remote desktop. Drag the slider all the way to the right to use the full screen.	Wybierz &rozmiar pulpitu zdalnego. Przeciągnij suwak do końca w prawo, aby użyć pełnego ekranu.
 Choose the devices and resources on this computer that you want to use in your remote session.	Wybierz urządzenia i zasoby tego komputera, których chcesz używać w sesji zdalnej.
@@ -90,6 +94,7 @@ Close the file	Zamknij plik
 Closed: click to connect	Zamknięte: kliknij, aby połączyć
 Co&nnect	&Połącz
 Colors	Kolory
+Compare the fingerprint with the one its administrator gives. If you answer Yes, it is remembered, and you will be warned if it changes.	Porównaj odcisk palca z podanym przez administratora. Jeśli odpowiesz Tak, zostanie zapamiętany, a w razie zmiany pojawi się ostrzeżenie.
 Configure remote audio settings.	Skonfiguruj ustawienia dźwięku zdalnego.
 Configure settings to connect through Remote Desktop Gateway when I am working remotely.	Skonfiguruj ustawienia łączenia przez Bramę usług pulpitu zdalnego podczas pracy zdalnej.
 Configure with RUSTY-RDC	Konfiguruj w RUSTY-RDC
@@ -98,10 +103,13 @@ Connect all	Połącz wszystkie
 Connect and don’t warn me	Połącz i nie ostrzegaj mnie
 Connect from anywhere	Łączenie z dowolnego miejsca
 Connect to	Połącz z
+Connect to {}	Połącz z {}
 Connecting to: {host}	Łączenie z: {host}
+Connecting...	Łączenie...
 Connection	pulpitu zdalnego
 Connection attempt:	Próba połączenia:
 Connection files (*.rdp, *.rrdp)	Pliki połączeń (*.rdp, *.rrdp)
+Connection lost	Utracono połączenie
 Connection quality-dependent features:	Funkcje zależne od jakości połączenia:
 Connection settings	Ustawienia połączenia
 Connection settings only, one computer a file.	Tylko ustawienia połączenia, jeden komputer na plik.
@@ -142,9 +150,11 @@ Enter your credentials	Wprowadź poświadczenia
 Estimated bandwidth	Szacowana przepustowość
 Example: ALT+TAB	Przykład: ALT+TAB
 Experience	Wrażenia
+F11 to leave full screen	F11, aby opuścić pełny ekran
 File of servers	Plik serwerów
 File “{}”	Plik „{}”
 Files	Pliki
+First connection to this server. Is it the right one?	Pierwsze połączenie z tym serwerem. Czy to właściwy serwer?
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Foldery staną się tagami. Hasła nie są przejmowane, a dyski, porty i mikrofon pozostają nieudostępnione.
 From my servers...	Z moich serwerów...
 Front desk	Recepcja
@@ -174,7 +184,11 @@ Installing version {}...	Instalowanie wersji {}...
 Issued by:	Wystawca:
 Keep on screen	Pozostaw na ekranie
 Keep this chart on the screen	Zachowaj ten wykres na ekranie
+Key file	Plik klucza
+Key of the server	Klucz serwera
 Keyboard	Klawiatura
+Kind of key:	Typ klucza:
+Known fingerprint:	Znany odcisk palca:
 LAN (10 Mbps or higher)	LAN (10 Mb/s lub więcej)
 Language of the interface, instead of the one of the system.	Język interfejsu zamiast języka systemu.
 Language:	Język:
@@ -197,6 +211,7 @@ Material:	Materiał:
 Measuring...	Mierzenie...
 Minimize	Minimalizuj
 Modem (56 kbps)	Modem (56 kb/s)
+Monitoring	Monitorowanie
 Monitors of this computer:	Monitory tego komputera:
 Move &down	W &dół
 Move &up	W gó&rę
@@ -204,12 +219,14 @@ My {} servers in one file (.rrdp)	Moje serwery ({}) w jednym pliku (.rrdp)
 N&ote:	Not&atka:
 Name in the certificate:	Nazwa w certyfikacie:
 New computer	Nowy komputer
+No SSH agent answers on this computer, or it holds no key.	Na tym komputerze nie odpowiada żaden agent SSH lub nie zawiera on klucza.
 No computer to import.	Brak komputerów do importu.
 No log could be created.	Nie można utworzyć dziennika.
 No ping is possible here (gateway or system rights).	Ping nie jest tu możliwy (brama lub uprawnienia).
 No settings folder.	Brak folderu ustawień.
 No thanks	Nie, dzięki
 None specified	Nie określono
+Not found	Nie znaleziono
 Not supported. Choose the gateway in the Advanced tab or in an .rdp file.	Nieobsługiwane. Wybierz bramę na karcie Zaawansowane lub w pliku .rdp.
 Nothing was imported.	Niczego nie zaimportowano.
 On the remote computer	Na komputerze zdalnym
@@ -223,6 +240,9 @@ Open another session	Otwórz inną sesję
 Opens the given .rdp file for editing.	Otwiera podany plik .rdp do edycji.
 Opens with RUSTY-RDC only.	Otwiera się tylko w RUSTY-RDC.
 Other computer...	Inny komputer...
+Password	Hasło
+Paste	Wklej
+Paste {} line(s)? Each of them may run at once.	Wkleić wiersze ({})? Każdy z nich może zostać od razu wykonany.
 Performance	Wydajność
 Persistent bitm&ap caching	Trwałe buforowanie &map bitowych
 Pictures	Obrazy
@@ -231,7 +251,9 @@ Pictures shown	Pokazane obrazy
 Pin the bar	Przypnij pasek
 Place of the pinned charts	Miejsce przypiętych wykresów
 Play on &remote computer	Odtwórz na komputerze &zdalnym
+Port:	Port:
 Prin&ters	&Drukarki
+Private key &file:	&Plik klucza prywatnego:
 Prompts you for your credentials when you connect.	Monituje o poświadczenia podczas łączenia.
 R&econnect if the connection is dropped	Połącz po&nownie po przerwaniu połączenia
 RD Gateway Server Settings	Ustawienia serwera Bramy usług pulpitu zdalnego
@@ -247,6 +269,7 @@ RUSTY-RDC will be copied to your home folder and added to the menu of your appli
 RUSTY-RDC will be copied to your programs and added to the Start menu, without administrator rights. The .rrdp files will open with it. You can uninstall it from the Windows settings.\n\nDo you want to install it?	Program RUSTY-RDC zostanie skopiowany do Twoich programów i dodany do menu Start, bez uprawnień administratora. Będą się w nim otwierać pliki .rrdp. Możesz go odinstalować w Ustawieniach systemu Windows.\n\nCzy chcesz go zainstalować?
 Received	Odebrane
 Recommended	Zalecane
+Reconnect	Połącz ponownie
 Reconnecting...	Łączę ponownie...
 Reconnections	Wznowienia
 Record &from this computer	N&agraj z tego komputera
@@ -262,6 +285,7 @@ Remote audio playback	Zdalne odtwarzanie dźwięku
 Remote audio recording	Zdalne nagrywanie dźwięku
 Remote computer:	Komputer zdalny:
 Remote computers:	Komputery zdalne:
+Remote desktop (&RDP)	Pulpit zdalny (&RDP)
 Remove from favourites	Usuń z ulubionych
 Remove from the dock	Usuń z doku
 Restart	Restartuj
@@ -272,7 +296,10 @@ Round-trip time:	Czas błądzenia:
 Run “rusty-rdc /?” to see every option.	Uruchom „rusty-rdc /?”, aby wyświetlić wszystkie opcje.
 Runs Remote Desktop in public mode: no session data is saved on this computer.	Uruchamia Pulpit zdalny w trybie publicznym: żadne dane sesji nie są zapisywane na tym komputerze.
 SHA-256 fingerprint:	Odcisk palca SHA-256:
+SSH agent	Agent SSH
 Sa&ve As...	Zapi&sz jako...
+Sa&ve the passphrase in Windows	&Zapisz hasło klucza w systemie Windows
+Sa&ve the passphrase in the keyring	&Zapisz hasło klucza w bazie kluczy
 Satellite (2 Mbps - 16 Mbps with high latency)	Satelita (2 Mb/s - 16 Mb/s z dużym opóźnieniem)
 Save	Zapisz
 Save As	Zapisywanie jako
@@ -294,6 +321,7 @@ Sent again:	Ponowione:
 Server authentication	Uwierzytelnianie serwera
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	Uwierzytelnianie serwera sprawdza, czy łączysz się z właściwym komputerem zdalnym. Poziom weryfikacji wymaganej do połączenia określają zasady zabezpieczeń systemu.
 Server of the file	Serwer z pliku
+Server:	Serwer:
 Servers	Serwery
 Sessions are open. Do you want to install the new version when the last one is closed?	Istnieją otwarte sesje. Czy zainstalować nową wersję po zamknięciu ostatniej z nich?
 Settings of “{}”	Ustawienia „{}”
@@ -322,8 +350,10 @@ TCP delay	Opóźn. TCP
 TCP throughput	Transfer TCP
 Take this chart off the screen	Usuń ten wykres z ekranu
 Task Manager	Menedżer zadań
+Terminal (SS&H)	Terminal (SS&H)
 The .rdp file to use for the connection.	Plik .rdp używany do połączenia.
 The Remote Desktop Gateway server name is blank. Enter a valid server name.	Nazwa serwera Bramy usług pulpitu zdalnego jest pusta. Wprowadź prawidłową nazwę serwera.
+The address of this SSH server is not valid: {}	Adres tego serwera SSH jest nieprawidłowy: {}
 The author of this connection file is unknown. Connect only if you know where it comes from.	Autor tego pliku połączenia jest nieznany. Połącz tylko wtedy, gdy wiesz, skąd pochodzi plik.
 The computer does not answer pings. Losses cannot be measured.	Komputer nie odpowiada na ping. Nie można zmierzyć strat.
 The computer name field is blank. Enter the name of a remote computer.	Pole nazwy komputera jest puste. Wprowadź nazwę komputera zdalnego.
@@ -331,6 +361,8 @@ The computer name is not valid. Examples: server, server.example.com:3390, 192.0
 The connection could not start: {}	Nie można rozpocząć połączenia: {}
 The connection has been lost. Attempting to reconnect to your session...	Połączenie zostało utracone. Próba ponownego połączenia z sesją...
 The connection has been terminated because the identity of the remote computer could not be verified.	Połączenie zostało zakończone, ponieważ nie można zweryfikować tożsamości komputera zdalnego.
+The connection is lost.	Połączenie zostało utracone.
+The connection to “{host}” was lost.	Połączenie z „{host}” zostało utracone.
 The credentials could not be deleted.	Nie można usunąć poświadczeń.
 The credentials could not be saved.	Nie można zapisać poświadczeń.
 The file dialog cannot open.	Nie można otworzyć okna wyboru pliku.
@@ -339,14 +371,25 @@ The height of the Remote Desktop window.	Wysokość okna Pulpitu zdalnego.
 The identity of the Remote Desktop Gateway cannot be verified. Do you want to connect anyway?	Nie można zweryfikować tożsamości Bramy usług pulpitu zdalnego. Czy mimo to chcesz się połączyć?
 The identity of the remote computer cannot be verified. Do you want to connect anyway?	Nie można zweryfikować tożsamości komputera zdalnego. Czy mimo to chcesz się połączyć?
 The installation failed.	Instalacja nie powiodła się.
+The key file cannot be read, or is no private key.	Nie można odczytać pliku klucza lub nie jest to klucz prywatny.
+The key of the server “{host}” was not accepted.	Klucz serwera „{host}” nie został zaakceptowany.
+The keys of the known servers cannot be read. The connection is refused to be safe.	Nie można odczytać kluczy znanych serwerów. Ze względów bezpieczeństwa połączenie zostało odrzucone.
+The passphrase of the key is missing or wrong.	Brak hasła klucza lub jest ono nieprawidłowe.
 The quality of the connection to the remote computer is	Jakość połączenia z komputerem zdalnym jest
 The remote computer to connect to.	Komputer zdalny, z którym chcesz się połączyć.
 The same as /multimon in RUSTY-RDC.	To samo co /multimon w RUSTY-RDC.
 The security certificate could not be authenticated. It may be unsafe to proceed.	Nie można uwierzytelnić certyfikatu zabezpieczeń. Kontynuowanie może być niebezpieczne.
 The server could not be deleted.	Nie można usunąć serwera.
 The server could not be saved.	Nie można zapisać serwera.
+The server may have been installed again. But somebody may also pretend to be it and read your password. If in doubt, answer No and ask its administrator.	Serwer mógł zostać ponownie zainstalowany. Ktoś może jednak także podszywać się pod niego i odczytać hasło. W razie wątpliwości odpowiedz Nie i zapytaj administratora.
+The server “{host}” and RUSTY-RDC do not understand each other. The server may be too old.	Serwer „{host}” i RUSTY-RDC nie mogą się porozumieć. Serwer może być zbyt stary.
+The server “{host}” cannot be found. Check its name.	Nie można znaleźć serwera „{host}”. Sprawdź jego nazwę.
+The server “{host}” does not accept your key. Its public part has to be added there for this user.	Serwer „{host}” nie akceptuje klucza. Jego część publiczną trzeba tam dodać dla tego użytkownika.
+The server “{host}” does not answer. Check that it is turned on, that SSH is enabled there, and that the port is the right one.	Serwer „{host}” nie odpowiada. Sprawdź, czy jest włączony, czy działa na nim SSH i czy port jest właściwy.
+The server “{host}” refused the sign-in.	Serwer „{host}” odrzucił logowanie.
 The settings could not be saved.	Nie można zapisać ustawień.
 The uninstallation could not finish.	Nie można ukończyć odinstalowywania.
+The user name or the password is wrong.	Nazwa użytkownika lub hasło jest nieprawidłowe.
 The width of the Remote Desktop window.	Szerokość okna Pulpitu zdalnego.
 Theme of the interface, instead of the one of the system.	Motyw interfejsu zamiast motywu systemu.
 There is no other saved server to add to this file.	Nie ma innych zapisanych serwerów do dodania do tego pliku.
@@ -354,6 +397,7 @@ These credentials will be used to connect to {host}.	Te poświadczenia zostaną 
 This computer, for Windows (.rdp)	Ten komputer, dla Windows (.rdp)
 This connection file cannot be opened.	Nie można otworzyć tego pliku połączenia.
 This is a demonstration: nothing is saved and no connection is made.	To jest demonstracja: nic nie jest zapisywane i żadne połączenie nie jest nawiązywane.
+This passphrase does not open the key.	To hasło nie otwiera klucza.
 This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	Nie można użyć tego obrazu. Wybierz plik PNG, JPG lub ICO o rozmiarze do 8 MB.
 This server, with its look (.rrdp)	Ten serwer, z jego wyglądem (.rrdp)
 This system takes care of the program. To remove it: sudo apt remove rusty-rdc	Tym programem zarządza system. Aby go usunąć: sudo apt remove rusty-rdc
@@ -381,8 +425,10 @@ WAN (10 Mbps or higher with high latency)	WAN (10 Mb/s lub więcej z dużym opó
 Waits for a click in the dock when the file opens	Po otwarciu pliku czeka na kliknięcie w doku
 Warehouse	Magazyn
 Warn me	Ostrzeż mnie
+Warning: the key of this server has changed. Do you want to connect anyway?	Uwaga: klucz tego serwera uległ zmianie. Czy mimo to chcesz się połączyć?
 Warning: this file turns off the warning shown when the identity of a remote computer cannot be verified.	Uwaga: ten plik wyłącza ostrzeżenie wyświetlane, gdy nie można zweryfikować tożsamości któregoś z komputerów zdalnych.
 Warning: this file turns off the warning shown when the identity of the remote computer cannot be verified.	Uwaga: ten plik wyłącza ostrzeżenie wyświetlane, gdy nie można zweryfikować tożsamości komputera zdalnego.
+Web site	Witryna
 What do you want to save? Passwords are never in the file.	Co chcesz zapisać? Hasła nigdy nie są umieszczane w pliku.
 What's new	Co nowego
 Windows Security	Zabezpieczenia Windows
@@ -428,3 +474,4 @@ smart cards	karty inteligentne
 the whole file is encrypted. Save it again in mRemoteNG without full file encryption.	cały plik jest zaszyfrowany. Zapisz go ponownie w mRemoteNG bez pełnego szyfrowania pliku.
 this is not a list of servers we know.	to nie jest znana lista serwerów.
 {} (copy)	{} (kopia)
+{} asks:	{} pyta:

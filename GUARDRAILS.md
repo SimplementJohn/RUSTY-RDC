@@ -23,6 +23,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 | GitHub tab | Version, project links and updates. See `docs/decisions/0006`. |
 | Saved servers | The first tab. Colours and logos are ours, the settings are an `.rdp` file. They are in a list with a scroll bar, that of Windows in the original style. The main window opens on General all the same, in every style. See `docs/decisions/0010`. |
 | Files | A saved server goes to a `.rrdp` file with its look, or to an `.rdp` file that `mstsc` reads. The user chooses, and sees what each keeps. Several computers never go to an `.rdp` file. See `docs/decisions/0015`. |
+| SSH servers | A saved server can be a terminal instead of a remote desktop. RDP is the default everywhere, and nothing about SSH shows until the user chooses it. See `docs/decisions/0020`. |
 | Groups | Several computers in one `.rrdp` file. The question before connecting names every one of them. See `docs/decisions/0012`. |
 | Import | From the lists of other programs, after a window that shows every computer. No password is read, and nothing more of this computer is shared. See `docs/decisions/0013`. |
 | Strip | Above the banner, one at a time, always with a way to close it: a new version, or a computer worth saving. |
@@ -48,13 +49,20 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 4. "Do not ask again" remembers that exact certificate for that computer. Another certificate asks again.
 5. Without an answer from the user or the settings, the connection fails. There is no silent fallback to an unchecked connection.
 
+## Keys of SSH servers
+
+1. The first connection shows the kind of the key and its SHA-256 fingerprint, and the user decides. Closing the window means no.
+2. Another key than the known one is a warning, with "No" as the default. It is never replaced without an answer.
+3. A known key belongs to one computer and one port. It is not stored among the certificates. When the known keys cannot be read, the connection fails.
+4. What a terminal shows is never logged. The server can neither read nor write the clipboard, and gets no access to the SSH agent.
+
 ## Credentials
 
 1. A password is stored in the Windows Credential Manager only, on Linux in the keyring of the desktop only, and only with a box the user can see and untick. It starts ticked in the window of a saved server, which is there to save.
 2. Never put a password in an `.rdp` file, a setting, a log, an error or panic message, a `Debug` output or a command-line argument.
 3. In memory, a password lives in a `Zeroizing<String>` and no longer than needed.
-4. A password goes only to the computer it was saved for. When the address or the user of a saved server changes, its password is deleted.
-5. Our entries are named `RustyRDC/<computer>`, `RustyRDC/gateway/<computer>` and `RustyRDC/saved/<id>`. The `TERMSRV/<computer>` entries of `mstsc` are never changed or deleted. We read only their user name.
+4. A password goes only to the computer it was saved for. When the address, the user or the protocol of a saved server changes, its password is deleted. The passphrase of a private key goes to no computer at all, and is deleted when the key file changes. A private key is never copied, and its path never goes to a `.rrdp` file.
+5. Our entries are named `RustyRDC/<computer>`, `RustyRDC/gateway/<computer>`, `RustyRDC/saved/<id>` and `RustyRDC/key/<id>`. The `TERMSRV/<computer>` entries of `mstsc` are never changed or deleted. We read only their user name.
 
 ## Never
 

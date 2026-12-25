@@ -40,6 +40,11 @@ pub async fn open_image(owner: isize, title: &'static str) -> Result<Option<Path
     on_its_thread(move || show(owner, title, None, Kind::Image)).await
 }
 
+/// Any file: private keys have no extension of their own.
+pub async fn open_key(owner: isize, title: &'static str, current: Option<PathBuf>) -> Result<Option<PathBuf>> {
+    on_its_thread(move || show(owner, title, current.as_deref(), Kind::Key)).await
+}
+
 pub async fn save_rdp(owner: isize, title: &'static str, suggested: Option<PathBuf>) -> Result<Option<PathBuf>> {
     on_its_thread(move || show(owner, title, suggested.as_deref(), Kind::Save)).await
 }
@@ -125,6 +130,7 @@ enum Kind {
     Lists,
     Open,
     Image,
+    Key,
     Save,
     Windows,
     Group,
@@ -205,6 +211,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
             tr("Images (*.png, *.jpg, *.ico)", "Pictures (*.png, *.jpg, *.ico)"),
             w!("*.png;*.jpg;*.jpeg;*.ico"),
         )],
+        Kind::Key => vec![every],
         Kind::Group => vec![ours],
         Kind::Windows => vec![windows],
         // The same content. Windows opens the second with RUSTY-RDC once it is installed.
@@ -225,7 +232,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
     unsafe {
         let dialog: IFileDialog = CoCreateInstance(
             match kind {
-                Kind::Open | Kind::Image | Kind::Lists => &FileOpenDialog,
+                Kind::Open | Kind::Image | Kind::Key | Kind::Lists => &FileOpenDialog,
                 Kind::Save | Kind::Windows | Kind::Group => &FileSaveDialog,
             },
             None,
@@ -233,8 +240,8 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
         )?;
         dialog.SetOptions(dialog.GetOptions()? | options(kind))?;
         dialog.SetFileTypes(&filters)?;
-        if matches!(kind, Kind::Image | Kind::Lists) {
-            // Several extensions: none to add.
+        if matches!(kind, Kind::Image | Kind::Key | Kind::Lists) {
+            // Several extensions, or none: nothing to add.
         } else if matches!(kind, Kind::Group) {
             dialog.SetDefaultExtension(w!("rrdp"))?;
         } else if is_ours && matches!(kind, Kind::Save) {
@@ -267,7 +274,7 @@ fn options(kind: Kind) -> FILEOPENDIALOGOPTIONS {
         | FOS_NOCHANGEDIR
         | FOS_PATHMUSTEXIST
         | match kind {
-            Kind::Open | Kind::Image => FOS_FILEMUSTEXIST,
+            Kind::Open | Kind::Image | Kind::Key => FOS_FILEMUSTEXIST,
             Kind::Lists => FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT,
             Kind::Save | Kind::Windows | Kind::Group => FOS_OVERWRITEPROMPT,
         }

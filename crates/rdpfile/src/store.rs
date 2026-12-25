@@ -16,6 +16,8 @@ mod folders;
 
 const SETTINGS: &str = "Default.rdp";
 const CERTIFICATES: &str = "certificates.txt";
+/// Of SSH servers. Apart from the certificates: one says nothing about the other.
+const HOST_KEYS: &str = "ssh hosts.txt";
 const RECENT: &str = "recent.txt";
 const PREFERENCES: &str = "preferences.txt";
 /// As mstsc.
@@ -95,6 +97,46 @@ impl Store {
             .map(|(host, fingerprint)| format!("{host} {fingerprint}\r\n"))
             .collect();
         self.replace(CERTIFICATES, text.as_bytes())
+    }
+
+    /// The key the user accepted for this SSH server, `address` with its port. A file that cannot be read is an error: the
+    /// user would take a changed key for a new one.
+    pub fn host_key(&self, address: &str) -> io::Result<Option<String>> {
+        let address = address.trim().to_lowercase();
+        Ok(self
+            .host_keys()?
+            .into_iter()
+            .find_map(|(known, key)| (known == address).then_some(key)))
+    }
+
+    /// Instead of the one before. `key`: its fingerprint, as `ssh-keygen` writes it.
+    pub fn set_host_key(&self, address: &str, key: &str) -> io::Result<()> {
+        let address = address.trim().to_lowercase();
+        let broken = |text: &str| text.is_empty() || text.contains(|c: char| c.is_whitespace() || c.is_control());
+        if broken(&address) || broken(key) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let mut known = self.host_keys()?;
+        known.retain(|(name, _)| *name != address);
+        known.push((address, key.to_owned()));
+        let lines = known.iter().map(|(address, key)| format!("{address} {key}\r\n"));
+        self.replace(HOST_KEYS, lines.collect::<String>().as_bytes())
+    }
+
+    fn host_keys(&self) -> io::Result<Vec<(String, String)>> {
+        let bytes = read(&self.folder.join(HOST_KEYS))?.unwrap_or_default();
+        // A damaged file is an error: a known server would look like a new one.
+        let damaged = || io::Error::new(io::ErrorKind::InvalidData, "the file is damaged");
+        let text = str::from_utf8(&bytes).map_err(|_| damaged())?;
+        let lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+        lines
+            .map(|line| {
+                let pair = line.split_once(' ');
+                let pair = pair.filter(|(address, key)| !address.is_empty() && key.starts_with("SHA256:"));
+                pair.map(|(address, key)| (address.to_owned(), key.to_owned()))
+                    .ok_or_else(damaged)
+            })
+            .collect()
     }
 
     /// Computers connected to and their user names, most recent first.
@@ -219,6 +261,40 @@ mod tests {
         let mut document = Document::default();
         document.set("full address", Value::Str(address.into()));
         document
+    }
+
+    #[test]
+    fn the_key_of_an_ssh_server_is_known_by_its_port_too() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().into(), None);
+        assert_eq!(store.host_key("srv.example:22").unwrap(), None);
+        store.set_host_key("Srv.example:22", "SHA256:one+/").unwrap();
+        store.set_host_key("srv.example:2222", "SHA256:two").unwrap();
+        store.set_host_key("srv.example:2222", "SHA256:three").unwrap();
+        assert_eq!(
+            store.host_key("srv.example:22").unwrap().as_deref(),
+            Some("SHA256:one+/")
+        );
+        assert_eq!(
+            store.host_key("SRV.example:2222").unwrap().as_deref(),
+            Some("SHA256:three")
+        );
+        assert_eq!(store.trusted_fingerprint("srv.example:22"), None, "not a certificate");
+        assert!(store.set_host_key("a b", "SHA256:x").is_err() && store.set_host_key("a:22", "x\ny").is_err());
+        // Not "unknown": the user would accept any key as the first one.
+        for damaged in [
+            &b"\0\0\0\0"[..],
+            b"\xff\xfes\0r\0v\0",
+            b"srv.example:22\r\n",
+            b"srv.example:22 one\r\n",
+        ] {
+            std::fs::write(folder.path().join(HOST_KEYS), damaged).unwrap();
+            assert!(store.host_key("srv.example:22").is_err(), "{damaged:?}");
+            assert!(store.set_host_key("srv.example:22", "SHA256:x").is_err());
+        }
+        std::fs::remove_file(folder.path().join(HOST_KEYS)).unwrap();
+        std::fs::create_dir(folder.path().join(HOST_KEYS)).unwrap();
+        assert!(store.host_key("srv.example:22").is_err());
     }
 
     #[test]

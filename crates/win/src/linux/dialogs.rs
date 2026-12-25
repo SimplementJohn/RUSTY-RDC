@@ -31,6 +31,23 @@ pub async fn open_image(owner: isize, title: &'static str) -> Result<Option<Path
     Ok(files.into_iter().next())
 }
 
+/// Any file: private keys have no extension of their own.
+pub async fn open_key(owner: isize, title: &'static str, current: Option<PathBuf>) -> Result<Option<PathBuf>> {
+    let mut request = SelectedFiles::open_file()
+        .identifier(identifier(owner))
+        .title(title)
+        .modal(true);
+    if let Some(folder) = current
+        .as_deref()
+        .and_then(Path::parent)
+        .filter(|folder| folder.is_absolute())
+    {
+        request = request.current_folder(folder)?;
+    }
+    let files = paths(request.send().await.and_then(|request| request.response()))?;
+    Ok(files.into_iter().next())
+}
+
 /// The lists of other programs, or connection files. Empty when cancelled.
 pub async fn open_lists(owner: isize, title: &'static str) -> Result<Vec<PathBuf>> {
     let name = tr("Listes de serveurs", "Lists of servers");

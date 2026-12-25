@@ -26,7 +26,7 @@ use std::rc::Rc;
 
 use gpui_kit::{App, Window};
 
-pub use crate::text::file_kinds;
+pub use crate::{keys::keep_all as keep_all_keys, text::file_kinds};
 pub use button::button;
 pub use containers::{group_box, tabs};
 pub use disclosure::disclosure;
@@ -38,7 +38,7 @@ pub use notice::notice;
 pub use popup::{Popup, popup};
 pub use pressable::pressable;
 pub use progress::progress_bar;
-pub use scroll::scroll_list;
+pub use scroll::{Scrolled, scroll_bar, scroll_bar_width, scroll_list};
 pub use slider::slider;
 pub use text_field::{TextField, TextFieldEvent};
 pub use toggle::{checkbox, radio};

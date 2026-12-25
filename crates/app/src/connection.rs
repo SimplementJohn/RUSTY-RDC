@@ -6,14 +6,16 @@ use credentials::Kind;
 use dialogs::{Progress, SignInAnswer};
 use engine::{CertificateInfo, CertificateReply, Event, Events, Failure, FailureKind, Request, Session, SignIn};
 use gpui_kit::*;
-use rdpfile::{Document, GatewayUsage, Server, Settings};
+use rdpfile::{Document, GatewayUsage, Protocol, Server, Settings};
 use session::SessionHandle;
 use win::monitors::Monitor;
 
 use crate::{
     arguments::Arguments,
     client::{Client, answer, same_address},
-    desktop, log_file,
+    desktop,
+    handle::Handle,
+    log_file,
     sessions::Open,
     texts,
 };
@@ -25,6 +27,7 @@ const PINS: &str = "pinned stats";
 
 /// One try to connect: what the user asked for, before the sign-in is known.
 pub(crate) struct Attempt {
+    pub protocol: Protocol,
     pub settings: Settings,
     pub document: Document,
     /// The saved one, when it comes from there.
@@ -56,6 +59,16 @@ impl Flags {
             remote_guard: arguments.remote_guard,
         }
     }
+
+    /// Nothing is remembered.
+    pub fn is_public(self) -> bool {
+        self.public
+    }
+
+    /// For a password, whatever is saved.
+    pub fn prompts(self) -> bool {
+        self.prompt
+    }
 }
 
 /// Sign-ins to keep once the server accepted them.
@@ -72,6 +85,7 @@ impl Client {
         let server = self.editing.as_ref().map(|editing| &editing.server);
         let server = server.filter(|server| same_address(server.address(), &settings.address));
         let attempt = Attempt {
+            protocol: Protocol::Rdp,
             server: server.cloned(),
             member: None,
             document: self.current_document(&settings),
@@ -90,6 +104,7 @@ impl Client {
         }
         let Some(card) = self.card(id) else { return };
         let attempt = Attempt {
+            protocol: card.server.protocol.clone(),
             settings: Settings::from_document(&card.server.document),
             document: card.server.document.clone(),
             server: Some(card.server),
@@ -126,6 +141,9 @@ impl Client {
         self.sessions.attempting = attempt.member;
         self.working = true;
         self.set_busy(true, cx);
+        if attempt.protocol.is_ssh() {
+            return self.connect_terminal(attempt, cx);
+        }
         self.find_sign_in(Rc::new(attempt), false, cx);
     }
 
@@ -398,7 +416,7 @@ impl Client {
         let handle = session::open(connection.session.clone(), options, ended, cx);
         let open = Open {
             id,
-            handle: handle.clone(),
+            handle: Handle::Rdp(handle.clone()),
             host,
             name,
             server,
