@@ -529,8 +529,12 @@ impl Client {
             from_file: true,
             flags: Flags::of(arguments),
         };
+        let Some(asked) = self.start_asking(File::One(attempt.document.clone()), cx) else {
+            return;
+        };
         let text = texts::unknown_file(&attempt.settings);
-        let done = answer(cx, |this: &mut Self, yes: Option<()>, cx| {
+        let done = answer(cx, move |this: &mut Self, yes: Option<()>, cx| {
+            this.asking.retain(|file| *file != asked);
             if yes.is_some() {
                 this.connect_when_free(attempt, cx);
             }

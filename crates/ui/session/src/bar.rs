@@ -9,9 +9,12 @@ use ui_kit::{i18n::tr, theme, tile::Face, widgets::hint_view};
 pub const WIDTH: f32 = 520.;
 pub const HEIGHT: f32 = 28.;
 
-/// Of the bevelled bar: its lower corners, and how far it widens at the edge of the screen.
-const CORNER: f32 = 12.;
-const FLARE: f32 = 10.;
+/// Each side is one wave: it leaves the edge of the screen over `FLARE`, and turns under the bar over `CORNER`. Together
+/// they are as high as the bar, so that nothing in between is straight.
+const FLARE: f32 = 12.;
+const CORNER: f32 = HEIGHT - FLARE;
+/// How far the handles of a curve go for a quarter of a circle.
+const ROUND: f32 = 0.5523;
 
 const SLIDE: Duration = Duration::from_millis(200);
 /// Between the mouse leaving and the bar.
@@ -250,7 +253,7 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
         .top(px((position - 1.) * HEIGHT))
         .left(px(left))
         .max_w_full()
-        .when(theme::has_bevelled_bar(), |bar| bar.child(bevel()))
+        .child(ground())
         .child(
             div()
                 .id("connection-bar")
@@ -262,13 +265,7 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
                 .flex()
                 .items_center()
                 .overflow_hidden()
-                .map(|bar| {
-                    if theme::has_bevelled_bar() {
-                        bar.px(px(3.))
-                    } else {
-                        bar.rounded_b(px(4.)).bg(theme::bar())
-                    }
-                })
+                .px(px(6.))
                 .text_color(theme::on_bar())
                 .font_family(ui_kit::fonts::TEXT)
                 .text_size(px(12.))
@@ -312,16 +309,18 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
 
 /// Where a button is, with its light under the mouse.
 fn slot(width: f32) -> Div {
-    let slot = div().flex_none().flex().justify_center();
-    if theme::has_bevelled_bar() {
-        slot.h(px(HEIGHT - 6.)).w(px(width - 2.)).mx(px(1.)).rounded(px(8.))
-    } else {
-        slot.h_full().w(px(width))
-    }
+    div()
+        .flex_none()
+        .flex()
+        .justify_center()
+        .h(px(HEIGHT - 6.))
+        .w(px(width - 2.))
+        .mx(px(1.))
+        .rounded(px(8.))
 }
 
-/// The ground of the bar: round below, and widening into the edge of the screen above.
-fn bevel() -> impl IntoElement {
+/// It hangs from the edge of the screen: a wave on each side, and round below.
+fn ground() -> impl IntoElement {
     canvas(
         |_, _, _| (),
         |bounds, (), window, _| {
@@ -329,14 +328,22 @@ fn bevel() -> impl IntoElement {
                 let (width, height) = (bounds.size.width.as_f32(), bounds.size.height.as_f32() - inset);
                 let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
                 let (left, right) = (FLARE + inset, width - FLARE - inset);
+                let (flare, corner) = (FLARE * (1. - ROUND), CORNER * (1. - ROUND));
+                let below = height - FLARE;
                 path.move_to(at(inset, 0.));
-                path.curve_to(at(left, FLARE), at(left, 0.));
-                path.line_to(at(left, height - CORNER));
-                path.curve_to(at(left + CORNER, height), at(left, height));
+                path.cubic_bezier_to(at(left, FLARE), at(left - flare, 0.), at(left, flare));
+                path.cubic_bezier_to(
+                    at(left + CORNER, height),
+                    at(left, FLARE + below * ROUND),
+                    at(left + corner, height),
+                );
                 path.line_to(at(right - CORNER, height));
-                path.curve_to(at(right, height - CORNER), at(right, height));
-                path.line_to(at(right, FLARE));
-                path.curve_to(at(width - inset, 0.), at(right, 0.));
+                path.cubic_bezier_to(
+                    at(right, FLARE),
+                    at(right - corner, height),
+                    at(right, FLARE + below * ROUND),
+                );
+                path.cubic_bezier_to(at(width - inset, 0.), at(right, flare), at(right + flare, 0.));
                 path
             };
             let mut ground = outline(PathBuilder::fill(), 0.);
@@ -407,7 +414,7 @@ fn signal(round_trip: u32, on_click: Click) -> impl IntoElement {
     let lit = quality(round_trip);
     slot(28.)
         .id("signal")
-        .pb(px(if theme::has_bevelled_bar() { 5. } else { 8. }))
+        .pb(px(5.))
         .items_end()
         .gap(px(1.))
         .children((0..4).map(|index| {

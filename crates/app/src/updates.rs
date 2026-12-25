@@ -29,12 +29,12 @@ const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 /// After a session, when the last check is older.
 const AFTER_SESSION: Duration = Duration::from_secs(60 * 60);
 
-/// The names of version 0.1 stay readable: its default had the layout and the orange of the Mica style.
+/// The names of older versions stay readable. The Mica style is a material of the Rusty one now.
 const STYLES: [(&str, Style); 5] = [
-    ("mica", Style::Mica),
     ("original", Style::Original),
     ("rusty", Style::Rusty),
-    ("classic", Style::Mica),
+    ("mica", Style::Rusty),
+    ("classic", Style::Original),
     ("modern", Style::Rusty),
 ];
 const MATERIALS: [(&str, Material); 4] = [
@@ -377,7 +377,11 @@ mod tests {
                 assert_eq!(saved_appearance(&store), appearance);
             }
         }
-        for (old, style) in [("classic", super::Style::Mica), ("modern", super::Style::Rusty)] {
+        for (old, style) in [
+            ("mica", super::Style::Rusty),
+            ("classic", super::Style::Original),
+            ("modern", super::Style::Rusty),
+        ] {
             store.set_preference("style", old).unwrap();
             assert_eq!(saved_appearance(&store).style, style);
         }

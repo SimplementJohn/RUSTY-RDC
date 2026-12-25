@@ -256,7 +256,7 @@ impl Dock {
                 .w(px(area.width))
                 .h(px(area.height))
                 .p(px(PAD))
-                .rounded(px(if theme::has_own_icons() { 12. } else { 4. }))
+                .rounded(px(12.))
                 .border_1()
                 .border_color(theme::dock_border())
                 .bg(theme::dock())

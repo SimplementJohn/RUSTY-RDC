@@ -10,7 +10,7 @@ use crate::input::Input;
 use crate::link::Link;
 use crate::route::Route;
 use crate::stats::{Measures, Target};
-use crate::worker::{Shared, Worker};
+use crate::worker::{self, Shared, Worker};
 use crate::{Desktop, Framebuffer, Request, RequestError};
 
 /// Awaitable from any executor.
@@ -110,32 +110,32 @@ pub enum MouseButton {
     Forward,
 }
 
-/// A running session. Create and drop it on the UI thread: clipboard redirection owns a hidden window there.
-/// Dropping it disconnects.
+/// A running session. Dropping it disconnects.
 pub struct Session {
     shared: Arc<Shared>,
     link: Arc<Link>,
     target: Target,
-    /// Kept for its hidden window.
+    /// Ends with the session.
     _clipboard: Option<Clipboard>,
 }
 
 impl Session {
     /// Validates the request and returns at once; the connection goes on in background threads.
-    pub fn start(request: Request) -> Result<(Self, Events), RequestError> {
+    pub fn start(mut request: Request) -> Result<(Self, Events), RequestError> {
         // Fails when a provider is installed already, which is as good.
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
         connection::check_supported(&request)?;
         let route = Route::new(&request)?;
         let link = Arc::new(Link::new());
-        let clipboard = if request.settings.clipboard {
-            Clipboard::open(link.clone())
+        let (clipboard, clipboards) = if request.settings.clipboard {
+            Clipboard::open(link.clone(), worker::MAX_CLIENTS)
                 .inspect_err(|error| log::warn!("the clipboard is not redirected: {error:#}"))
                 .ok()
         } else {
             None
-        };
+        }
+        .unzip();
 
         let (events, receiver) = mpsc::unbounded_channel();
         let trust = Arc::new(Trust::new(
@@ -144,21 +144,35 @@ impl Session {
             events.clone(),
             link.clone(),
         ));
-        let config = connection::config(&request, &route, clipboard.is_some(), {
+        let config = |request: &Request| {
             let trust = trust.clone();
-            Arc::new(move |der, endpoint, reason| trust.decide(der, endpoint, reason))
-        })?;
+            connection::config(
+                request,
+                &route,
+                clipboard.is_some(),
+                Arc::new(move |der, endpoint, reason| trust.decide(der, endpoint, reason)),
+            )
+        };
+        let first = config(&request)?;
+        let reconnects = connection::reconnects(&request);
+        let without_udp = if first.udp_transport_enabled() && reconnects.is_some() {
+            request.udp = false;
+            Some(config(&request)?)
+        } else {
+            None
+        };
         let shared = Arc::new(Shared::default());
         let target = route.target();
         Worker {
-            config,
-            reconnects: connection::reconnects(&request),
+            config: first,
+            without_udp,
+            reconnects,
             first_desktop: match request.desktop {
                 Desktop::Single { width, height, scale } => valid(width, height, scale),
                 monitors @ Desktop::Monitors(_) => monitors,
             },
             settings: request.settings,
-            clipboards: clipboard.iter().flat_map(|c| [c.backend(), c.backend()]).collect(),
+            clipboards: clipboards.unwrap_or_default(),
             shared: shared.clone(),
             link: link.clone(),
             trust,

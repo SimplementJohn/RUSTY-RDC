@@ -16,7 +16,7 @@ date: 2026-12-24
 - One attempt to connect at a time, any number of open sessions. The end of one never touches the others. The main window comes back after the last one.
 - The dock is a crate of its own that knows nothing of sessions: `app` gives it names and logos, and gets events back.
 - It is one transparent window as high as the main monitor, cut with `SetWindowRgn` to what is drawn. Everywhere else the mouse reaches the session. It never takes the keyboard (`WS_EX_NOACTIVATE`, `MA_NOACTIVATE`).
-- At rest it is a small wave at the edge. It ripples for 2.4 seconds every 8, and draws nothing in between.
+- At rest it is a small orange wave at the edge, in every style. It ripples for 2.4 seconds every 8, and draws nothing in between.
 - The dock is there from the first session on, and only while one of our windows is in front.
 - `Ctrl+Alt+Left` and `Ctrl+Alt+Right` change session, only when there are several. With one, the remote computer gets them.
 - Between two full-screen sessions on one monitor, the new picture pushes the old one away in 220 ms. Not when Windows is told to have no animations.

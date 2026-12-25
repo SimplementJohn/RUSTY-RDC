@@ -1,4 +1,4 @@
-//! The dock with made-up sessions: `dock [right] [pinned] [original|rusty] [light] [en] [many]`.
+//! The dock with made-up sessions: `dock [right] [pinned] [original] [light] [en] [many]`.
 
 use std::rc::Rc;
 
@@ -12,13 +12,7 @@ fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let has = |name: &str| arguments.iter().any(|argument| argument == name);
     ui_kit::i18n::set_french(!has("en"));
-    let style = if has("original") {
-        Style::Original
-    } else if has("rusty") {
-        Style::Rusty
-    } else {
-        Style::Mica
-    };
+    let style = if has("original") { Style::Original } else { Style::Rusty };
     theme::set_appearance(Appearance {
         style,
         ..theme::appearance()

@@ -53,6 +53,8 @@ pub struct Client {
     /// For the connections of the main window.
     pub(crate) flags: Flags,
     pub(crate) sessions: Sessions,
+    /// The files the user is being asked about.
+    pub(crate) asking: Vec<File>,
     /// Takes the later starts of the program, unless each start is on its own.
     pub(crate) receiver: Option<Receiver>,
 }
@@ -124,6 +126,7 @@ impl Client {
             working: false,
             gateway_refused: None,
             sessions: Sessions::default(),
+            asking: Vec::new(),
             receiver: None,
         }
     }
@@ -937,6 +940,7 @@ pub(crate) fn same_address(a: &str, b: &str) -> bool {
 }
 
 /// What a `.rdp` or `.rrdp` file holds.
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) enum File {
     One(Document),
     Group(Group),

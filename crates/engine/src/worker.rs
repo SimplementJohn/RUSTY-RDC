@@ -26,6 +26,9 @@ use crate::link::Link;
 use crate::stats::Counters;
 use crate::{Desktop, Event, Failure, FailureKind, Framebuffer, Pointer, Rect, failure};
 
+/// One, a second when the user read the certificate for too long, and a last one without UDP.
+pub(crate) const MAX_CLIENTS: usize = 3;
+
 /// Events waiting for us. The library waits when it is full, so it also bounds the memory.
 const OUTPUT_CAPACITY: usize = 64;
 
@@ -74,6 +77,9 @@ impl Shared {
 
 pub(crate) struct Worker {
     pub(crate) config: Config,
+    /// The same for after a failure that may come from UDP. `None` when it is not used, or when the user
+    /// does not want to be connected again.
+    pub(crate) without_udp: Option<Config>,
     pub(crate) reconnects: Option<u32>,
     /// `None` with several monitors.
     pub(crate) first_desktop: Desktop,
@@ -118,6 +124,7 @@ impl Worker {
             self.link.clone(),
             self.first_desktop.clone(),
         ));
+        connection::clean_bitmap_cache();
         let devices = Devices::new(&self.settings).unwrap_or_else(|error| {
             log::warn!("no device is redirected: {error:#}");
             None
@@ -126,19 +133,31 @@ impl Worker {
             .as_ref()
             .and_then(|devices| devices.watch_drives(self.link.clone()));
 
-        let first = self.run_client(devices.as_ref()).await;
+        let mut outcome = self.run_client(devices.as_ref(), false).await;
         // Servers do not wait long for a client: this one left while the user was reading its certificate. The
         // answer is remembered, so the second connection does not ask again.
-        let read_too_long = !first.connected
-            && self.trust.accepted()
-            && matches!(&first.failure, Some(failure) if failure.kind == FailureKind::Unreachable);
+        let read_too_long = !outcome.connected && self.trust.accepted() && outcome.failed(FailureKind::Unreachable);
         if read_too_long && !self.link.is_closing() {
-            return self.run_client(devices.as_ref()).await.failure;
+            outcome = self.run_client(devices.as_ref(), false).await;
         }
-        first.failure
+        // The session still runs on the server. Two connections that cross are where the library and the servers
+        // disagree: once more, over TCP alone.
+        if outcome.connected
+            && outcome.failed(FailureKind::Protocol)
+            && !self.link.is_closing()
+            && let Some(config) = self.without_udp.take()
+        {
+            let detail = outcome.failure.map(|failure| failure.detail).unwrap_or_default();
+            log::warn!("the session failed and goes on without UDP: {detail}");
+            self.config = config;
+            let _ = self.events.send(Event::Reconnecting { attempt: 1, maximum: 1 });
+            outcome = self.run_client(devices.as_ref(), true).await;
+        }
+        outcome.failure
     }
 
-    async fn run_client(&mut self, devices: Option<&Devices>) -> Outcome {
+    /// `again`: the session was there before.
+    async fn run_client(&mut self, devices: Option<&Devices>, again: bool) -> Outcome {
         let (sender, receiver) = output_channel(OUTPUT_CAPACITY);
         let server_error = Arc::new(Mutex::new(None));
         let mut client = RdpClient::new(self.config.clone(), sender)
@@ -164,7 +183,8 @@ impl Worker {
             trust: self.trust.clone(),
             events: self.events.clone(),
             server_error,
-            was_connected: false,
+            was_connected: again,
+            again,
             failure: None,
         };
         let pump = tokio::spawn(pump.run(receiver));
@@ -182,6 +202,12 @@ struct Outcome {
     failure: Option<Failure>,
 }
 
+impl Outcome {
+    fn failed(&self, kind: FailureKind) -> bool {
+        self.failure.as_ref().is_some_and(|failure| failure.kind == kind)
+    }
+}
+
 /// Turns the library's events into ours.
 struct Pump {
     shared: Arc<Shared>,
@@ -190,6 +216,8 @@ struct Pump {
     events: mpsc::UnboundedSender<Event>,
     server_error: Arc<Mutex<Option<ErrorInfo>>>,
     was_connected: bool,
+    /// This client replaces another, and has not connected yet.
+    again: bool,
     failure: Option<Failure>,
 }
 
@@ -247,7 +275,7 @@ impl Pump {
             RdpOutputEvent::DesktopSize(size) => self.resize(size.width.into(), size.height.into()),
             RdpOutputEvent::DesktopUpdate(update) => self.draw(&update),
             event @ (RdpOutputEvent::Connected | RdpOutputEvent::AutoReconnected) => {
-                if matches!(event, RdpOutputEvent::AutoReconnected) {
+                if std::mem::take(&mut self.again) || matches!(event, RdpOutputEvent::AutoReconnected) {
                     self.shared.reconnected.notify_one();
                 }
                 self.shared.set_connected(true);

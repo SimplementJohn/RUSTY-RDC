@@ -72,9 +72,9 @@ impl Arguments {
                 ("lang", Some(code)) => parsed.language = Some(Language::from_code(code).ok_or_else(unknown)?),
                 ("theme", Some("dark")) => parsed.dark = Some(true),
                 ("theme", Some("light")) => parsed.dark = Some(false),
-                ("style", Some("mica")) => parsed.style = Some(Style::Mica),
                 ("style", Some("original")) => parsed.style = Some(Style::Original),
-                ("style", Some("rusty")) => parsed.style = Some(Style::Rusty),
+                // The Mica style of the versions before 0.10 is a material of this one.
+                ("style", Some("rusty" | "mica")) => parsed.style = Some(Style::Rusty),
                 ("demo", Some("stats")) => {
                     parsed.demo = Some(None);
                     parsed.demo_stats = true;

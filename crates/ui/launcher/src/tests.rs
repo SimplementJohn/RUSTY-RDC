@@ -2,6 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{Entity, Focusable, Modifiers, SharedString, TestAppContext, VisualTestContext, point, px};
 use rdpfile::{ConnectionSpeed, DisplaySize, Document, Server, Settings, Value};
+use ui_kit::theme::dp;
 
 use super::{Card, Environment, Launcher, LauncherEvent, Tab, UpdateState, Updates, strip::Strip};
 
@@ -161,6 +162,11 @@ fn a_busy_launcher_does_not_connect_again(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn links_ask_to_edit_or_delete_the_sign_in(cx: &mut TestAppContext) {
+    // The place of the link depends on where the lines break.
+    ui_kit::theme::set_appearance(ui_kit::theme::Appearance {
+        style: ui_kit::theme::Style::Original,
+        ..ui_kit::theme::appearance()
+    });
     let (launcher, cx) = open(true, cx);
     let events = record(&launcher, cx);
     let deleted: SharedString = "delete".into();
@@ -309,7 +315,7 @@ fn the_menu_opened_with_the_mouse_takes_the_keys(cx: &mut TestAppContext) {
     show_servers(&launcher, cx);
     cx.simulate_input("srv");
     // The second card.
-    let card = point(px(280.), px(190.));
+    let card = point(dp(280.), dp(190.));
     cx.simulate_mouse_down(card, gpui_kit::MouseButton::Right, Modifiers::default());
     cx.simulate_mouse_up(card, gpui_kit::MouseButton::Right, Modifiers::default());
     launcher.read_with(cx, |launcher, _| assert!(launcher.menu.is_some()));
@@ -323,7 +329,7 @@ fn the_menu_opened_with_the_mouse_takes_the_keys(cx: &mut TestAppContext) {
 fn a_click_on_the_tab_leads_to_the_search(cx: &mut TestAppContext) {
     let (launcher, cx) = open(false, cx);
     show(&launcher, Tab::Display, cx);
-    cx.simulate_click(point(px(30.), px(84.)), Modifiers::default());
+    cx.simulate_click(point(dp(30.), dp(84.)), Modifiers::default());
     launcher.read_with(cx, |launcher, _| assert_eq!(launcher.tab, Some(Tab::Servers)));
     cx.simulate_input("x");
     launcher.read_with(cx, |launcher, cx| {

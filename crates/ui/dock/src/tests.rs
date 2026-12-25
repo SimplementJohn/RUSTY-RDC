@@ -185,3 +185,29 @@ fn the_menu_of_a_session_reaches_its_computer(cx: &mut TestAppContext) {
     }
     assert_eq!(*events.borrow(), ["Lock 1", "ShutDown 1"]);
 }
+
+#[gpui_kit::test]
+fn the_wave_moves_in_every_style(cx: &mut TestAppContext) {
+    use gpui_kit::AppContext as _;
+    use ui_kit::theme::{Appearance, Style, set_appearance};
+    for style in [Style::Original, Style::Rusty] {
+        set_appearance(Appearance {
+            style,
+            ..Appearance::DEFAULT
+        });
+        let monitor = Monitor {
+            left: 0,
+            top: 0,
+            width: 1920,
+            height: 1080,
+            primary: true,
+            scale: 100,
+        };
+        let dock = cx.new(|cx| Dock::new(Place::default(), monitor, Rc::new(|_, _| None), cx));
+        dock.update(cx, |dock, cx| {
+            (dock.visible, dock.animated) = (true, true);
+            dock.start_ripple(cx);
+            assert!(dock.ripple.is_some(), "{style:?}");
+        });
+    }
+}
