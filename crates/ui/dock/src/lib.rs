@@ -127,6 +127,8 @@ pub struct Dock {
     /// The one or the other.
     monitor: Monitor,
     visible: bool,
+    /// The user works elsewhere: it lies on this window, under those that cover it. Else it is above them all.
+    lies_on: Option<isize>,
     /// Movements, unless Windows is told not to have any.
     animated: bool,
     /// 0 at rest, 1 when it is out.
@@ -189,6 +191,7 @@ impl Dock {
                 if dock.visible {
                     dock.show(cx);
                 }
+                dock.stack(cx);
             });
         })
         .detach();
@@ -208,6 +211,7 @@ impl Dock {
             over: None,
             monitor,
             visible: false,
+            lies_on: None,
             animated: win::window::has_animations(),
             out: Motion::at_rest(0.),
             frame: Motion::at_rest(0.),
@@ -283,7 +287,30 @@ impl Dock {
         self.drag.is_some()
     }
 
-    /// Only while the user works with a session, or has the mouse on one.
+    /// `None`: above every other window. To call again when another window came to the front.
+    pub fn set_lies_on(&mut self, window: Option<isize>, cx: &mut Context<Self>) {
+        if window.is_some() {
+            // It would draw for as long as the window can be seen.
+            self.ripple = None;
+        } else if self.lies_on.is_none() {
+            return;
+        }
+        self.lies_on = window;
+        self.stack(cx);
+    }
+
+    fn stack(&self, cx: &mut Context<Self>) {
+        let (hwnd, below) = (self.hwnd, self.lies_on);
+        if hwnd != 0 {
+            cx.spawn(async move |_, _| match below {
+                Some(below) => overlay::put_on(hwnd, below),
+                None => overlay::raise(hwnd),
+            })
+            .detach();
+        }
+    }
+
+    /// Only while there is a session for it on the screen.
     pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         if visible {
             self.follow_monitor(cx);
@@ -332,7 +359,7 @@ impl Dock {
     }
 
     fn start_ripple(&mut self, cx: &mut Context<Self>) {
-        if self.visible && self.animated && self.out.target() == 0. {
+        if self.visible && self.lies_on.is_none() && self.animated && self.out.target() == 0. {
             self.ripple = Some(Instant::now());
             cx.notify();
         }

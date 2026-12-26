@@ -14,7 +14,7 @@ use launcher::{Card, Tab, UpdateState};
 use rdpfile::{Document, Logo, Protocol, Server, Settings};
 use tokio::sync::mpsc;
 use ui_kit::{i18n::tr, tile::Face};
-use win::{foreground, single_instance::Receiver};
+use win::{foreground, overlay, single_instance::Receiver};
 
 use crate::{
     arguments::Arguments,
@@ -133,11 +133,6 @@ impl Sessions {
             }
         }
         open.sort_by_key(|open| order.iter().position(|id| *id == open.id));
-    }
-
-    /// The session the dock is in: the one under the mouse while none is in front.
-    pub fn with_dock(&self) -> Option<u64> {
-        self.hover.session().or(self.active)
     }
 
     /// Nothing to wait for.
@@ -285,6 +280,17 @@ impl Client {
         self.bring(id, &handle, other.as_ref(), from_below, cx);
         self.cover(cx);
         self.show_dock(cx);
+    }
+
+    /// The session the dock is in: the one under the mouse while none is in front.
+    pub(crate) fn with_dock(&self, cx: &App) -> Option<&Open> {
+        let sessions = &self.sessions;
+        let find = |id: Option<u64>| Some(&sessions.open[sessions.position(id?)?]);
+        // One that opened or took over while the user worked elsewhere was never in front.
+        let active = || find(sessions.active).filter(|open| !self.is_hidden(open, cx));
+        find(sessions.hover.session())
+            .or_else(active)
+            .or_else(|| find(sessions.shown))
     }
 
     /// Another window came to the front, of this program or of another one.
@@ -454,8 +460,12 @@ impl Client {
             UpdateState::Ready(version) => Some(version.clone()),
             _ => None,
         };
-        let active = self.sessions.with_dock();
+        let with_dock = self.with_dock(cx);
+        let active = with_dock.map(|open| open.id);
+        let over = self.inside_of_active(cx);
         let front = foreground::window();
+        let mut open = self.sessions.open.iter();
+        let is_front = open.any(|open| open.handle.windows(cx).contains(&front));
         let visible = if self.sessions.open.is_empty() {
             Some(false)
         } else if self.sessions.outside {
@@ -464,11 +474,14 @@ impl Client {
         } else if self.sessions.hover.session().is_some() {
             Some(true)
         } else {
-            let mut open = self.sessions.open.iter();
+            // It stays in a window that can be seen, but would be in the way of a film in full screen.
+            let in_window = |open: &Open| open.handle.only_monitor(cx).is_none() && !open.handle.spans(cx);
+            let stays = overlay::CAN_BE_COVERED && over.is_some() && with_dock.is_some_and(in_window);
             // 0 between two windows: nothing changes for that.
-            (front != 0).then(|| open.any(|open| open.handle.windows(cx).contains(&front)))
+            (front != 0).then_some(is_front || stays)
         };
-        let over = self.inside_of_active();
+        let lies_on = with_dock.filter(|_| !is_front && !self.sessions.outside);
+        let lies_on = lies_on.map(|open| open.handle.hwnd());
         let (separate, inside) = (self.sessions.separate, !self.sessions.outside);
         dock.update(cx, |dock, cx| {
             dock.set_sessions(items, active, cx);
@@ -481,6 +494,9 @@ impl Client {
             }
             if let Some(visible) = visible {
                 dock.set_visible(visible, cx);
+            }
+            if front != 0 {
+                dock.set_lies_on(lies_on, cx);
             }
         });
     }
