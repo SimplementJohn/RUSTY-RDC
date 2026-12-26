@@ -10,8 +10,11 @@ use std::{
 use anyhow::Context as _;
 use russh::{
     Channel, ChannelId, MethodKind, MethodSet, Pty,
-    keys::{Algorithm, PrivateKey, PublicKey},
-    server::{Auth, ChannelOpenHandle, Config, Handler, Msg, Response, Session, VerifiedPublicKey, start_stream},
+    keys::{Algorithm, PrivateKey, PublicKey, ssh_key::LineEnding},
+    server::{
+        Auth, ChannelOpenHandle, Config, Handler, Msg, PublicKeyOffer, Response, Session, VerifiedPublicKey,
+        start_stream,
+    },
 };
 use tokio::sync::{Notify, watch};
 
@@ -43,6 +46,12 @@ pub enum SshSeen {
     Resize { columns: u32, lines: u32 },
     Data(Vec<u8>),
     Left,
+}
+
+/// A private key made up now, as OpenSSH writes it.
+pub fn new_key() -> anyhow::Result<String> {
+    let key = PrivateKey::random(&mut russh::keys::key::safe_rng(), Algorithm::Ed25519).context("make a key")?;
+    Ok(key.to_openssh(LineEnding::LF).context("write the key")?.to_string())
 }
 
 type Journal = Arc<Mutex<Vec<SshSeen>>>;
@@ -249,6 +258,19 @@ impl Handler for Shell {
                 only(MethodKind::KeyboardInteractive, true)
             }
             _ => self.refuse(),
+        })
+    }
+
+    /// Before the client signs anything.
+    async fn auth_publickey_offered(&mut self, user: &str, offer: PublicKeyOffer<'_>) -> Result<Auth, Self::Error> {
+        let known = self
+            .known
+            .as_ref()
+            .is_some_and(|known| known.key_data() == offer.public_key.key_data());
+        Ok(if self.accepts == Accepts::Key && user == USERNAME && known {
+            Auth::Accept
+        } else {
+            self.refuse()
         })
     }
 

@@ -8,6 +8,7 @@ use dock::Dock;
 use gpui_kit::*;
 use launcher::{Card, Environment, Launcher, LauncherEvent, Tab, UpdateState, Updates};
 use rdpfile::{DisplaySize, Document, Group, Settings, Store};
+use ssh::OwnKeys;
 use ui_kit::i18n::tr;
 use win::{monitors::Monitor, single_instance::Receiver};
 
@@ -57,6 +58,17 @@ pub struct Client {
     pub(crate) asking: Vec<File>,
     /// Takes the later starts of the program, unless each start is on its own.
     pub(crate) receiver: Option<Receiver>,
+    /// The SSH keys the user has already.
+    pub(crate) own_keys: Option<OwnKeys>,
+}
+
+/// Where OpenSSH looks for them.
+fn own_keys() -> Option<OwnKeys> {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
+    Some(OwnKeys {
+        folder: PathBuf::from(home).join(".ssh"),
+        agent: true,
+    })
 }
 
 struct OpenLauncher {
@@ -128,6 +140,8 @@ impl Client {
             sessions: Sessions::default(),
             asking: Vec::new(),
             receiver: None,
+            // Never those of the computer that runs the tests.
+            own_keys: if cfg!(test) { None } else { own_keys() },
         }
     }
 

@@ -243,6 +243,71 @@ async fn a_key_signs_in_with_its_passphrase() {
 }
 
 #[tokio::test]
+async fn the_keys_of_the_user_are_tried_without_being_told_which() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = home.path().join(".ssh");
+    std::fs::create_dir(&folder).unwrap();
+    let [usual, named, locked] =
+        std::array::from_fn(|_| PrivateKey::random(&mut russh::keys::key::safe_rng(), Algorithm::Ed25519).unwrap());
+    let write = |name: &str, key: &PrivateKey| {
+        std::fs::write(folder.join(name), key.to_openssh(LineEnding::LF).unwrap()).unwrap();
+    };
+    let own = || {
+        SignIn::Own(OwnKeys {
+            folder: folder.clone(),
+            // Never the agent of the computer that runs the tests.
+            agent: false,
+        })
+    };
+    let server = |key: &PrivateKey| {
+        let public = key.public_key().to_openssh().unwrap();
+        SshServer::start(Accepts::Key, Some(&public)).unwrap()
+    };
+    let terminal = Terminal::new(Size::default());
+    let started = async |server: &SshServer, answers: &[&str]| {
+        let (_session, mut events) = Session::start(request(server, own()), &terminal).unwrap();
+        follow(&mut events, true, answers).await
+    };
+
+    let known = server(&usual);
+    let start = started(&known, &[]).await;
+    assert_eq!(start.kind(), Some(FailureKind::NoKey));
+    assert!(start.host_key.is_none(), "nothing to try: nobody is called");
+
+    write("id_ed25519", &usual);
+    assert!(started(&known, &[]).await.connected());
+
+    let known = server(&named);
+    write("special", &named);
+    assert_eq!(started(&known, &[]).await.kind(), Some(FailureKind::NoKey));
+    std::fs::write(folder.join("config"), "Host 127.0.0.*\n  IdentityFile ~/.ssh/special\n").unwrap();
+    assert!(started(&known, &[]).await.connected());
+
+    // A passphrase is only asked for a key that the server knows.
+    let encrypted = locked.encrypt(&mut russh::keys::key::safe_rng(), "not-real").unwrap();
+    write("id_ecdsa", &encrypted);
+    let start = started(&server(&usual), &[]).await;
+    assert!(start.connected() && start.questions.is_empty());
+    let known = server(&locked);
+    let start = started(&known, &["wrong", "not-real"]).await;
+    assert!(start.connected());
+    let asked: Vec<_> = start.questions.iter().map(|asked| asked.passphrase.clone()).collect();
+    let passphrase = |again| {
+        Some(Passphrase {
+            key: "id_ecdsa".into(),
+            again,
+        })
+    };
+    assert_eq!(asked, [passphrase(false), passphrase(true)]);
+    // Without it: another way.
+    assert_eq!(started(&known, &[""]).await.kind(), Some(FailureKind::NoKey));
+
+    // One that wants a password is not shown any key.
+    let other = SshServer::start(Accepts::Password, None).unwrap();
+    assert_eq!(started(&other, &[]).await.kind(), Some(FailureKind::NoKey));
+}
+
+#[tokio::test]
 async fn a_cut_is_told_and_the_terminal_connects_again() {
     let server = SshServer::start(Accepts::Password, None).unwrap();
     let terminal = Terminal::new(Size::default());

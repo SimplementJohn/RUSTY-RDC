@@ -152,6 +152,10 @@ pub fn explain_ssh(kind: ssh::FailureKind) -> &'static str {
             "Aucun agent SSH ne répond sur cet ordinateur, ou il ne contient aucune clé.",
             "No SSH agent answers on this computer, or it holds no key.",
         ),
+        Kind::NoKey => tr(
+            "Le serveur « {host} » n’accepte aucune des clés de cet ordinateur.",
+            "The server “{host}” accepts none of the keys of this computer.",
+        ),
         Kind::Lost => tr(
             "La connexion à « {host} » a été perdue.",
             "The connection to “{host}” was lost.",

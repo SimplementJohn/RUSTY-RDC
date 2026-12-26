@@ -22,6 +22,7 @@ use zeroize::Zeroizing;
 
 use crate::{
     Event, Failure, FailureKind, Question, Questions, SignIn,
+    own::{self, Own},
     session::{ANSWERS_IN, Client},
 };
 
@@ -35,16 +36,18 @@ const MAX_QUESTIONS: usize = 8;
 /// To say who it is. Signing may wait for the user.
 const AGENT_ANSWERS_IN: Duration = Duration::from_secs(5);
 
-type Agent = AgentClient<Box<dyn AgentStream + Send + Unpin>>;
+pub(crate) type Agent = AgentClient<Box<dyn AgentStream + Send + Unpin>>;
 
 pub(crate) enum Identity {
     Password(Zeroizing<String>),
     Key(Arc<PrivateKey>),
     Agent(Agent, Vec<AgentIdentity>),
+    Own(Own),
 }
 
-pub(crate) async fn prepare(sign_in: SignIn) -> Result<Identity, Failure> {
+pub(crate) async fn prepare(sign_in: SignIn, host: &str) -> Result<Identity, Failure> {
     match sign_in {
+        SignIn::Own(keys) => Ok(Identity::Own(own::prepare(keys, host).await?)),
         SignIn::Password(password) => Ok(Identity::Password(password)),
         SignIn::Key { file, passphrase } => {
             // Making a key out of a passphrase is slow on purpose, and the file may be on a server.
@@ -64,7 +67,7 @@ pub(crate) async fn prepare(sign_in: SignIn) -> Result<Identity, Failure> {
     }
 }
 
-fn read_key(file: &Path, passphrase: Option<&str>) -> Result<PrivateKey, Failure> {
+pub(crate) fn read_key(file: &Path, passphrase: Option<&str>) -> Result<PrivateKey, Failure> {
     // Never the path, nor a line of the file.
     let unreadable = |error: std::io::Error| Failure::new(FailureKind::KeyFile, error.kind().to_string());
     let about = std::fs::metadata(file).map_err(unreadable)?;
@@ -102,7 +105,7 @@ async fn keys_of(mut agent: Agent) -> Result<(Agent, Vec<AgentIdentity>), keys::
     Ok((agent, keys))
 }
 
-async fn agent() -> Result<(Agent, Vec<AgentIdentity>), keys::Error> {
+pub(crate) async fn agent() -> Result<(Agent, Vec<AgentIdentity>), keys::Error> {
     #[cfg(windows)]
     {
         // That of Windows, then Pageant. The first one with a key.
@@ -127,7 +130,7 @@ async fn agent() -> Result<(Agent, Vec<AgentIdentity>), keys::Error> {
 }
 
 /// What the server said to one try.
-enum Said {
+pub(crate) enum Said {
     Yes,
     /// It wants more, or something else. `partly`: this one was right.
     No {
@@ -167,6 +170,7 @@ pub(crate) async fn authenticate(
     let refused = match identity {
         Identity::Password(_) => FailureKind::SignIn,
         Identity::Key(_) | Identity::Agent(..) => FailureKind::KeyRefused,
+        Identity::Own(_) => FailureKind::NoKey,
     };
     let mut said = match identity {
         Identity::Password(password) => with_password(handle, username, password, &left, events).await?,
@@ -180,6 +184,7 @@ pub(crate) async fn authenticate(
             handle.authenticate_publickey(username, key).await?.into()
         }
         Identity::Agent(agent, keys) => with_agent(handle, username, agent, keys).await?,
+        Identity::Own(own) => own::sign_in(handle, username, own, &left, events).await?,
     };
     // A second proof, such as a code.
     for _ in 0..MAX_ROUNDS {
@@ -192,7 +197,10 @@ pub(crate) async fn authenticate(
                 said = with_asked_password(handle, username, events).await?;
             }
             Said::No { left, .. } => {
-                alive(handle)?;
+                // Some servers close after too many keys. Another way may still do.
+                if refused != FailureKind::NoKey {
+                    alive(handle)?;
+                }
                 let left: Vec<&str> = left.iter().map(Into::into).collect();
                 let detail = format!("refused by the server, which accepts: {}", left.join(", "));
                 return Err(Failure::new(refused, detail));
@@ -203,7 +211,7 @@ pub(crate) async fn authenticate(
 }
 
 /// The library reports a connection that was cut as a refusal.
-fn alive(handle: &Handle<Client>) -> Result<(), Failure> {
+pub(crate) fn alive(handle: &Handle<Client>) -> Result<(), Failure> {
     if handle.is_closed() {
         return Err(Failure::new(
             FailureKind::Lost,
@@ -293,6 +301,7 @@ async fn with_questions(
                     title: clean(&name),
                     text: clean(&instructions),
                     questions: questions.collect(),
+                    passphrase: None,
                 };
                 ask(asked, events).await?
             }
@@ -310,7 +319,10 @@ fn clean(text: &str) -> String {
     kept.take(MAX).collect::<String>().trim().to_owned()
 }
 
-async fn ask(asked: Questions, events: &mpsc::UnboundedSender<Event>) -> Result<Vec<Zeroizing<String>>, Failure> {
+pub(crate) async fn ask(
+    asked: Questions,
+    events: &mpsc::UnboundedSender<Event>,
+) -> Result<Vec<Zeroizing<String>>, Failure> {
     let count = asked.questions.len();
     let (reply, answers) = oneshot::channel();
     _ = events.send(Event::Questions { asked, reply });
@@ -318,6 +330,22 @@ async fn ask(asked: Questions, events: &mpsc::UnboundedSender<Event>) -> Result<
         Ok(answers) if answers.len() == count => Ok(answers),
         _ => Err(Failure::new(FailureKind::SignIn, "the questions were not answered")),
     }
+}
+
+/// `None`: the agent did not want to sign. No reason to stop: another key may do.
+pub(crate) async fn with_agent_key(
+    handle: &mut Handle<Client>,
+    username: &str,
+    agent: &mut Agent,
+    key: keys::PublicKey,
+    hash: Option<keys::HashAlg>,
+) -> Option<Said> {
+    let hash = hash.filter(|_| key.algorithm().is_rsa());
+    let result = handle.authenticate_publickey_with(username, key, hash, agent).await;
+    result
+        .inspect_err(|error| log::warn!("the agent does not sign: {error}"))
+        .ok()
+        .map(Into::into)
 }
 
 async fn with_agent(
@@ -341,18 +369,9 @@ async fn with_agent(
     });
     for key in keys.take(MAX_AGENT_KEYS) {
         alive(handle)?;
-        let hash = hash.filter(|_| key.algorithm().is_rsa());
-        // An agent that does not want to sign is no reason to stop: another key may do.
-        match handle
-            .authenticate_publickey_with(username, key, hash, &mut agent)
+        last = with_agent_key(handle, username, &mut agent, key, hash)
             .await
-        {
-            Ok(result) => last = result.into(),
-            Err(error) => {
-                log::warn!("the agent does not sign: {error}");
-                continue;
-            }
-        }
+            .unwrap_or(last);
         if !matches!(last, Said::No { partly: false, .. }) {
             break;
         }

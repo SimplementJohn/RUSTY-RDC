@@ -41,6 +41,10 @@ pub(crate) struct Shell {
     terminal: Terminal,
     /// Not always that of the saved server: a file does not say where it is.
     key_file: RefCell<PathBuf>,
+    /// The keys the user has already did not do. Then what the saved server says is asked for.
+    own_keys_refused: Cell<bool>,
+    /// The key of the server the user said yes to, for the next try.
+    trusted: RefCell<Option<String>>,
     /// What was used last.
     known: RefCell<Option<Known>>,
     /// Dropping it disconnects.
@@ -73,6 +77,8 @@ impl Shell {
             port,
             terminal: Terminal::new(Size::default()),
             key_file: RefCell::new(key_file),
+            own_keys_refused: Cell::default(),
+            trusted: RefCell::default(),
             known: RefCell::default(),
             session: RefCell::default(),
             id: Cell::default(),
@@ -139,6 +145,15 @@ impl Client {
             return self.open_shell(shell, known.clone(), cx);
         }
         let username = known.map_or_else(|| shell.attempt.settings.username.clone(), |known| known.username);
+        let own_keys = || {
+            let can_try = !shell.own_keys_refused.get() && refused.is_none() && !shell.attempt.flags.prompts();
+            let keys = self.own_keys.clone().filter(|_| can_try && !username.is_empty())?;
+            Some(Known {
+                username: username.clone(),
+                sign_in: SignIn::Own(keys),
+                remember: false,
+            })
+        };
         let sign_in = match &way {
             SshSignIn::Password => {
                 let saved = shell
@@ -147,6 +162,10 @@ impl Client {
                     .filter(|saved| username.is_empty() || username == saved.username)
                     .filter(|_| refused.is_none() && !shell.attempt.flags.prompts());
                 let Some(saved) = saved else {
+                    // As `ssh` does, before it asks for a password.
+                    if let Some(known) = own_keys() {
+                        return self.open_shell(shell, known, cx);
+                    }
                     return self.ask_shell_sign_in(shell, way, username, refused, cx);
                 };
                 let known = Known {
@@ -157,6 +176,9 @@ impl Client {
                 return self.open_shell(shell, known, cx);
             }
             SshSignIn::Key(_) if shell.key_file.borrow().as_os_str().is_empty() => {
+                if let Some(known) = own_keys() {
+                    return self.open_shell(shell, known, cx);
+                }
                 return self.choose_shell_key(shell, cx);
             }
             SshSignIn::Key(_) => SignIn::Key {
@@ -364,7 +386,8 @@ impl Client {
                 return self.tell(&text, cx);
             }
         };
-        if known.as_deref() == Some(&key.fingerprint) {
+        let is_trusted = shell.trusted.borrow().as_ref() == Some(&key.fingerprint);
+        if is_trusted || known.as_deref() == Some(&key.fingerprint) {
             _ = reply.send(true);
             return;
         }
@@ -376,6 +399,9 @@ impl Client {
         };
         let owner = self.shell_owner(&shell);
         let done = answer(cx, move |this: &mut Self, yes: Option<()>, _| {
+            if yes.is_some() {
+                *shell.trusted.borrow_mut() = Some(key.fingerprint.clone());
+            }
             // Closing the question means no.
             if yes.is_none() {
                 shell.given_up.set(true);
@@ -401,7 +427,9 @@ impl Client {
         cx: &mut Context<Self>,
     ) {
         let fields = asked.questions.iter().map(|question| AskedField {
-            caption: if question.text.is_empty() {
+            caption: if asked.passphrase.is_some() {
+                tr("&Phrase secrète de la clé :", "&Passphrase of the key:").into()
+            } else if question.text.is_empty() {
                 tr("Mot de &passe :", "&Password:").into()
             } else {
                 plain(&question.text)
@@ -409,10 +437,30 @@ impl Client {
             visible: question.visible,
             ..AskedField::default()
         });
-        // Whose words these are: the server could ask for anything.
-        let heading = tr("{} demande :", "{} asks:").replace("{}", &shell.host);
-        let text = [asked.title.as_str(), asked.text.as_str()];
-        let text = text.into_iter().filter(|text| !text.is_empty()).collect::<Vec<_>>();
+        let (heading, text) = match &asked.passphrase {
+            Some(passphrase) => {
+                let wrong = tr(
+                    "Cette phrase secrète n’ouvre pas la clé.",
+                    "This passphrase does not open the key.",
+                );
+                let other = tr(
+                    "Laissez vide pour vous connecter autrement.",
+                    "Leave it empty to sign in another way.",
+                );
+                let heading = tr("Votre clé {} est protégée", "Your key {} is protected");
+                let text = passphrase.again.then_some(wrong).into_iter().chain([other]);
+                (heading.replace("{}", &passphrase.key), text.collect::<Vec<_>>())
+            }
+            // Whose words these are: the server could ask for anything.
+            None => {
+                let text = [asked.title.as_str(), asked.text.as_str()];
+                let text = text.into_iter().filter(|text| !text.is_empty());
+                (
+                    tr("{} demande :", "{} asks:").replace("{}", &shell.host),
+                    text.collect(),
+                )
+            }
+        };
         let asked = Asked {
             heading: heading.into(),
             text: text.join("\n").into(),
@@ -564,6 +612,11 @@ impl Client {
         }
         if shell.given_up.get() {
             return self.shell_given_up(&shell, cx);
+        }
+        if failure.kind == FailureKind::NoKey {
+            shell.own_keys_refused.set(true);
+            shell.known.borrow_mut().take();
+            return self.find_shell_sign_in(shell, None, cx);
         }
         if matches!(failure.kind, FailureKind::SignIn | FailureKind::KeyLocked) {
             return self.find_shell_sign_in(shell, Some(failure.kind), cx);
@@ -760,6 +813,37 @@ mod tests {
         until(cx, "the window gone", |cx| !cx.windows().contains(&shown[0]));
         let signed_in = server.seen().iter().filter(|seen| **seen == SshSeen::SignedIn).count();
         assert_eq!(signed_in, 2);
+    }
+
+    #[gpui_kit::test]
+    fn a_password_is_asked_once_the_keys_of_the_user_did_not_do(cx: &mut TestAppContext) {
+        let server = SshServer::start(Accepts::Password, None).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().into(), None);
+        let (client, id) = client(cx, &server, &store);
+        let _forget = Forget(id.clone());
+        let key = test_server::ssh::new_key().unwrap();
+        std::fs::write(folder.path().join("id_ed25519"), key).unwrap();
+        client.update(cx, |client, cx| {
+            client.own_keys = Some(ssh::OwnKeys {
+                folder: folder.path().into(),
+                agent: false,
+            });
+            client.connect_server(&id, cx);
+        });
+        // The key of the server comes first: a key of the user was on its way.
+        let mut question = window(cx, 2);
+        let progress = cx.windows()[0];
+        question.simulate_keystrokes("alt-y");
+        until(cx, "the password", |cx| !cx.windows().contains(&progress));
+        let mut question = window(cx, 1);
+        question.simulate_input(PASSWORD);
+        question.simulate_keystrokes("enter");
+        until(cx, "the terminal", |cx| {
+            client.read_with(cx, |client, _| client.sessions.open.len() == 1 && !client.working)
+        });
+        let signed_in = server.seen().iter().filter(|seen| **seen == SshSeen::SignedIn).count();
+        assert_eq!(signed_in, 1);
     }
 
     #[gpui_kit::test]
