@@ -654,3 +654,83 @@ async fn what_fails_says_why() {
         .expect("no wait");
     assert_eq!(lost.err().unwrap().kind, FileErrorKind::Lost);
 }
+
+/// Passes everything on, this much later. Each way.
+async fn slow_line(to: std::net::SocketAddr, delay: Duration) -> std::net::SocketAddr {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (near, _) = listener.accept().await.unwrap();
+        let far = tokio::net::TcpStream::connect(to).await.unwrap();
+        let (near, far) = (near.into_split(), far.into_split());
+        for (mut from, mut into) in [(near.0, far.1), (far.0, near.1)] {
+            let (sender, mut waiting) = tokio::sync::mpsc::unbounded_channel::<(Instant, Vec<u8>)>();
+            tokio::spawn(async move {
+                let mut piece = vec![0; 256 * 1024];
+                while let Ok(read @ 1..) = from.read(&mut piece).await {
+                    _ = sender.send((Instant::now() + delay, piece[..read].to_vec()));
+                }
+            });
+            tokio::spawn(async move {
+                while let Some((at, bytes)) = waiting.recv().await {
+                    tokio::time::sleep_until(at.into()).await;
+                    if into.write_all(&bytes).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    address
+}
+
+/// `cargo test -p ssh --release how_fast -- --ignored --nocapture`
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+#[ignore = "a measure, not a check"]
+async fn how_fast_files_go() {
+    for delay in [0, 20] {
+        let server = SshServer::start(Accepts::Password, None).unwrap();
+        let mut request = request(&server, password(PASSWORD));
+        if delay > 0 {
+            request.port = slow_line(server.address(), Duration::from_millis(delay)).await.port();
+        }
+        let terminal = Terminal::new(Size::default());
+        let (session, mut events) = Session::start(request, &terminal).unwrap();
+        assert!(follow(&mut events, true, &[]).await.connected());
+        let files = session.files().await.unwrap();
+        let here = tempfile::tempdir().unwrap();
+        let (large, many) = (here.path().join("large"), here.path().join("many"));
+        std::fs::write(&large, vec![7; 100 << 20]).unwrap();
+        std::fs::create_dir(&many).unwrap();
+        for index in 0..100 {
+            std::fs::write(many.join(index.to_string()), [7; 2000]).unwrap();
+        }
+        for (what, path) in [("100 MB", large), ("100 small files", many)] {
+            let start = Instant::now();
+            let sent = files.send(vec![path.clone()], RemotePath::home(), false);
+            let sent = timeout(Duration::from_secs(60), end(sent)).await;
+            let there = start.elapsed();
+            let place = tempfile::tempdir().unwrap();
+            let name = path.file_name().unwrap().to_str().unwrap();
+            let from = files
+                .list(&RemotePath::home())
+                .await
+                .unwrap()
+                .path
+                .join(name.as_bytes());
+            let start = Instant::now();
+            let fetched = timeout(
+                Duration::from_secs(60),
+                end(files.fetch(vec![from], place.path().into())),
+            )
+            .await;
+            println!(
+                "{} ms round trip, {what}: there {there:?}, back {:?}",
+                2 * delay,
+                start.elapsed()
+            );
+            assert!(matches!(sent, Ok(Progress::Done { .. })) && matches!(fetched, Ok(Progress::Done { .. })));
+        }
+    }
+}

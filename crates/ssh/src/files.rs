@@ -7,10 +7,14 @@ use std::{
     collections::HashSet,
     io,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicU32, Ordering},
+    },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use russh::{ChannelMsg, client::Handle};
 use russh_sftp::{
     client::{Config, SftpSession, error::Error, fs::Metadata},
@@ -29,6 +33,10 @@ const OPENS_IN: Duration = Duration::from_secs(20);
 /// For one answer. On a slow line, several megabytes wait in front of it.
 const ANSWERS_IN: u64 = 120;
 const PIECE: usize = 128 * 1024;
+/// On a slow line, each file mostly waits for answers: that many wait together.
+const TOGETHER: usize = 16;
+/// Pieces on their way at once. With those of 32 KB of the library, it fills the window of an OpenSSH server.
+const ON_THE_WAY: usize = 64;
 /// How often the progress is told.
 const PACE: Duration = Duration::from_millis(100);
 /// Of folders in folders, and of files in one transfer: a server could go on for ever.
@@ -257,6 +265,7 @@ async fn open(handle: &Handle<Client>) -> Result<Files, FileError> {
     }
     let config = Config {
         request_timeout_secs: ANSWERS_IN,
+        max_concurrent_writes: ON_THE_WAY,
         ..Config::default()
     };
     let sftp = SftpSession::new_with_config(channel.into_stream(), config).await;
@@ -297,7 +306,7 @@ impl Files {
         let (sender, progress) = mpsc::unbounded_channel();
         let (stop, mut stopped) = watch::channel(());
         let sftp = self.sftp.clone();
-        let left = Arc::new(std::sync::Mutex::new(None));
+        let left = Arc::new(Mutex::new(Vec::new()));
         let work = work(
             sftp.clone(),
             Teller {
@@ -311,11 +320,13 @@ impl Files {
                 // Asked for, or nobody holds it any more.
                 _ = stopped.changed() => None,
             };
-            let unfinished = left.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
-            match unfinished {
-                Some(Unfinished::There(path)) => _ = sftp.remove_file(&path).await,
-                Some(Unfinished::Here(path)) => _ = tokio::fs::remove_file(path).await,
-                None => {}
+            // The work is over or dropped: nothing is added any more.
+            let unfinished = std::mem::take(&mut *left.lock().unwrap_or_else(PoisonError::into_inner));
+            for unfinished in unfinished {
+                match unfinished {
+                    Unfinished::There(path) => _ = sftp.remove_file(&path).await,
+                    Unfinished::Here(path) => _ = tokio::fs::remove_file(path).await,
+                }
             }
             let last = match ended {
                 Some(Ok(progress)) => progress,
@@ -332,6 +343,7 @@ impl Files {
 }
 
 /// To take away when the transfer stops.
+#[derive(Clone, PartialEq)]
 enum Unfinished {
     There(RemotePath),
     Here(PathBuf),
@@ -339,33 +351,51 @@ enum Unfinished {
 
 struct Teller {
     sender: mpsc::UnboundedSender<Progress>,
-    left: Arc<std::sync::Mutex<Option<Unfinished>>>,
+    left: Arc<Mutex<Vec<Unfinished>>>,
 }
 
 impl Teller {
-    fn leave(&self, unfinished: Option<Unfinished>) {
-        *self.left.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = unfinished;
+    /// Before it is made: the transfer may stop at any time.
+    fn begins(&self, unfinished: &Unfinished) {
+        self.left().push(unfinished.clone());
+    }
+
+    fn is_done(&self, unfinished: &Unfinished) {
+        self.left().retain(|other| other != unfinished);
+    }
+
+    fn left(&self) -> std::sync::MutexGuard<'_, Vec<Unfinished>> {
+        self.left.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 /// Counts what goes through, and tells it now and then.
 struct Meter<'a> {
     tell: &'a Teller,
-    done: u64,
     total: u64,
-    last: Option<Instant>,
+    /// How much went through, and when it was told.
+    done: Mutex<(u64, Option<Instant>)>,
 }
 
-impl Meter<'_> {
-    fn add(&mut self, name: &str, bytes: u64) {
-        self.done += bytes;
-        if self.last.is_none_or(|last| last.elapsed() >= PACE) {
-            self.last = Some(Instant::now());
+impl<'a> Meter<'a> {
+    fn new(tell: &'a Teller, sizes: impl Iterator<Item = u64>) -> Self {
+        Self {
+            tell,
+            total: sizes.sum(),
+            done: Mutex::default(),
+        }
+    }
+
+    fn add(&self, name: &str, bytes: u64) {
+        let mut done = self.done.lock().unwrap_or_else(PoisonError::into_inner);
+        done.0 += bytes;
+        if done.1.is_none_or(|last| last.elapsed() >= PACE) {
+            done.1 = Some(Instant::now());
             _ = self.tell.sender.send(Progress::Working {
                 name: name.to_owned(),
-                done: self.done,
+                done: done.0,
                 // One that grows meanwhile.
-                total: self.total.max(self.done),
+                total: self.total.max(done.0),
             });
         }
     }
@@ -456,60 +486,74 @@ async fn send(
     let there = sftp.canonicalize(folder).await;
     let folder = RemotePath(there.map_err(|error| (folder.shown(), error.into()))?.into_bytes());
     if !replace {
-        let mut taken = Vec::new();
-        let names = paths.iter().filter_map(|path| path.file_name()?.to_str());
-        for name in names {
-            if sftp.symlink_metadata(&folder.join(name.as_bytes())).await.is_ok() {
-                taken.push(name.to_owned());
-            }
-        }
+        let names: Vec<_> = paths
+            .iter()
+            .filter_map(|path| Some(path.file_name()?.to_str()?.to_owned()))
+            .collect();
+        let asked = names.into_iter().map(|name| {
+            let place = folder.join(name.as_bytes());
+            async move { sftp.symlink_metadata(&place).await.is_ok().then_some(name) }
+        });
+        let asked = stream::iter(asked).buffered(TOGETHER);
+        let taken: Vec<_> = asked.filter_map(async |taken| taken).collect().await;
         if !taken.is_empty() {
             return Ok(Progress::Exist(taken));
         }
     }
     let looked = tokio::task::spawn_blocking(move || look_through(paths, &folder)).await;
     let (found, skipped) = looked.map_err(|_| (String::new(), FileError::lost()))??;
-    let mut meter = Meter {
-        tell,
-        done: 0,
-        total: found.iter().filter_map(|one| one.size).sum(),
-        last: None,
-    };
-    let mut files = 0;
-    for one in &found {
-        let done = if one.size.is_some() {
-            files += 1;
-            put(sftp, one, &mut meter).await
-        } else {
-            make_folder(sftp, &one.to).await
-        };
-        done.map_err(|error| (one.name.clone(), error))?;
+    let meter = Meter::new(tell, found.iter().filter_map(|one| one.size));
+    let failed = |one: &Outgoing, error| (one.name.clone(), error);
+    // Those that were not there: nothing in them has to be looked for.
+    let mut new = HashSet::new();
+    let (files, folders): (Vec<_>, Vec<_>) = found.into_iter().partition(|one| one.size.is_some());
+    for one in folders {
+        if make_folder(sftp, &one.to).await.map_err(|error| failed(&one, error))? {
+            new.insert(one.to.clone());
+        }
     }
+    let (meter, new) = (&meter, &new);
+    let count = files.len();
+    // Owned: the compiler cannot follow borrowed ones through the stream.
+    stream::iter(files)
+        .map(|one| async move {
+            let is_new = one.to.parent().is_some_and(|folder| new.contains(&folder));
+            put(sftp, &one, is_new, meter)
+                .await
+                .map_err(|error| failed(&one, error))
+        })
+        .buffer_unordered(TOGETHER)
+        .try_collect::<()>()
+        .await?;
     Ok(Progress::Done {
-        files,
+        files: count,
         skipped,
         place: None,
     })
 }
 
-async fn make_folder(sftp: &SftpSession, path: &RemotePath) -> Result<(), FileError> {
+/// Returns whether it was not there.
+async fn make_folder(sftp: &SftpSession, path: &RemotePath) -> Result<bool, FileError> {
     match sftp.create_dir(path).await {
-        // It may be there.
-        Err(error) if !sftp.metadata(path).await.is_ok_and(|there| is_folder(&there)) => Err(error.into()),
-        _ => Ok(()),
+        Ok(()) => Ok(true),
+        Err(_) if sftp.metadata(path).await.is_ok_and(|there| is_folder(&there)) => Ok(false),
+        Err(error) => Err(error.into()),
     }
 }
 
 /// Different each time, so that two transfers do not write to the same file.
 fn beside(name: &str) -> String {
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-    format!(".{name}.{:x}.part", now.as_nanos() as u64)
+    format!(".{name}.{:x}{count:x}.part", now.as_nanos() as u64)
 }
 
-async fn put(sftp: &SftpSession, one: &Outgoing, meter: &mut Meter<'_>) -> Result<(), FileError> {
+/// `is_new`: nothing has that name yet.
+async fn put(sftp: &SftpSession, one: &Outgoing, is_new: bool, meter: &Meter<'_>) -> Result<(), FileError> {
     let mut to = one.to.clone();
     let mut rights = FileAttributes::empty();
-    let there = sftp.metadata(&to).await.ok();
+    let there = if is_new { None } else { sftp.metadata(&to).await.ok() };
     if let Some(there) = &there {
         if is_folder(there) {
             return Err(FileError::new(FileErrorKind::Other, "there is a folder with this name"));
@@ -523,11 +567,12 @@ async fn put(sftp: &SftpSession, one: &Outgoing, meter: &mut Meter<'_>) -> Resul
 
     let mut from = tokio::fs::File::open(&one.from).await.map_err(|error| local(&error))?;
     let flags = OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE;
+    let unfinished = Unfinished::There(part.clone());
+    meter.tell.begins(&unfinished);
     // Secret from the start, when the one it replaces is.
     let mut file = sftp
         .open_with_flags_and_attributes(&part, flags, rights.clone())
         .await?;
-    meter.tell.leave(Some(Unfinished::There(part.clone())));
     let mut piece = vec![0; PIECE];
     loop {
         let read = from.read(&mut piece).await.map_err(|error| local(&error))?;
@@ -545,7 +590,7 @@ async fn put(sftp: &SftpSession, one: &Outgoing, meter: &mut Meter<'_>) -> Resul
     }
     if !sftp.posix_rename(&part, &to).await? {
         // From here on, what stops leaves files with other names, never none.
-        meter.tell.leave(None);
+        meter.tell.is_done(&unfinished);
         let old = folder.join(beside("old").as_bytes());
         if there.is_some() {
             sftp.rename(&to, &old).await?;
@@ -561,7 +606,7 @@ async fn put(sftp: &SftpSession, one: &Outgoing, meter: &mut Meter<'_>) -> Resul
             sftp.remove_file(&old).await?;
         }
     }
-    meter.tell.leave(None);
+    meter.tell.is_done(&unfinished);
     Ok(())
 }
 
@@ -646,9 +691,13 @@ async fn look_there(
     let mut skipped = 0;
     let mut taken = HashSet::new();
     let mut waiting = Vec::new();
-    for path in paths {
+    let asked = paths.into_iter().map(|path| async move {
         let about = sftp.metadata(&path).await;
-        let about = about.map_err(|error| (shown(path.name()), error.into()))?;
+        let about = about.map_err(|error| (shown(path.name()), FileError::from(error)))?;
+        Ok((path, about))
+    });
+    let mut asked = stream::iter(asked).buffered(TOGETHER);
+    while let Some((path, about)) = asked.try_next().await? {
         let name = free_name(folder, &safe_name(path.name()), &taken);
         taken.insert(name.to_lowercase());
         waiting.push((path, folder.join(&name), about, 0));
@@ -696,40 +745,40 @@ async fn fetch(
     tell: &Teller,
 ) -> Result<Progress, (String, FileError)> {
     let (found, skipped) = look_there(sftp, paths, &folder).await?;
-    let mut meter = Meter {
-        tell,
-        done: 0,
-        total: found.iter().filter_map(|one| one.size).sum(),
-        last: None,
-    };
-    let mut files = 0;
-    for one in &found {
-        let done = if one.size.is_some() {
-            files += 1;
-            get(sftp, one, &mut meter).await
-        } else {
-            tokio::fs::create_dir(&one.to).await.map_err(|error| local(&error))
-        };
-        done.map_err(|error| (one.name.clone(), error))?;
+    let meter = Meter::new(tell, found.iter().filter_map(|one| one.size));
+    let failed = |one: &Incoming, error| (one.name.clone(), error);
+    let (files, folders): (Vec<_>, Vec<_>) = found.into_iter().partition(|one| one.size.is_some());
+    for one in folders {
+        let made = tokio::fs::create_dir(&one.to).await;
+        made.map_err(|error| failed(&one, local(&error)))?;
     }
+    let meter = &meter;
+    let count = files.len();
+    // Owned: the compiler cannot follow borrowed ones through the stream.
+    stream::iter(files)
+        .map(|one| async move { get(sftp, &one, meter).await.map_err(|error| failed(&one, error)) })
+        .buffer_unordered(TOGETHER)
+        .try_collect::<()>()
+        .await?;
     Ok(Progress::Done {
-        files,
+        files: count,
         skipped,
         place: Some(folder),
     })
 }
 
-async fn get(sftp: &SftpSession, one: &Incoming, meter: &mut Meter<'_>) -> Result<(), FileError> {
+async fn get(sftp: &SftpSession, one: &Incoming, meter: &Meter<'_>) -> Result<(), FileError> {
     let mut from = sftp.open(&one.from).await?;
     let name = one.to.file_name().unwrap_or_default().to_string_lossy();
     let part = one.to.with_file_name(beside(&name));
+    let unfinished = Unfinished::Here(part.clone());
+    meter.tell.begins(&unfinished);
     let options = tokio::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&part)
         .await;
     let mut file = options.map_err(|error| local(&error))?;
-    meter.tell.leave(Some(Unfinished::Here(part.clone())));
     let mut piece = vec![0; PIECE];
     loop {
         let read = from.read(&mut piece).await.map_err(|error| remote(&error))?;
@@ -752,7 +801,7 @@ async fn get(sftp: &SftpSession, one: &Incoming, meter: &mut Meter<'_>) -> Resul
     });
     let named = named.await.unwrap_or_else(|error| Err(io::Error::other(error)));
     named.map_err(|error| local(&error))?;
-    meter.tell.leave(None);
+    meter.tell.is_done(&unfinished);
     Ok(())
 }
 
