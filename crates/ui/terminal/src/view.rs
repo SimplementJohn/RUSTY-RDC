@@ -35,6 +35,8 @@ const NOTCH: f32 = 3.;
 const FIRST: (f32, f32) = (110., 32.);
 /// How long full screen says how to leave it.
 const HINT: Duration = Duration::from_secs(4);
+/// After the window is maximized, before full screen.
+const SETTLES: Duration = Duration::from_millis(50);
 /// Each half of a blink of the cursor: slow, to say that the terminal waits for text without asking for attention.
 const BLINK: Duration = Duration::from_millis(600);
 /// The keys that GPUI would take for itself.
@@ -87,6 +89,7 @@ pub struct View {
     blink: Option<Task<()>>,
     /// Where the cursor was drawn last.
     cursor_at: Option<(usize, usize)>,
+    maximized: bool,
     window: Option<AnyWindowHandle>,
     hwnd: Rc<Cell<isize>>,
     dark: Option<bool>,
@@ -138,6 +141,7 @@ impl View {
             lit: true,
             blink: None,
             cursor_at: None,
+            maximized: false,
             window: None,
             hwnd,
             dark: None,
@@ -180,6 +184,26 @@ impl View {
         cx.observe_window_activation(window, |view, window, cx| {
             view.terminal.focus(window.is_window_active());
             cx.notify();
+        })
+        .detach();
+        cx.observe_window_bounds(window, |view, window, cx| view.sized(window.is_maximized(), cx))
+            .detach();
+    }
+
+    /// Maximized, it goes to full screen, as a remote desktop does: both have the same bar there.
+    pub fn sized(&mut self, maximized: bool, cx: &mut Context<Self>) {
+        let was = std::mem::replace(&mut self.maximized, maximized);
+        if was || !maximized || self.fullscreen {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            // Dropped on the top of the screen, the window is still held by Windows for a moment.
+            cx.background_executor().timer(SETTLES).await;
+            _ = this.update(cx, |view, cx| {
+                if view.maximized && !view.fullscreen {
+                    view.toggle_fullscreen(cx);
+                }
+            });
         })
         .detach();
     }

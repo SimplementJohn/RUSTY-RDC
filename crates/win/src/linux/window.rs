@@ -254,7 +254,6 @@ pub struct Look {
     place: (i32, i32, u32, u32),
     /// What the window manager draws around it: left, right, top and bottom.
     frame: [i32; 4],
-    maximized: bool,
     pub fullscreen: Option<(i32, i32, u32, u32)>,
 }
 
@@ -270,22 +269,19 @@ pub fn look(hwnd: isize) -> Option<Look> {
     Some(Look {
         place: before.filter(|_| full).unwrap_or(bounds),
         frame: display.frame(window),
-        maximized: !full && is_maximized(hwnd),
         fullscreen: full.then_some(bounds),
     })
 }
 
-/// Shows a window where another one was, then hides that one: `old`, or 0. `maximizes`: it can be maximized, else it
-/// only gets the size.
-pub fn replace(hwnd: isize, look: Look, maximizes: bool, old: isize) {
+/// Shows a window where another one was, then hides that one: `old`, or 0.
+pub fn replace(hwnd: isize, look: Look, old: isize) {
     let Some((display, window)) = on(hwnd) else { return };
     let atoms = &display.atoms;
     if look.fullscreen.is_none() && display.has_state(window, atoms._NET_WM_STATE_FULLSCREEN) {
         leave_fullscreen(hwnd);
     }
     let maximized = [atoms._NET_WM_STATE_MAXIMIZED_HORZ, atoms._NET_WM_STATE_MAXIMIZED_VERT];
-    let maximize = look.maximized && maximizes;
-    if is_maximized(hwnd) && !maximize {
+    if is_maximized(hwnd) {
         display.set_states(window, maximized, false);
     }
     let (left, top, width, height) = look.place;
@@ -293,14 +289,12 @@ pub fn replace(hwnd: isize, look: Look, maximizes: bool, old: isize) {
     if let Some(bounds) = look.fullscreen {
         enter_fullscreen(hwnd, bounds);
         BEFORE.with_borrow_mut(|all| all.insert(window, look.place));
-    } else if maximize {
-        display.set_states(window, maximized, true);
     } else {
         keep_place(display, window, left, top);
         move_to(display, window, (left, top, width, height));
     }
     super::foreground::bring(hwnd);
-    if look.fullscreen.is_none() && !maximize {
+    if look.fullscreen.is_none() {
         // The window manager may have chosen a place of its own when it appeared.
         move_to(display, window, (left, top, width, height));
     }

@@ -335,6 +335,24 @@ fn full_screen_has_a_bar_that_leaves_the_text_alone(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_maximized_window_goes_to_full_screen(cx: &mut TestAppContext) {
+    let bench = bench(cx);
+    let sized = |cx: &mut TestAppContext, maximized| {
+        bench.handle.view.update(cx, |view, cx| view.sized(maximized, cx));
+        cx.executor().advance_clock(Duration::from_millis(100));
+        cx.run_until_parked();
+        bench.handle.view.read_with(cx, |view, _| view.fullscreen)
+    };
+    assert!(!sized(cx, false));
+    assert!(sized(cx, true));
+    // The window manager may still call it maximized as it leaves full screen.
+    cx.update(|cx| bench.handle.set_fullscreen(false, cx));
+    assert!(!sized(cx, true));
+    assert!(!sized(cx, false));
+    assert!(sized(cx, true), "again");
+}
+
+#[gpui_kit::test]
 fn the_connection_is_measured_while_somebody_looks(cx: &mut TestAppContext) {
     let bench = bench(cx);
     let asked = |cx: &mut TestAppContext| {

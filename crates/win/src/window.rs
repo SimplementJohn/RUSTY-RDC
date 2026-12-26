@@ -465,8 +465,6 @@ pub fn center(hwnd: isize) {
 pub struct Look {
     /// Outside of full screen: left, top, right and bottom.
     rect: RECT,
-    /// Before it was maximized.
-    maximized: Option<WINDOWPLACEMENT>,
     /// Left, top, width and height.
     pub fullscreen: Option<(i32, i32, u32, u32)>,
 }
@@ -492,17 +490,12 @@ pub fn look(hwnd: isize) -> Option<Look> {
             } else {
                 state.rect
             },
-            maximized: None,
             fullscreen: Some((left, top, (right - left) as u32, (bottom - top) as u32)),
         });
     }
     let rect = window_rect(handle(hwnd))?;
     if !maximized {
-        return Some(Look {
-            rect,
-            maximized: None,
-            fullscreen: None,
-        });
+        return Some(Look { rect, fullscreen: None });
     }
     let mut placement = WINDOWPLACEMENT {
         length: size_of::<WINDOWPLACEMENT>() as u32,
@@ -511,34 +504,13 @@ pub fn look(hwnd: isize) -> Option<Look> {
     // SAFETY: `length` is set.
     unsafe { GetWindowPlacement(handle(hwnd), &mut placement) }.ok()?;
     Some(Look {
-        rect: filled(rect),
-        maximized: Some(placement),
+        rect: placement.rcNormalPosition,
         fullscreen: None,
     })
 }
 
-/// The place of a maximized window, for one that is not: its frame goes over the edges of the screen, but its title bar
-/// must not.
-fn filled(maximized: RECT) -> RECT {
-    let middle = POINT {
-        x: (maximized.left + maximized.right) / 2,
-        y: (maximized.top + maximized.bottom) / 2,
-    };
-    let mut info = MONITORINFO {
-        cbSize: size_of::<MONITORINFO>() as u32,
-        ..Default::default()
-    };
-    // SAFETY: `cbSize` is set.
-    let known = unsafe { GetMonitorInfoW(MonitorFromPoint(middle, MONITOR_DEFAULTTONEAREST), &mut info) }.as_bool();
-    RECT {
-        top: if known { info.rcWork.top } else { maximized.top },
-        ..maximized
-    }
-}
-
-/// Shows a window where another one was, then hides that one: `old`, or 0. `maximizes`: it can be maximized, else it
-/// only gets the size. From a task.
-pub fn replace(hwnd: isize, look: Look, maximizes: bool, old: isize) {
+/// Shows a window where another one was, then hides that one: `old`, or 0. From a task.
+pub fn replace(hwnd: isize, look: Look, old: isize) {
     let window = handle(hwnd);
     // SAFETY: plain window calls, harmless when they fail.
     unsafe {
@@ -549,40 +521,28 @@ pub fn replace(hwnd: isize, look: Look, maximizes: bool, old: isize) {
     if look.fullscreen.is_none() {
         leave_fullscreen(hwnd);
     }
-    // SAFETY: a plain query.
-    let was_maximized = unsafe { IsZoomed(window) }.as_bool();
-    // One that could not be maximized had the place of this one meanwhile.
-    let is_there = was_maximized && window_rect(window).is_some_and(|rect| filled(rect) == look.rect);
-    match (look.fullscreen, look.maximized) {
-        (Some(bounds), _) => {
-            match fullscreen_state(hwnd) {
-                None => put(window, look.rect),
-                // Hidden in full screen, it does not know where the window went since.
-                Some(state) => {
-                    let placement = WINDOWPLACEMENT {
-                        showCmd: SW_SHOWNORMAL.0 as u32,
-                        rcNormalPosition: look.rect,
-                        ..state.placement
-                    };
-                    let rect = look.rect;
-                    set_fullscreen_state(
-                        hwnd,
-                        Some(Fullscreen {
-                            placement,
-                            rect,
-                            ..state
-                        }),
-                    );
-                }
+    if let Some(bounds) = look.fullscreen {
+        match fullscreen_state(hwnd) {
+            None => put(window, look.rect),
+            // Hidden in full screen, it does not know where the window went since.
+            Some(state) => {
+                let placement = WINDOWPLACEMENT {
+                    showCmd: SW_SHOWNORMAL.0 as u32,
+                    rcNormalPosition: look.rect,
+                    ..state.placement
+                };
+                let rect = look.rect;
+                let state = Fullscreen {
+                    placement,
+                    rect,
+                    ..state
+                };
+                set_fullscreen_state(hwnd, Some(state));
             }
-            enter_fullscreen(hwnd, bounds);
         }
-        (None, Some(placement)) if maximizes => {
-            // SAFETY: the structure is complete, Windows filled it.
-            _ = unsafe { SetWindowPlacement(window, &placement) };
-        }
-        (None, _) if is_there => {}
-        (None, _) => put(window, look.rect),
+        enter_fullscreen(hwnd, bounds);
+    } else {
+        put(window, look.rect);
     }
     set_visible(hwnd, true);
     if old != 0 && old != hwnd {
@@ -826,7 +786,7 @@ mod tests {
         };
         put(old, place);
         set_visible(first.hwnd(), true);
-        replace(second.hwnd(), look(first.hwnd()).unwrap(), true, first.hwnd());
+        replace(second.hwnd(), look(first.hwnd()).unwrap(), first.hwnd());
         assert_eq!(window_rect(new).unwrap(), place);
         assert_ne!(style(&second) & WS_VISIBLE.0, 0);
         assert_eq!(style(&first) & WS_VISIBLE.0, 0);
@@ -835,12 +795,12 @@ mod tests {
         enter_fullscreen(second.hwnd(), (0, 0, 800, 600));
         let full = look(second.hwnd()).unwrap();
         assert_eq!(full.fullscreen, Some((0, 0, 800, 600)));
-        replace(first.hwnd(), full, true, second.hwnd());
+        replace(first.hwnd(), full, second.hwnd());
         assert_eq!(client_size(old), Some((800, 600)));
         leave_fullscreen(first.hwnd());
         assert_eq!(window_rect(old).unwrap(), place);
         // The other one was left in full screen.
-        replace(second.hwnd(), look(first.hwnd()).unwrap(), true, first.hwnd());
+        replace(second.hwnd(), look(first.hwnd()).unwrap(), first.hwnd());
         assert!(fullscreen_state(second.hwnd()).is_none());
         assert_eq!(window_rect(new).unwrap(), place);
     }
@@ -860,34 +820,30 @@ mod tests {
         });
         put(handle(first.hwnd()), before);
         enter_fullscreen(first.hwnd(), bounds);
-        replace(second.hwnd(), look(first.hwnd()).unwrap(), true, first.hwnd());
+        replace(second.hwnd(), look(first.hwnd()).unwrap(), first.hwnd());
         // Hidden in full screen, the first one knows nothing of the new size.
         leave_fullscreen(second.hwnd());
         put(handle(second.hwnd()), now);
         enter_fullscreen(second.hwnd(), bounds);
-        replace(first.hwnd(), look(second.hwnd()).unwrap(), true, second.hwnd());
+        replace(first.hwnd(), look(second.hwnd()).unwrap(), second.hwnd());
         assert_eq!(client_size(handle(first.hwnd())), Some((800, 600)));
         leave_fullscreen(first.hwnd());
         assert_eq!(window_rect(handle(first.hwnd())).unwrap(), now);
     }
 
     #[test]
-    fn a_maximized_window_gives_its_place_and_gets_it_back() {
+    fn a_maximized_window_gives_the_place_it_had_before() {
         let (first, second) = (
             TestWindow::new(WS_OVERLAPPEDWINDOW),
             TestWindow::new(WS_OVERLAPPEDWINDOW),
         );
+        let rect = window_rect(handle(first.hwnd())).unwrap();
         // SAFETY: the test window is alive.
         _ = unsafe { ShowWindow(handle(first.hwnd()), SW_SHOWMAXIMIZED) };
+        replace(second.hwnd(), look(first.hwnd()).unwrap(), first.hwnd());
         // SAFETY: as above.
-        let zoomed = |window: &TestWindow| unsafe { IsZoomed(handle(window.hwnd())) }.as_bool();
-        // One that cannot be maximized.
-        replace(second.hwnd(), look(first.hwnd()).unwrap(), false, first.hwnd());
-        assert!(!zoomed(&second));
-        replace(first.hwnd(), look(second.hwnd()).unwrap(), true, second.hwnd());
-        assert!(zoomed(&first), "it still is");
-        replace(second.hwnd(), look(first.hwnd()).unwrap(), true, first.hwnd());
-        assert!(zoomed(&second));
+        assert!(!unsafe { IsZoomed(handle(second.hwnd())) }.as_bool());
+        assert_eq!(window_rect(handle(second.hwnd())).unwrap(), rect);
     }
 
     #[test]

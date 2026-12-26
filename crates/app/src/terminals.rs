@@ -500,7 +500,7 @@ impl Client {
         let options = terminal::Options {
             title: texts::terminal_title(&name).into(),
             face: self.face_of(member, server.as_deref()),
-            show: place.map(|place| place.show(true)),
+            show: place.map(|place| place.show()),
             text_size: self.text_size(),
             set_text_size: self.text_size_setter(cx),
             switch: Rc::new({
@@ -509,7 +509,7 @@ impl Client {
             }),
             arranged: Rc::new({
                 let this = this.clone();
-                move |cx| _ = this.update(cx, |this, cx| this.arranged(cx))
+                move |cx| _ = this.update(cx, |this, cx| this.arranged(id, cx))
             }),
             reconnect: Rc::new({
                 let (this, shell) = (this.clone(), Rc::downgrade(shell));
