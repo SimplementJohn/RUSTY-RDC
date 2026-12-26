@@ -45,6 +45,8 @@ pub(crate) struct Shell {
     own_keys_refused: Cell<bool>,
     /// The key of the server the user said yes to, for the next try.
     trusted: RefCell<Option<String>>,
+    /// The user asked for a new connection: the end of this one is not the end of the window.
+    again: Cell<bool>,
     /// What was used last.
     known: RefCell<Option<Known>>,
     /// Dropping it disconnects.
@@ -79,6 +81,7 @@ impl Shell {
             key_file: RefCell::new(key_file),
             own_keys_refused: Cell::default(),
             trusted: RefCell::default(),
+            again: Cell::default(),
             known: RefCell::default(),
             session: RefCell::default(),
             id: Cell::default(),
@@ -510,9 +513,13 @@ impl Client {
             reconnect: Rc::new({
                 let (this, shell) = (this.clone(), Rc::downgrade(shell));
                 move |cx| {
-                    if let Some(shell) = shell.upgrade() {
-                        _ = this.update(cx, |this, cx| this.find_shell_sign_in(shell, None, cx));
+                    let Some(shell) = shell.upgrade() else { return };
+                    if let Some(session) = &*shell.session.borrow() {
+                        // Its end starts the next one.
+                        shell.again.set(true);
+                        return session.disconnect();
                     }
+                    _ = this.update(cx, |this, cx| this.find_shell_sign_in(shell, None, cx));
                 }
             }),
         };
@@ -599,6 +606,15 @@ impl Client {
             return;
         }
         let window = shell.window();
+        if shell.again.take()
+            && let Some(window) = &window
+        {
+            if let Some(id) = shell.id.get() {
+                self.set_connected(id, false, cx);
+            }
+            window.set_link(Link::Connecting, cx);
+            return self.find_shell_sign_in(shell, None, cx);
+        }
         let Some(failure) = failure else {
             log::info!("the shell is over");
             return match window {
@@ -813,6 +829,35 @@ mod tests {
         until(cx, "the window gone", |cx| !cx.windows().contains(&shown[0]));
         let signed_in = server.seen().iter().filter(|seen| **seen == SshSeen::SignedIn).count();
         assert_eq!(signed_in, 2);
+    }
+
+    #[gpui_kit::test]
+    fn the_user_can_ask_for_a_new_connection(cx: &mut TestAppContext) {
+        let server = SshServer::start(Accepts::Password, None).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().into(), None);
+        let (client, id) = client(cx, &server, &store);
+        let _forget = Forget(id.clone());
+        store
+            .set_host_key(&server.address().to_string(), server.fingerprint())
+            .unwrap();
+        credentials::save(Kind::Saved, &id, USERNAME, PASSWORD).unwrap();
+        client.update(cx, |client, cx| client.connect_server(&id, cx));
+        let mut signed_in = 0;
+        let is_there = |client: &Client| client.sessions.open.len() == 1 && client.sessions.open[0].connected;
+        until(cx, "the terminal", |cx| {
+            client.read_with(cx, |client, _| is_there(client) && !client.working)
+        });
+        let session = client.read_with(cx, |client, _| client.sessions.open[0].id);
+        client.update(cx, |client, cx| client.ask_remote(session, dock::Remote::Reconnect, cx));
+        until(cx, "the second connection", |cx| {
+            // What it saw since the last time.
+            signed_in += server.seen().iter().filter(|seen| **seen == SshSeen::SignedIn).count();
+            signed_in == 2 && client.read_with(cx, |client, _| is_there(client))
+        });
+        client.read_with(cx, |client, _| {
+            assert_eq!(client.sessions.open[0].id, session, "the same window")
+        });
     }
 
     #[gpui_kit::test]

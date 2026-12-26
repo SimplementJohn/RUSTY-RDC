@@ -9,6 +9,7 @@ use crate::{
     Dock, DockEvent, Item, Place, Server,
     geometry::{BUTTON, DOCK, WINDOW},
     motion::Motion,
+    panel::Menu,
     panel::Panel,
 };
 
@@ -189,8 +190,7 @@ fn a_closed_session_takes_its_panel_away(cx: &mut TestAppContext) {
         dock.set_panel(
             Some(Panel::Menu {
                 id: 2,
-                open: true,
-                windows: true,
+                menu: Menu::Windows,
             }),
             cx,
         );
@@ -202,20 +202,25 @@ fn a_closed_session_takes_its_panel_away(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_menu_of_a_session_reaches_its_computer(cx: &mut TestAppContext) {
     let (dock, events, cx) = open(cx);
-    for (line, windows) in [(5, true), (8, true)] {
+    let shell = Menu::Shell { connected: true };
+    for (line, menu) in [
+        (5, Menu::Windows),
+        (8, Menu::Windows),
+        (3, shell),
+        (7, shell),
+        (8, shell),
+    ] {
         dock.update(cx, |dock, cx| {
-            let menu = Panel::Menu {
-                id: 1,
-                open: true,
-                windows,
-            };
-            dock.set_panel(Some(menu), cx);
+            dock.set_panel(Some(Panel::Menu { id: 1, menu }), cx);
         });
         cx.run_until_parked();
         let line = row(&dock, line, cx);
         cx.simulate_click(line, Modifiers::default());
     }
-    assert_eq!(*events.borrow(), ["Lock 1", "ShutDown 1"]);
+    assert_eq!(
+        *events.borrow(),
+        ["Lock 1", "ShutDown 1", "Reconnect 1", "Update 1", "Restart 1"]
+    );
 }
 
 #[gpui_kit::test]

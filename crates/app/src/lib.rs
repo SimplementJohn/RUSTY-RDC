@@ -16,6 +16,7 @@ mod remote;
 mod servers;
 mod sessions;
 mod shared;
+mod shell;
 mod terminals;
 mod texts;
 mod updates;

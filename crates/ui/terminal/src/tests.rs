@@ -158,6 +158,26 @@ fn several_lines_are_pasted_after_a_yes(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_command_is_typed_only_where_a_shell_waits(cx: &mut TestAppContext) {
+    let bench = bench(cx);
+    let (server, _session, _events) = connect(&bench.terminal);
+    assert!(cx.update(|cx| bench.handle.run("uptime", cx)));
+    // What was on the line does not become a part of it.
+    assert_eq!(received(&server, 9), "\x05\x15uptime\r");
+    bench.terminal.show("\x1b[?1049h");
+    assert!(!cx.update(|cx| bench.handle.run("uptime", cx)), "an editor");
+    bench.terminal.show("\x1b[?1049l");
+    assert!(cx.update(|cx| bench.handle.run("w", cx)));
+    assert_eq!(received(&server, 4), "\x05\x15w\r");
+    let lost = Failure {
+        kind: FailureKind::Lost,
+        detail: String::new(),
+    };
+    cx.update(|cx| bench.handle.set_link(Link::Lost(lost), cx));
+    assert!(!cx.update(|cx| bench.handle.run("w", cx)));
+}
+
+#[gpui_kit::test]
 fn a_lost_connection_keeps_the_text_and_comes_back_with_enter(cx: &mut TestAppContext) {
     let bench = bench(cx);
     bench.terminal.show("still here");

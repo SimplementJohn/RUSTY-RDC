@@ -28,6 +28,14 @@ impl Handle {
         }
     }
 
+    /// For what only a terminal can do.
+    pub fn ssh(&self) -> Option<&TerminalHandle> {
+        match self {
+            Self::Ssh(handle) => Some(handle),
+            Self::Rdp(_) => None,
+        }
+    }
+
     pub fn hwnd(&self) -> isize {
         match self {
             Self::Rdp(handle) => handle.hwnd(),

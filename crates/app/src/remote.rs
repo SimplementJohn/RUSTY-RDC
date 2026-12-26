@@ -4,9 +4,11 @@ use dock::Remote;
 use gpui_kit::*;
 use ui_kit::i18n::tr;
 
+use terminal::TerminalHandle;
+
 use crate::{
     client::{Client, answer},
-    texts,
+    shell, texts,
 };
 
 /// As administrator: Windows asks the remote user before it writes there. 15 stands for 60 pictures a second:
@@ -42,7 +44,15 @@ fn question(action: Remote) -> Option<&'static str> {
              (DWMFRAMEINTERVAL), for all its sessions. Windows asks there for administrator rights: accept in the \
              session. Then restart it.",
         ),
-        Remote::TaskManager | Remote::CtrlAltDel | Remote::Lock => return None,
+        Remote::TaskManager
+        | Remote::CtrlAltDel
+        | Remote::Lock
+        | Remote::Reconnect
+        | Remote::Information
+        | Remote::Processes
+        | Remote::Log
+        // It asks by itself, once it knows what there is.
+        | Remote::Update => return None,
     })
 }
 
@@ -68,8 +78,13 @@ impl Client {
     /// In front, so that the user sees what happens.
     fn do_remote(&mut self, id: u64, action: Remote, cx: &mut Context<Self>) {
         // It may have ended while the question was there.
-        let open = self.sessions.open.iter().find(|open| open.id == id && open.connected);
-        let Some(handle) = open.and_then(|open| open.handle.rdp().cloned()) else {
+        let Some(open) = self.sessions.open.iter().find(|open| open.id == id) else {
+            return;
+        };
+        if let Some(handle) = open.handle.ssh().cloned() {
+            return self.do_in_shell(id, action, &handle, cx);
+        }
+        let Some(handle) = open.handle.rdp().filter(|_| open.connected).cloned() else {
             return;
         };
         self.switch_to(id, cx);
@@ -80,6 +95,28 @@ impl Client {
             Remote::Smooth => handle.run_as_administrator(SMOOTH, cx),
             Remote::Restart => handle.run(RESTART, cx),
             Remote::ShutDown => handle.run(SHUT_DOWN, cx),
+            Remote::Reconnect | Remote::Information | Remote::Processes | Remote::Log | Remote::Update => {}
+        }
+    }
+
+    fn do_in_shell(&mut self, id: u64, action: Remote, handle: &TerminalHandle, cx: &mut Context<Self>) {
+        let name = self.sessions.open.iter().find(|open| open.id == id).map(|open| {
+            let name = if open.name.is_empty() { &open.host } else { &open.name };
+            name.clone()
+        });
+        self.switch_to(id, cx);
+        if action == Remote::Reconnect {
+            return handle.reconnect(cx);
+        }
+        let Some(command) = shell::command(action) else { return };
+        if !handle.run(command, cx) {
+            let text = tr(
+                "«\u{a0}{}\u{a0}» n’attend pas de commande : un programme, comme un éditeur, occupe le terminal, ou la \
+                 connexion est perdue. Quittez-le ou reconnectez-vous, puis réessayez.",
+                "“{}” does not wait for a command: a program such as an editor fills the terminal, or the connection is \
+                 lost. Quit it or reconnect, then try again.",
+            );
+            self.tell(&text.replace("{}", &name.unwrap_or_default()), cx);
         }
     }
 }
