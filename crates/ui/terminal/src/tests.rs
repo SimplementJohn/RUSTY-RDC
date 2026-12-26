@@ -6,12 +6,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui_kit::{ClipboardItem, Modifiers, TestAppContext, VisualTestContext};
-use ssh::{Event, Failure, FailureKind, Request, Session, SignIn, Size, Terminal};
+use gpui_kit::{ClipboardItem, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
+use ssh::{Event, Failure, FailureKind, Measure, Request, Session, SignIn, Size, Terminal};
 use test_server::{
     PASSWORD, USERNAME,
     ssh::{Accepts, SshSeen, SshServer},
 };
+
+use ui_kit::bar;
 
 use crate::{DEFAULT_SIZE, Link, Options, TerminalHandle, open};
 
@@ -21,6 +23,7 @@ struct Bench {
     ended: Rc<Cell<bool>>,
     reconnections: Rc<Cell<u32>>,
     switched: Rc<RefCell<Vec<usize>>>,
+    paces: Rc<RefCell<Vec<Option<Duration>>>>,
 }
 
 fn bench(cx: &mut TestAppContext) -> Bench {
@@ -28,9 +31,11 @@ fn bench(cx: &mut TestAppContext) -> Bench {
     cx.update(gpui_kit::init);
     let terminal = Terminal::new(Size::default());
     let (ended, reconnections, switched) = <(Rc<Cell<bool>>, Rc<Cell<u32>>, Rc<RefCell<Vec<usize>>>)>::default();
+    let paces = Rc::<RefCell<Vec<Option<Duration>>>>::default();
     let handle = cx.update(|cx| {
         let options = Options {
             title: "srv-demo.example".into(),
+            face: None,
             text_size: DEFAULT_SIZE,
             set_text_size: Rc::new(|_, _| {}),
             switch: Rc::new({
@@ -43,6 +48,10 @@ fn bench(cx: &mut TestAppContext) -> Bench {
                 let reconnections = reconnections.clone();
                 move |_| reconnections.set(reconnections.get() + 1)
             }),
+            measure: Rc::new({
+                let paces = paces.clone();
+                move |pace, _| paces.borrow_mut().push(pace)
+            }),
         };
         let ended = ended.clone();
         open(terminal.clone(), options, Box::new(move |_| ended.set(true)), cx)
@@ -54,6 +63,7 @@ fn bench(cx: &mut TestAppContext) -> Bench {
         ended,
         reconnections,
         switched,
+        paces,
     }
 }
 
@@ -273,4 +283,85 @@ fn the_window_closes_once_and_tells(cx: &mut TestAppContext) {
     assert!(bench.ended.get() && cx.windows().is_empty());
     assert_eq!(bench.handle.hwnd(), 0);
     let _modifiers = Modifiers::default();
+}
+
+#[gpui_kit::test]
+fn full_screen_has_a_bar_that_leaves_the_text_alone(cx: &mut TestAppContext) {
+    let bench = bench(cx);
+    let lines = |bench: &Bench| bench.terminal.size().lines;
+    let full = lines(&bench);
+    bench.handle.view.update(cx, |view, cx| view.set_fullscreen(true, cx));
+    cx.run_until_parked();
+    let pinned = lines(&bench);
+    assert!(pinned < full, "the bar has a place of its own");
+
+    let mut window = main_window(cx);
+    let width = window.update(|window, _| window.viewport_size().width.as_f32());
+    let (left, right) = ((width - bar::WIDTH) / 2., (width + bar::WIDTH) / 2.);
+    // Unpinned: over the text, until the mouse leaves.
+    window.simulate_click(point(px(left + 24.), px(14.)), Modifiers::none());
+    assert_eq!(lines(&bench), full);
+    let is_there = |cx: &mut VisualTestContext| {
+        bench
+            .handle
+            .view
+            .read_with(cx, |view, _| view.bar.position(Instant::now()) > 0.)
+    };
+    assert!(is_there(&mut window));
+    window.simulate_click(point(px(left + 24.), px(14.)), Modifiers::none());
+    assert_eq!(lines(&bench), pinned);
+
+    // The click is for the bar: nothing is selected or pasted, and the keyboard stays with the terminal.
+    window.simulate_mouse_down(point(px(width / 2.), px(14.)), MouseButton::Left, Modifiers::none());
+    window.simulate_mouse_move(
+        point(px(width / 2. + 40.), px(14.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    window.simulate_mouse_up(
+        point(px(width / 2. + 40.), px(14.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    let place = bench.handle.view.read_with(&window, |view, _| view.bar.left(width));
+    assert_eq!(place.round(), (left + 40.).min(width - bar::WIDTH).round());
+    assert_eq!(bench.terminal.selected(), None);
+
+    assert!(!bench.ended.get());
+    let moved = place - left;
+    window.simulate_click(point(px(right + moved - 24.), px(14.)), Modifiers::none());
+    window.run_until_parked();
+    assert!(bench.ended.get(), "the cross");
+}
+
+#[gpui_kit::test]
+fn the_connection_is_measured_while_somebody_looks(cx: &mut TestAppContext) {
+    let bench = bench(cx);
+    let asked = |cx: &mut TestAppContext| {
+        cx.run_until_parked();
+        std::mem::take(&mut *bench.paces.borrow_mut())
+    };
+    let (often, rarely) = (Some(Duration::from_secs(1)), Some(Duration::from_secs(5)));
+    let mut window = main_window(cx);
+    assert_eq!(asked(cx), []);
+    window.simulate_keystrokes("ctrl-shift-s");
+    assert_eq!(asked(cx), [often]);
+    let measure = Measure {
+        round_trip: Some(12.),
+        traffic: None,
+    };
+    cx.update(|cx| bench.handle.handle(Event::Measured(measure), cx));
+    cx.run_until_parked();
+    let round_trip = |cx: &mut TestAppContext| bench.handle.view.read_with(cx, |view, _| view.round_trip);
+    assert_eq!(round_trip(cx), Some(12.));
+    window.simulate_keystrokes("ctrl-shift-s");
+    cx.update(|cx| bench.handle.set_fullscreen(true, cx));
+    assert_eq!(asked(cx), [None, rarely]);
+    cx.update(|cx| bench.handle.set_covered(true, cx));
+    assert_eq!(asked(cx), [None], "nobody sees it");
+    cx.update(|cx| bench.handle.set_covered(false, cx));
+    cx.update(|cx| bench.handle.set_link(Link::Connecting, cx));
+    assert_eq!((asked(cx), round_trip(cx)), (vec![rarely, None], None));
+    cx.update(|cx| bench.handle.set_link(Link::Connected, cx));
+    assert_eq!(asked(cx), [rarely], "the new connection has to be told");
 }

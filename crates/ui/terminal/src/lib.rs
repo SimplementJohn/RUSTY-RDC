@@ -2,14 +2,17 @@
 
 mod draw;
 mod ink;
+mod overlay;
 mod preview;
 mod search;
+mod stats;
 mod view;
 
-use std::{cell::Cell, rc::Rc, sync::Arc};
+use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use gpui_kit::*;
 use ssh::{Event, Failure, Terminal};
+use ui_kit::tile::Face;
 use win::monitors::Monitor;
 
 use view::View;
@@ -23,12 +26,17 @@ pub type SetTextSize = Rc<dyn Fn(f32, &mut App)>;
 /// To this tile of the dock, from 0.
 pub type Switch = Rc<dyn Fn(usize, &mut App)>;
 
+/// How long between two measures. `None`: no more of them.
+pub type SetPace = Rc<dyn Fn(Option<Duration>, &mut App)>;
+
 /// From a task: GPUI is not updating.
 pub type Show = Rc<dyn Fn(isize)>;
 
 pub struct Options {
     /// The name of the server.
     pub title: SharedString,
+    /// Of the saved server.
+    pub face: Option<Face>,
     /// Instead of [`DEFAULT_SIZE`], and saves the choice of the user.
     pub text_size: f32,
     pub set_text_size: SetTextSize,
@@ -39,6 +47,8 @@ pub struct Options {
     pub show: Option<Show>,
     /// The user wants the lost connection back. Its progress comes to [`TerminalHandle::set_link`].
     pub reconnect: Rc<dyn Fn(&mut App)>,
+    /// How often to send `Measured` from now on, also after a new connection.
+    pub measure: SetPace,
 }
 
 /// What is at the other end of the window.
@@ -101,7 +111,7 @@ pub struct TerminalHandle {
 }
 
 impl TerminalHandle {
-    /// `Changed`, `Title` and `Bell`; the others are for the caller.
+    /// `Changed` and `Measured`; the others are for the caller.
     pub fn handle(&self, event: Event, cx: &mut App) {
         self.view.update(cx, |view, cx| view.handle(event, cx));
     }

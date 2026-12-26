@@ -1,5 +1,8 @@
-//! Theme and plain widgets that look like the Windows common controls of mstsc. Nothing here knows about RDP.
+//! Theme and plain widgets that look like the Windows common controls of mstsc. The bar and the charts of a
+//! session, for a remote desktop and a terminal. Nothing here knows about RDP.
 
+pub mod bar;
+pub mod charts;
 pub mod fonts;
 pub mod i18n;
 pub mod icon;

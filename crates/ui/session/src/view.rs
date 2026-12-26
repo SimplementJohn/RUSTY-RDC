@@ -4,17 +4,14 @@ use std::{rc::Rc, time::Instant};
 
 use gpui_kit::*;
 use rdpfile::KeyboardHook;
-use ui_kit::{i18n::tr, theme, widgets};
+use ui_kit::{
+    bar::{self, Bar},
+    i18n::tr,
+    theme, widgets,
+};
 use win::keyboard::Capture;
 
-use crate::{
-    bar::{self, Bar},
-    input::Input,
-    native, pins,
-    placement::Placement,
-    remote::Remote,
-    stats,
-};
+use crate::{input::Input, native, pins, placement::Placement, remote::Remote, stats};
 
 pub struct SessionView {
     remote: Entity<Remote>,
@@ -302,6 +299,7 @@ impl SessionView {
             title: remote.options.title.clone(),
             face: remote.options.face.clone(),
             round_trip: remote.round_trip,
+            stats_keys: "Alt+S",
             pinned: bar.is_pinned(),
             position: bar.position(now),
             left: bar.left(window.viewport_size().width.as_f32()),

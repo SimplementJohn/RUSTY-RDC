@@ -4,9 +4,9 @@
 use std::rc::Rc;
 
 use gpui_kit::{prelude::FluentBuilder, *};
-use ui_kit::{i18n::tr, theme, widgets::Handler};
+use ui_kit::{charts, i18n::tr, theme, widgets::Handler};
 
-use crate::stats::{self, History};
+use crate::stats::History;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Graph {
@@ -262,10 +262,10 @@ pub fn draw(history: &History, pins: Pins, window: Size<Pixels>, grab: Option<&G
 fn tile(graph: Graph, history: &History) -> Div {
     let alert = graph == Graph::Lost && history.losses().last() == Some(&true);
     let (icon, chart) = match graph {
-        Graph::Ping => ("\u{ec4a}", stats::bare(vec![history.delay()], Vec::new())),
-        Graph::Lost => ("\u{e7ba}", stats::ticks(history.losses())),
-        Graph::Traffic => ("\u{e8cb}", stats::bare(history.traffic(), Vec::new())),
-        Graph::Pictures => ("\u{e714}", stats::bare(vec![history.pictures()], Vec::new())),
+        Graph::Ping => ("\u{ec4a}", charts::bare(vec![history.delay()], Vec::new())),
+        Graph::Lost => ("\u{e7ba}", charts::ticks(history.losses())),
+        Graph::Traffic => ("\u{e8cb}", charts::bare(history.traffic(), Vec::new())),
+        Graph::Pictures => ("\u{e714}", charts::bare(vec![history.pictures()], Vec::new())),
     };
     div()
         .w(px(WIDTH))

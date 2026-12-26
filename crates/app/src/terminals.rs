@@ -499,6 +499,7 @@ impl Client {
         let monitor = place.as_ref().and_then(|place| place.monitor);
         let options = terminal::Options {
             title: texts::terminal_title(&name).into(),
+            face: self.face_of(member, server.as_deref()),
             show: place.map(|place| place.show(true)),
             text_size: self.text_size(),
             set_text_size: self.text_size_setter(cx),
@@ -520,6 +521,15 @@ impl Client {
                         return session.disconnect();
                     }
                     _ = this.update(cx, |this, cx| this.find_shell_sign_in(shell, None, cx));
+                }
+            }),
+            measure: Rc::new({
+                let shell = Rc::downgrade(shell);
+                move |every, _| {
+                    let Some(shell) = shell.upgrade() else { return };
+                    if let Some(session) = &*shell.session.borrow() {
+                        session.measure(every);
+                    }
                 }
             }),
         };
@@ -673,12 +683,14 @@ impl Client {
         terminal.show(&demo::terminal());
         let options = terminal::Options {
             title: texts::terminal_title(tr("Site web", "Web site")).into(),
+            face: None,
             text_size: self.text_size(),
             set_text_size: Rc::new(|_, _| {}),
             switch: Rc::new(|_, _| {}),
             arranged: Rc::new(|_| {}),
             show: None,
             reconnect: Rc::new(|_| {}),
+            measure: Rc::new(|_, _| {}),
         };
         terminal::open(terminal, options, Box::new(|cx| cx.quit()), cx);
     }

@@ -3,6 +3,7 @@
 
 mod failure;
 mod keys;
+mod measure;
 mod own;
 mod screen;
 mod session;
@@ -11,6 +12,7 @@ mod terminal;
 
 pub use failure::{Failure, FailureKind};
 pub use keys::{Held, encode_key};
+pub use measure::{Measure, Traffic};
 pub use own::OwnKeys;
 pub use screen::{Color, Cursor, CursorShape, Row, Screen, Span, Style};
 pub use session::{Event, Events, HostKey, Passphrase, Question, Questions, Request, Session, SignIn};

@@ -69,7 +69,7 @@ async fn follow(events: &mut Events, trust: bool, answers: &[&str]) -> Start {
             }
             Event::Connected => start.result = Some(Ok(())),
             Event::Ended(failure) => start.result = Some(Err(failure)),
-            Event::Changed => {}
+            Event::Changed | Event::Measured(_) => {}
         }
         if start.result.is_some() {
             return start;
@@ -448,4 +448,35 @@ fn keys_are_those_of_xterm() {
         let bytes = encode_key(key, held, modes);
         assert_eq!(bytes.as_deref(), expected.map(str::as_bytes), "{key} {held:?}");
     }
+}
+
+#[tokio::test]
+async fn the_connection_is_measured_only_when_asked() {
+    let server = SshServer::start(Accepts::Password, None).unwrap();
+    let terminal = Terminal::new(Size::default());
+    let (session, mut events) = Session::start(request(&server, password(PASSWORD)), &terminal).unwrap();
+    assert!(follow(&mut events, true, &[]).await.connected());
+    until("the prompt", || text(&terminal).contains(PROMPT.trim())).await;
+    let silence = Duration::from_millis(200);
+    while let Ok(Some(event)) = timeout(silence, events.recv()).await {
+        assert!(!matches!(event, Event::Measured(_)), "nobody asked");
+    }
+
+    session.measure(Some(Duration::from_millis(20)));
+    let mut measures = Vec::new();
+    while measures.len() < 3 {
+        if let Event::Measured(measure) = next(&mut events).await {
+            measures.push(measure);
+        }
+    }
+    assert!(measures.iter().all(|measure| measure.round_trip.is_some()));
+    assert_eq!(measures[0].traffic, None);
+    // The question and its answer count too.
+    let traffic = measures[2].traffic.unwrap();
+    assert!(traffic.received > 0. && traffic.sent > 0., "{traffic:?}");
+
+    session.measure(None);
+    tokio::time::sleep(silence).await;
+    while events.try_recv().is_ok() {}
+    assert!(timeout(silence, events.recv()).await.is_err(), "no more");
 }

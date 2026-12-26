@@ -1,13 +1,16 @@
-//! The connection bar of full screen: when it shows, and how it looks.
+//! The connection bar of full screen, the same for a remote desktop and a terminal: when it shows, and how it looks.
 
 use std::time::{Duration, Instant};
 
 use gpui_kit::{prelude::FluentBuilder, *};
-use ui_kit::{i18n::tr, theme, tile::Face, widgets::hint_view};
+
+use crate::{fonts, i18n::tr, theme, tile::Face, widgets::hint_view};
 
 /// Logical pixels.
 pub const WIDTH: f32 = 520.;
 pub const HEIGHT: f32 = 28.;
+/// How far below the top of the screen it comes off, when the user drags it down.
+pub const PULL: i32 = 40;
 
 /// Each side is one wave: it leaves the edge of the screen over `FLARE`, and turns under the bar over `CORNER`. Together
 /// they are as high as the bar, so that nothing in between is straight.
@@ -153,7 +156,7 @@ fn quality(round_trip: u32) -> usize {
     }
 }
 
-fn quality_text(round_trip: u32) -> String {
+fn quality_text(round_trip: u32, shortcut: &str) -> String {
     let quality = match quality(round_trip) {
         4 => tr("excellente", "excellent"),
         3 => tr("bonne", "good"),
@@ -165,7 +168,7 @@ fn quality_text(round_trip: u32) -> String {
         "The quality of the connection to the remote computer is",
     );
     let delay = tr("Temps aller-retour :", "Round-trip time:");
-    let more = tr("Cliquez pour les stats (Alt+S).", "Click for the stats (Alt+S).");
+    let more = tr("Cliquez pour les stats ({}).", "Click for the stats ({}).").replace("{}", shortcut);
     format!("{sentence} {quality}. {delay} {round_trip} ms. {more}")
 }
 
@@ -191,6 +194,8 @@ pub struct Look {
     pub face: Option<Face>,
     /// `None` before the first measure.
     pub round_trip: Option<u32>,
+    /// The keys that open the stats.
+    pub stats_keys: &'static str,
     pub pinned: bool,
     /// See [`Bar::position`].
     pub position: f32,
@@ -204,6 +209,7 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
         title,
         face,
         round_trip,
+        stats_keys,
         pinned,
         position,
         left,
@@ -214,7 +220,7 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
             .id(id)
             .items_center()
             // Windows 10 and 11 both have it.
-            .font_family(ui_kit::fonts::SYMBOLS)
+            .font_family(fonts::SYMBOLS)
             .text_size(px(10.))
             .hover(move |style| {
                 style.bg(if danger {
@@ -264,7 +270,7 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
                 .overflow_hidden()
                 .px(px(6.))
                 .text_color(theme::on_bar())
-                .font_family(ui_kit::fonts::TEXT)
+                .font_family(fonts::TEXT)
                 .text_size(px(12.))
                 .child(pin)
                 .children(
@@ -272,7 +278,7 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
                         .all_monitors
                         .map(|on_click| monitors_button(on_all_monitors, on_click)),
                 )
-                .children(round_trip.map(|round_trip| signal(round_trip, actions.stats)))
+                .children(round_trip.map(|round_trip| signal(round_trip, stats_keys, actions.stats)))
                 .children(face.map(|face| div().flex_none().ml(px(6.)).child(face.tile(18., window))))
                 .child(
                     div()
@@ -407,7 +413,7 @@ fn monitors_button(on: bool, on_click: Click) -> impl IntoElement {
         )
 }
 
-fn signal(round_trip: u32, on_click: Click) -> impl IntoElement {
+fn signal(round_trip: u32, stats_keys: &'static str, on_click: Click) -> impl IntoElement {
     let lit = quality(round_trip);
     slot(28.)
         .id("signal")
@@ -423,7 +429,7 @@ fn signal(round_trip: u32, on_click: Click) -> impl IntoElement {
         }))
         .hover(|style| style.bg(theme::bar_hover()))
         .on_click(on_click)
-        .tooltip(move |_, cx| hint_view(quality_text(round_trip), cx))
+        .tooltip(move |_, cx| hint_view(quality_text(round_trip, stats_keys), cx))
 }
 
 #[cfg(test)]
