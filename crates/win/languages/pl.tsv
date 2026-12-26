@@ -88,7 +88,7 @@ Choose the &size of your remote desktop. Drag the slider all the way to the righ
 Choose the devices and resources on this computer that you want to use in your remote session.	Wybierz urządzenia i zasoby tego komputera, których chcesz używać w sesji zdalnej.
 Choose the devices and resources that you want to use in your remote session.	Wybierz urządzenia i zasoby, których chcesz używać podczas sesji zdalnej.
 Choose your connection speed to optimize &performance.	Wybierz szybkość połączenia, aby zoptymalizować &wydajność.
-Click for the stats (Ctrl+Alt+S).	Kliknij po statystyki (Ctrl+Alt+S).
+Click for the stats (Alt+S).	Kliknij po statystyki (Alt+S).
 Close	Zamknij
 Close the file	Zamknij plik
 Closed: click to connect	Zamknięte: kliknij, aby połączyć
@@ -140,6 +140,7 @@ Dock at the edge of the screen	Dok na krawędzi ekranu
 Dock in the window	Dok w oknie
 Download...	Pobierz...
 Downloading version {}...	Pobieranie wersji {}...
+Drag the pinned charts where you want them. They stay there once this panel is closed.	Przeciągnij przypięte wykresy w wybrane miejsce. Pozostaną tam po zamknięciu tego panelu.
 Dri&ves	&Dyski
 Drive	Dysk
 Drives that I plug in la&ter	Dyski, które podłączę &później
@@ -253,7 +254,6 @@ Pictures	Obrazy
 Pictures (*.png, *.jpg, *.ico)	Obrazy (*.png, *.jpg, *.ico)
 Pictures shown	Pokazane obrazy
 Pin the bar	Przypnij pasek
-Place of the pinned charts	Miejsce przypiętych wykresów
 Play on &remote computer	Odtwórz na komputerze &zdalnym
 Port:	Port:
 Prin&ters	&Drukarki

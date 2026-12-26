@@ -165,10 +165,7 @@ fn quality_text(round_trip: u32) -> String {
         "The quality of the connection to the remote computer is",
     );
     let delay = tr("Temps aller-retour :", "Round-trip time:");
-    let more = tr(
-        "Cliquez pour les stats (Ctrl+Alt+S).",
-        "Click for the stats (Ctrl+Alt+S).",
-    );
+    let more = tr("Cliquez pour les stats (Alt+S).", "Click for the stats (Alt+S).");
     format!("{sentence} {quality}. {delay} {round_trip} ms. {more}")
 }
 

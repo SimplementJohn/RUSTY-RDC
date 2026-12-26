@@ -18,7 +18,8 @@ date: 2026-12-24
 - It is one transparent window as high as the main monitor, cut with `SetWindowRgn` to what is drawn. Everywhere else the mouse reaches the session. It never takes the keyboard (`WS_EX_NOACTIVATE`, `MA_NOACTIVATE`).
 - At rest it is a small orange wave at the edge, in every style. It ripples for 2.4 seconds every 8, and draws nothing in between.
 - The dock is there from the first session on, and only while one of our windows is in front.
-- `Ctrl+Alt+Left` and `Ctrl+Alt+Right` change session, only when there are several. With one, the remote computer gets them.
+- `Alt+1` to `Alt+9` go to that tile of the dock, as a click does, only when there are several. With one, the remote computer gets them. Only the left Alt: the right one is AltGr, which types characters. The keys count by their place, so no Shift is needed on a French keyboard. (Until 0.12: `Ctrl+Alt+Left` and `Ctrl+Alt+Right`.)
+- The remote computer never gets `Alt+S`, which opens the stats, nor these digits. Before Alt is released it gets a press of Ctrl, or it would open a menu.
 - Between two full-screen sessions on one monitor, the new picture pushes the old one away in 220 ms. Not when Windows is told to have no animations.
 - A session behind another full-screen one keeps its connection and draws nothing.
 

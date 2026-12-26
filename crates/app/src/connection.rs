@@ -410,7 +410,7 @@ impl Client {
             face,
             switch: Rc::new({
                 let this = this.clone();
-                move |next, cx| _ = this.update(cx, |this, cx| this.switch_from(id, next, cx))
+                move |tile, cx| _ = this.update(cx, |this, cx| this.switch_to_tile(tile, cx))
             }),
             arranged: Rc::new({
                 let this = this.clone();

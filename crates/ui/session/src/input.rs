@@ -21,8 +21,8 @@ use crate::{
 pub enum Toggle {
     Fullscreen,
     Stats,
-    /// To the next session, or the one before.
-    Switch(bool),
+    /// To this tile of the dock, from 0.
+    Switch(usize),
     /// Full screen, unless it is already.
     Maximized,
 }
@@ -65,16 +65,17 @@ impl Input {
         self.live.set(live);
     }
 
-    pub fn set_can_switch(&self, can_switch: bool) {
-        self.shortcuts.borrow_mut().can_switch = can_switch;
+    pub fn set_tiles(&self, tiles: usize) {
+        self.shortcuts.borrow_mut().tiles = tiles;
     }
 
     pub fn key(&self, key: Key) -> Verdict {
         // Followed in any case, for a combination started while the connection was lost.
         let action = self.shortcuts.borrow_mut().key(key);
         // Also while the connection is lost: a good time to go to another one.
-        if let Action::Switch(next) = action {
-            _ = self.toggles.send(Toggle::Switch(next));
+        if let Action::Switch(tile) = action {
+            self.hide_alt();
+            _ = self.toggles.send(Toggle::Switch(tile));
             return Verdict::Consumed;
         }
         if !self.live.get() {
@@ -86,10 +87,24 @@ impl Input {
             // Fails once the session is over.
             Action::ToggleFullscreen => _ = self.toggles.send(Toggle::Fullscreen),
             Action::Switch(_) => {}
-            Action::ToggleStats => _ = self.toggles.send(Toggle::Stats),
+            Action::ToggleStats => {
+                self.hide_alt();
+                _ = self.toggles.send(Toggle::Stats);
+            }
             Action::CtrlAltDel => self.session.ctrl_alt_del(),
         }
         Verdict::Consumed
+    }
+
+    /// The remote computer has seen Alt go down, and nothing since: its release alone would open a menu there. With Ctrl
+    /// in between it does not.
+    fn hide_alt(&self) {
+        const CTRL: u8 = 0x1d;
+        if self.live.get() {
+            for pressed in [true, false] {
+                self.session.key(CTRL, false, false, pressed);
+            }
+        }
     }
 
     /// The window got the keyboard, or the connection came back.

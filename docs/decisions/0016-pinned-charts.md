@@ -11,9 +11,11 @@ The panel of the stats covers a part of the desktop. Users want to keep an eye o
 
 ## Decision
 
-- Each chart of the panel has a pin. A pinned one stays in a corner of the main window: the curve and a small icon, no text and no number.
-- The mouse goes through it, so it never takes a click from the remote computer.
-- The charts and the corner are saved for every later session.
+- Each chart of the panel has a pin. A pinned one stays on the main window: the curve and a small icon, no text and no number.
+- While the panel is open, the user drags each chart to any place, also over the panel. Once it is closed they stay there, and the mouse goes through them: they never take a click from the remote computer.
+- A place is a part of the room in the window, so a chart is never outside of a smaller one.
+- A chart that was never moved is in a corner: the bottom left one, or the one chosen in an older version.
+- The charts and their places are saved for every later session.
 - The measures run while the panel is open or a chart is pinned, and stop otherwise (see ADR 0008).
 
 ## Consequences

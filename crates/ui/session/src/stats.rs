@@ -200,13 +200,10 @@ pub fn draw(
         .child(traffic_block(history, pin(Graph::Traffic)))
         .child(video_block(history, facts, pin(Graph::Pictures)))
         .children(facts.pins.any().then(|| {
-            row()
-                .child(
-                    div()
-                        .flex_1()
-                        .child(tr("Place des graphiques épinglés", "Place of the pinned charts")),
-                )
-                .child(pins::corners(facts.pins, &actions.set_pins))
+            muted(tr(
+                "Glissez les graphiques épinglés où vous voulez. Ils y restent une fois ce panneau fermé.",
+                "Drag the pinned charts where you want them. They stay there once this panel is closed.",
+            ))
         }))
         .child(session_block(history, facts))
         .child(udp_block(facts.udp, actions.set_udp, window, cx));
@@ -631,6 +628,7 @@ pub struct Demo {
     history: History,
     facts: Facts,
     open: bool,
+    drag: Option<pins::Drag>,
 }
 
 impl Demo {
@@ -673,6 +671,7 @@ impl Demo {
                 pins: Pins::read("ping lost traffic bottom-left"),
             },
             open: true,
+            drag: None,
         }
     }
 }
@@ -690,12 +689,33 @@ impl Render for Demo {
             };
             draw(&self.history, self.facts, actions, window, cx)
         });
+        let this = cx.weak_entity();
+        let grab: pins::Grab = Rc::new(move |graph, mouse, window, cx| {
+            _ = this.update(cx, |demo, _| {
+                demo.drag = pins::Drag::start(graph, mouse, demo.facts.pins, window.viewport_size());
+            });
+        });
         div()
             .relative()
             .size_full()
             .bg(theme::demo_desktop())
-            .children(pins::draw(&self.history, self.facts.pins))
+            .on_mouse_move(cx.listener(|demo, event: &MouseMoveEvent, window, cx| {
+                if event.pressed_button != Some(MouseButton::Left) {
+                    demo.drag = None;
+                }
+                if let Some(drag) = demo.drag {
+                    let pins = drag.moved(event.position, demo.facts.pins, window.viewport_size());
+                    demo.facts.pins = pins;
+                    cx.notify();
+                }
+            }))
             .children(panel)
+            .children(pins::draw(
+                &self.history,
+                self.facts.pins,
+                window.viewport_size(),
+                self.open.then_some(&grab),
+            ))
     }
 }
 

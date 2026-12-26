@@ -54,7 +54,7 @@ pub use placement::desktop_over;
 pub type Show = Rc<dyn Fn(isize)>;
 
 /// `true`: to the next one.
-pub type Switch = Rc<dyn Fn(bool, &mut App)>;
+pub type Switch = Rc<dyn Fn(usize, &mut App)>;
 
 /// Saves the choice of the user.
 pub type SetUdp = Rc<dyn Fn(bool, &mut App)>;

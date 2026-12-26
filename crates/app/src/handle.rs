@@ -92,10 +92,10 @@ impl Handle {
         }
     }
 
-    pub fn set_can_switch(&self, can_switch: bool, cx: &mut App) {
+    pub fn set_tiles(&self, tiles: usize, cx: &mut App) {
         match self {
-            Self::Rdp(handle) => handle.set_can_switch(can_switch, cx),
-            Self::Ssh(handle) => handle.set_can_switch(can_switch, cx),
+            Self::Rdp(handle) => handle.set_tiles(tiles, cx),
+            Self::Ssh(handle) => handle.set_tiles(tiles, cx),
         }
     }
 

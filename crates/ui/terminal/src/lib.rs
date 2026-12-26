@@ -19,8 +19,8 @@ pub const DEFAULT_SIZE: f32 = 15.;
 /// Runs once, after the window closed.
 pub type Ended = Box<dyn FnOnce(&mut App)>;
 pub type SetTextSize = Rc<dyn Fn(f32, &mut App)>;
-/// `true`: to the next session. `false`: to the one before.
-pub type Switch = Rc<dyn Fn(bool, &mut App)>;
+/// To this tile of the dock, from 0.
+pub type Switch = Rc<dyn Fn(usize, &mut App)>;
 
 /// From a task: GPUI is not updating.
 pub type Show = Rc<dyn Fn(isize)>;
@@ -153,9 +153,9 @@ impl TerminalHandle {
         self.view.update(cx, |view, cx| view.set_fullscreen(fullscreen, cx));
     }
 
-    /// Whether the keys that go to another session are for us, or for the program that runs there.
-    pub fn set_can_switch(&self, can_switch: bool, cx: &mut App) {
-        self.view.update(cx, |view, _| view.can_switch = can_switch);
+    /// How many tiles the dock has: with several, Alt and a digit are for us, not for the program that runs there.
+    pub fn set_tiles(&self, tiles: usize, cx: &mut App) {
+        self.view.update(cx, |view, _| view.tiles = tiles);
     }
 
     pub fn set_title(&self, title: SharedString, cx: &mut App) {

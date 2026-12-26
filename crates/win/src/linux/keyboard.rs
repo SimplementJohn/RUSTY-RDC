@@ -236,8 +236,8 @@ pub fn is_held(key: u16) -> bool {
         0xa3 => 97,
         0xa4 => 56,
         0xa5 => 100,
-        0x25 => 105,
-        0x27 => 106,
+        // The row of the digits.
+        0x31..=0x39 => (key - 0x31) as u8 + 2,
         _ => return false,
     };
     let code = usize::from(code + 8);

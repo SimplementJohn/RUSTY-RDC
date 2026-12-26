@@ -138,7 +138,7 @@ Add a server, choose **Terminal (SSH)**, and it gets the `>_` logo and port 22. 
 | Search | `Ctrl+Shift+F`, in the last 10,000 lines |
 | Change the size of the text | `Ctrl` and the wheel. `Ctrl+0` goes back |
 | Go full screen | `F11` or `Alt+Enter` |
-| Go to the next session | `Ctrl+Alt+Right`, or `Left` for the one before |
+| Go to another session | `Alt+1` to `Alt+9`, in the order of the dock |
 
 The first connection shows the fingerprint of the server, and you decide. If it changes later, a warning says so, with **No** as the default.
 
@@ -160,7 +160,7 @@ Two buttons of the dock change that, and are remembered:
 - Right-click also opens the Task Manager of the remote computer, sends `Ctrl+Alt+Del`, locks it, restarts it, shuts it down, or allows 60 pictures a second instead of 30
 - Drag the dock by its handle to the left or right edge, or pin it to keep it open
 - **+** opens a saved server or any other computer without leaving the session
-- `Ctrl+Alt+Left` and `Ctrl+Alt+Right` change session from the keyboard
+- `Alt+1` to `Alt+9` go to that tile from the keyboard, and connect if it is not open yet. With one tile only, the keys are for the remote computer. The right `Alt` always is
 
 ### Several servers in one file
 
@@ -215,7 +215,7 @@ Both follow the light or dark theme of Windows and have the same dock and connec
   <sub><b>Figure 13.</b> The Stats for nerds panel.<br><i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
 </td></tr></table>
 
-Press `Ctrl+Alt+S` in a session, or click the signal icon of the connection bar.
+Press `Alt+S` in a remote desktop, or click the signal icon of the connection bar.
 
 - **Ping** to the remote computer: last, lowest, average, highest, jitter
 - **Lost packets**, marked in red on the chart
@@ -223,7 +223,7 @@ Press `Ctrl+Alt+S` in a session, or click the signal icon of the connection bar.
 - **Pictures per second**, and the time to draw them
 - **Transport**, delay and bandwidth, duration, reconnections
 
-**Pin a chart** and it stays on the screen when you close the panel: only the curve, no text, in the corner you choose. The mouse goes through it.
+**Pin a chart** and it stays on the screen when you close the panel: only the curve, no text. While the panel is open, drag it where you want it. Then the mouse goes through it.
 
 **UDP** runs beside TCP. With TCP, a lost packet holds up all that follow; UDP can shorten these hitches. If a session fails with UDP, RUSTY-RDC connects again without it, once. Untick it to do without from the next connection on.
 
@@ -232,8 +232,8 @@ Nothing is measured while the panel is closed and no chart is pinned. A computer
 <br clear="both">
 
 <p align="center">
-  <img src="docs/images/stats.png" alt="Three pinned charts in a corner, and the panel"><br>
-  <sub><b>Figure 14.</b> Three pinned charts in a corner, and the panel. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <img src="docs/images/stats.png" alt="Three pinned charts, two of them moved, and the panel"><br>
+  <sub><b>Figure 14.</b> Three pinned charts, two of them moved, and the panel. <i>RUSTY-RDC 0.13.0, Windows 11.</i></sub>
 </p>
 
 ### One bar, every monitor
@@ -420,7 +420,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 | What you see | What to do |
 |---|---|
-| A session ends, or connects again and again | Press `Ctrl+Alt+S`, untick **Allow UDP beside TCP**, and connect again. Before 0.10.0 the first sound could end a session: update |
+| A session ends, or connects again and again | Press `Alt+S`, untick **Allow UDP beside TCP**, and connect again. Before 0.10.0 the first sound could end a session: update |
 | Every window stands still for some seconds after a copy or a screenshot | Update to 0.10.0 or later |
 | "Windows protected your PC" | The program has no Authenticode signature yet. [Verify the download](SECURITY.md#verify-a-download) first |
 | A double-click opens a `.rdp` file with `mstsc` | **Open .rdp files...** in the GitHub tab, once installed |

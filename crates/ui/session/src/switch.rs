@@ -141,10 +141,10 @@ impl SessionHandle {
         self.remote.read(cx).only_monitor()
     }
 
-    /// Whether the keys that go to another session are for us, or for the remote computer.
-    pub fn set_can_switch(&self, can_switch: bool, cx: &mut App) {
+    /// How many tiles the dock has: with several, Alt and a digit are for us, not for the remote computer.
+    pub fn set_tiles(&self, tiles: usize, cx: &mut App) {
         self.remote.update(cx, |remote, cx| {
-            if std::mem::replace(&mut remote.can_switch, can_switch) != can_switch {
+            if std::mem::replace(&mut remote.tiles, tiles) != tiles {
                 cx.notify();
             }
         });
