@@ -13,7 +13,22 @@ pub type Area = (i32, i32, i32, i32);
 /// GPUI makes a pop-up window that the window manager leaves alone: it has no frame and takes no keyboard already.
 pub fn prepare(_: isize) {}
 
+/// Whether [`put_on`] works here. Window managers put a frame around the other windows, and order those.
+pub const CAN_BE_COVERED: bool = false;
+
 /// Above every other window.
+pub fn raise(hwnd: isize) {
+    let Some((display, window)) = on(hwnd) else { return };
+    let above = ConfigureWindowAux::new().stack_mode(StackMode::ABOVE);
+    display.send(display.connection.configure_window(window, &above));
+}
+
+/// See [`CAN_BE_COVERED`].
+pub fn put_on(hwnd: isize, _: isize) {
+    raise(hwnd);
+}
+
+/// Also above every other window.
 pub fn place(hwnd: isize, (left, top, width, height): Area) {
     let Some((display, window)) = on(hwnd) else { return };
     let place = ConfigureWindowAux::new()

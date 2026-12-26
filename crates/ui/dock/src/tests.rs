@@ -240,6 +240,13 @@ fn the_wave_moves_in_every_style(cx: &mut TestAppContext) {
             (dock.visible, dock.animated) = (true, true);
             dock.start_ripple(cx);
             assert!(dock.ripple.is_some(), "{style:?}");
+            // The user works elsewhere: it must not draw all the time.
+            dock.set_lies_on(Some(1), cx);
+            dock.start_ripple(cx);
+            assert!(dock.ripple.is_none(), "{style:?}");
+            dock.set_lies_on(None, cx);
+            dock.start_ripple(cx);
+            assert!(dock.ripple.is_some(), "{style:?}");
         });
     }
 }

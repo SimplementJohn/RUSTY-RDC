@@ -158,7 +158,7 @@ Two buttons of the dock change that, and are remembered:
 
 - Drag a tile to change the order, right-click to minimize or disconnect
 - Right-click also opens the Task Manager of the remote computer, sends `Ctrl+Alt+Del`, locks it, restarts it, shuts it down, or allows 60 pictures a second instead of 30
-- Drag the dock by its handle to the left or right edge, or pin it to keep it open
+- Drag the dock by its handle to the left or right edge, or pin it to keep it open. It stays on the window of the session while you work in another program
 - **+** opens a saved server or any other computer without leaving the session
 - `Alt+1` to `Alt+9` go to that tile from the keyboard, and connect if it is not open yet. With one tile only, the keys are for the remote computer. The right `Alt` always is
 

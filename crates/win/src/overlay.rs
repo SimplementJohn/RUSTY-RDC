@@ -9,10 +9,11 @@ use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
     Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_OR, SetWindowRgn},
     UI::WindowsAndMessaging::{
-        CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetCursorPos, GetWindowLongPtrW,
-        HWND_TOPMOST, MA_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
-        SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_MOUSEACTIVATE, WM_NCDESTROY, WNDPROC, WS_CAPTION,
-        WS_EX_NOACTIVATE, WS_POPUP, WS_THICKFRAME,
+        CallWindowProcW, DefWindowProcW, GW_HWNDPREV, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetCursorPos, GetWindow,
+        GetWindowLongPtrW, HWND_NOTOPMOST, HWND_TOPMOST, MA_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
+        ShowWindow, WM_MOUSEACTIVATE, WM_NCDESTROY, WNDPROC, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOPMOST, WS_POPUP,
+        WS_THICKFRAME,
     },
 };
 
@@ -74,14 +75,46 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lp
     }
 }
 
+/// Whether [`put_on`] works here.
+pub const CAN_BE_COVERED: bool = true;
+
 /// Above every other window.
+pub fn raise(hwnd: isize) {
+    put_after(hwnd, HWND_TOPMOST);
+}
+
+/// Just above that window, so that what covers one covers the other. To call again when another window came to the front:
+/// it may have passed between them.
+pub fn put_on(hwnd: isize, below: isize) {
+    // SAFETY: plain queries. They fail on an invalid window, and on the highest one.
+    let is_above_all = |window: HWND| unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) } & WS_EX_TOPMOST.0 as isize != 0;
+    let next = unsafe { GetWindow(handle(below), GW_HWNDPREV) }.ok();
+    match next.filter(|next| !next.is_invalid()) {
+        Some(next) if next == handle(hwnd) && !is_above_all(next) => {}
+        // Behind a window that is not above all the others, it no longer is either.
+        Some(next) if !is_above_all(next) => put_after(hwnd, next),
+        // Nothing covers the other window. From above all others down to them: without the first step, Windows does nothing
+        // for a window that is among them already.
+        _ => {
+            raise(hwnd);
+            put_after(hwnd, HWND_NOTOPMOST);
+        }
+    }
+}
+
+fn put_after(hwnd: isize, other: HWND) {
+    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE;
+    // SAFETY: fails harmlessly on an invalid window.
+    _ = unsafe { SetWindowPos(handle(hwnd), Some(other), 0, 0, 0, 0, flags) };
+}
+
 pub fn place(hwnd: isize, (left, top, width, height): Area) {
     // The frame changed: see `prepare`.
-    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_FRAMECHANGED;
+    let flags = SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED;
     // Twice: on the way to a monitor of another scale, GPUI gives the window another size.
     for _ in 0..2 {
         // SAFETY: fails harmlessly on an invalid window.
-        _ = unsafe { SetWindowPos(handle(hwnd), Some(HWND_TOPMOST), left, top, width, height, flags) };
+        _ = unsafe { SetWindowPos(handle(hwnd), None, left, top, width, height, flags) };
     }
 }
 
@@ -133,6 +166,38 @@ mod tests {
         assert_eq!(answer.0, MA_NOACTIVATE as isize);
         drop(window);
         assert!(WINDOWS.with_borrow(HashMap::is_empty));
+    }
+
+    #[test]
+    fn what_covers_the_window_below_covers_this_one_too() {
+        let [below, other, window] = [(); 3].map(|()| TestWindow::new(WS_POPUP));
+        let is_covered = |by: &TestWindow, hwnd: isize| {
+            let mut next = handle(hwnd);
+            // SAFETY: plain queries, up to the highest window.
+            while let Ok(above) = unsafe { GetWindow(next, GW_HWNDPREV) } {
+                if above == handle(by.hwnd()) {
+                    return true;
+                }
+                next = above;
+            }
+            false
+        };
+        raise(window.hwnd());
+        assert!(!is_covered(&other, window.hwnd()));
+        for _ in 0..2 {
+            put_on(window.hwnd(), below.hwnd());
+            assert!(is_covered(&other, window.hwnd()) && is_covered(&window, below.hwnd()));
+        }
+        // The other goes behind. Not the one below to the front: Windows refuses that to a program in the background.
+        put_after(other.hwnd(), handle(below.hwnd()));
+        put_on(window.hwnd(), below.hwnd());
+        assert!(is_covered(&window, below.hwnd()) && is_covered(&below, other.hwnd()));
+        // The one below goes behind the other, and this one is left in front of both.
+        put_after(below.hwnd(), handle(other.hwnd()));
+        put_on(window.hwnd(), below.hwnd());
+        assert!(is_covered(&other, window.hwnd()) && is_covered(&window, below.hwnd()));
+        raise(window.hwnd());
+        assert!(!is_covered(&other, window.hwnd()));
     }
 
     #[test]
