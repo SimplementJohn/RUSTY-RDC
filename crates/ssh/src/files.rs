@@ -252,7 +252,10 @@ pub(crate) async fn serve(
 async fn open(handle: &Handle<Client>) -> Result<Files, FileError> {
     let refused = |detail: String| FileError::new(FileErrorKind::NotOffered, detail);
     let channel = handle.channel_open_session().await;
-    let mut channel = channel.map_err(|error| refused(error.to_string()))?;
+    let mut channel = channel.map_err(|error| match error {
+        russh::Error::ChannelOpenFailure(_) => refused(error.to_string()),
+        _ => FileError::lost(),
+    })?;
     let asked = channel.request_subsystem(true, "sftp").await;
     asked.map_err(|_| FileError::lost())?;
     loop {
