@@ -37,7 +37,7 @@
 | **The dock in the window** | It is at the edge of the session in front and follows it. Another button puts it at the edge of the screen, where it now stays over other programs |
 | **A cursor that blinks** | A terminal shows that it waits for text |
 
-File transfer and tunnels over SSH are not there yet: see the [roadmap](ROADMAP.md). Every version is described in the [releases](https://github.com/SimplementJohn/RUSTY-RDC/releases).
+Tunnels over SSH are not there yet: see the [roadmap](ROADMAP.md). Every version is described in the [releases](https://github.com/SimplementJohn/RUSTY-RDC/releases).
 
 ## Install
 
@@ -138,10 +138,26 @@ Add a server, choose **Terminal (SSH)**, and it gets the `>_` logo and port 22. 
 | Search | `Ctrl+Shift+F`, in the last 10,000 lines |
 | Change the size of the text | `Ctrl` and the wheel. `Ctrl+0` goes back |
 | Go full screen | `F11`, `Alt+Enter` or the maximize button. The bar at the top is that of a remote desktop: pin, signal, minimize, restore, close. Drag it down for a window |
+| Send or fetch files | `Ctrl+Shift+E`, or drop files on the terminal: [see below](#files-of-an-ssh-server) |
 | See how fast the connection is | `Ctrl+Shift+S`, or a click on the signal in the bar |
 | Go to another session | `Alt+1` to `Alt+9`, in the order of the dock |
 
 The first connection shows the fingerprint of the server, and you decide. If it changes later, a warning says so, with **No** as the default.
+
+#### Files of an SSH server
+
+<p align="center">
+  <img src="docs/images/files.png" alt="The files of the server beside its terminal"><br>
+  <sub>The files of the server beside its terminal. <i>RUSTY-RDC 0.17.0, Windows 11.</i></sub>
+</p>
+
+**Drop files or folders on the terminal**: they go to the server, over the same connection (SFTP), without a second sign-in. `Ctrl+Shift+E`, **Files** in the menu of the dock or the folder in the full screen bar open the panel:
+
+- Files dropped on a folder go into it, elsewhere into the folder that is shown
+- A double-click opens a folder or downloads a file. `Ctrl` and `Shift` select several
+- What comes from the server goes to your **Downloads** folder, and never replaces a file there
+- A file of the server is only replaced once you say so. A transfer that stops leaves nothing half written under the name of the file
+- Links inside folders are left out, and the panel says how many
 
 ### Every session, one dock
 
@@ -159,7 +175,7 @@ Two buttons of the dock change that, and are remembered:
 
 - Drag a tile to change the order, right-click to minimize or disconnect
 - Right-click also opens the Task Manager of the remote computer, sends `Ctrl+Alt+Del`, locks it, restarts it, shuts it down, or allows 60 pictures a second instead of 30
-- For an SSH server it reconnects, shows the system, the processes or the log, updates the packages (`apt`, `dnf`, `pacman`...), restarts or shuts down. The commands are typed in the terminal: you see them, and `sudo` asks you there
+- For an SSH server it reconnects, shows [its files](#files-of-an-ssh-server), the system, the processes or the log, updates the packages (`apt`, `dnf`, `pacman`...), restarts or shuts down. The commands are typed in the terminal: you see them, and `sudo` asks you there
 - Drag the dock by its handle to the left or right edge, or pin it to keep it open. It stays on the window of the session while you work in another program
 - **+** opens a saved server or any other computer without leaving the session
 - `Alt+1` to `Alt+9` go to that tile from the keyboard, and connect if it is not open yet. With one tile only, the keys are for the remote computer. The right `Alt` always is
@@ -450,7 +466,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 
 - **Passwords saved by `mstsc` cannot be reused.** Windows does not give them to other applications. Enter them once in RUSTY-RDC.
 - **Web account sign-in (Entra ID) does not work.** It needs an application registered in Entra. The option is shown and saved, and connecting with it says so.
-- SSH has no file transfer and no tunnels yet. Servers that only know old methods, such as `ssh-rsa` with SHA-1, are refused. An SSH server cannot be saved as an `.rdp` file: `mstsc` knows no SSH.
+- SSH has no tunnels yet. Its files cannot be renamed, deleted or dragged out of the panel, and a transfer that stops starts again from the beginning. Servers that only know old methods, such as `ssh-rsa` with SHA-1, are refused. An SSH server cannot be saved as an `.rdp` file: `mstsc` knows no SSH.
 - `/shadow` and `/control` are not supported. They answer with a message.
 - Mica and acrylic need Windows 11 22H2 or newer. Before that, the windows have a plain colour.
 - UDP and H.264 are on, but no test covers a whole session with them yet: the test server has neither. A session that fails while UDP is on goes on over TCP by itself.

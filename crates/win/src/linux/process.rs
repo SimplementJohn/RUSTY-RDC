@@ -2,7 +2,7 @@
 
 use std::{
     ffi::OsString,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::OnceLock,
     time::SystemTime,
@@ -35,6 +35,29 @@ pub fn system() -> String {
     let release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
     let name = release.lines().find_map(|line| line.strip_prefix("PRETTY_NAME="));
     name.map_or_else(|| "Linux".into(), |name| name.trim_matches('"').to_owned())
+}
+
+/// Where the user keeps what comes from elsewhere.
+pub fn downloads() -> Option<PathBuf> {
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let settings = std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from);
+    let named = std::fs::read_to_string(settings.join("user-dirs.dirs")).ok();
+    let folder = named.and_then(|text| downloads_in(&text, &home));
+    let folder = folder.unwrap_or_else(|| home.join("Downloads"));
+    Some(if folder.is_dir() { folder } else { home })
+}
+
+/// Of the file that `xdg-user-dirs-update` writes.
+fn downloads_in(settings: &str, home: &Path) -> Option<PathBuf> {
+    let line = settings
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("XDG_DOWNLOAD_DIR="));
+    let value = line?.trim_matches('"');
+    let folder = match value.strip_prefix("$HOME") {
+        Some(inside) => home.join(inside.trim_start_matches('/')),
+        None => value.into(),
+    };
+    folder.is_absolute().then_some(folder)
 }
 
 /// Opens a folder in the file manager of the user.
@@ -105,5 +128,21 @@ pub unsafe fn prepare() {
     if is_game_mode() {
         // 1280 x 800 on seven inches.
         set_unless_there("GPUI_X11_SCALE_FACTOR", "1.4");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_downloads_folder_is_the_one_the_user_chose() {
+        let home = Path::new("/home/demo");
+        let named = |text: &str| downloads_in(text, home);
+        let text = "# made by a tool\nXDG_DOWNLOAD_DIR=\"$HOME/Téléchargements\"\n";
+        assert_eq!(named(text), Some("/home/demo/Téléchargements".into()));
+        assert_eq!(named("XDG_DOWNLOAD_DIR=\"/data/in\""), Some("/data/in".into()));
+        assert_eq!(named("XDG_DOWNLOAD_DIR=\"in\""), None);
+        assert_eq!(named(""), None);
     }
 }

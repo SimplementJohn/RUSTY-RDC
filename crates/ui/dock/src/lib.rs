@@ -75,6 +75,7 @@ pub enum Remote {
     ShutDown,
     /// Of a terminal only, as those below.
     Reconnect,
+    Files,
     Information,
     Processes,
     Log,

@@ -2,7 +2,9 @@
 
 use std::{
     borrow::Cow,
+    collections::HashMap,
     net::SocketAddr,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
@@ -18,7 +20,7 @@ use russh::{
 };
 use tokio::sync::{Notify, watch};
 
-use crate::{PASSWORD, USERNAME};
+use crate::{PASSWORD, USERNAME, files::Disk};
 
 /// The second proof of [`Accepts::PasswordAndCode`].
 pub const CODE: &str = "123456";
@@ -61,6 +63,7 @@ pub struct SshServer {
     address: SocketAddr,
     fingerprint: String,
     journal: Journal,
+    home: tempfile::TempDir,
     cut: Arc<Notify>,
     stop: watch::Sender<bool>,
     thread: Option<std::thread::JoinHandle<()>>,
@@ -89,12 +92,16 @@ impl SshServer {
             .enable_all()
             .build()
             .context("start the runtime")?;
+        let home = tempfile::tempdir().context("make the home folder")?;
         let shell = Shell {
             accepts,
             known,
             journal: journal.clone(),
             password_given: false,
             line: Vec::new(),
+            channels: HashMap::new(),
+            typed: None,
+            home: home.path().into(),
         };
         let thread = std::thread::Builder::new()
             .name("test-ssh-server".into())
@@ -133,6 +140,7 @@ impl SshServer {
             address,
             fingerprint,
             journal,
+            home,
             cut,
             stop,
             thread: Some(thread),
@@ -146,6 +154,11 @@ impl SshServer {
     /// Of its key, as `ssh-keygen` writes it.
     pub fn fingerprint(&self) -> &str {
         &self.fingerprint
+    }
+
+    /// What the client finds in `/home/demo`.
+    pub fn home(&self) -> &Path {
+        self.home.path()
     }
 
     /// What the server received since the last call.
@@ -172,13 +185,33 @@ fn note(journal: &Journal, seen: SshSeen) {
     journal.lock().unwrap_or_else(PoisonError::into_inner).push(seen);
 }
 
-#[derive(Clone)]
 struct Shell {
     accepts: Accepts,
     known: Option<PublicKey>,
     journal: Journal,
     password_given: bool,
     line: Vec<u8>,
+    /// Before anybody says what they are for.
+    channels: HashMap<ChannelId, Channel<Msg>>,
+    /// The channel that is typed in. What comes on the others is for the files.
+    typed: Option<ChannelId>,
+    home: PathBuf,
+}
+
+impl Clone for Shell {
+    /// For another client.
+    fn clone(&self) -> Self {
+        Self {
+            accepts: self.accepts,
+            known: self.known.clone(),
+            journal: self.journal.clone(),
+            password_given: self.password_given,
+            line: self.line.clone(),
+            channels: HashMap::new(),
+            typed: None,
+            home: self.home.clone(),
+        }
+    }
 }
 
 fn only(method: MethodKind, partial_success: bool) -> Auth {
@@ -315,11 +348,26 @@ impl Handler for Shell {
 
     async fn channel_open_session(
         &mut self,
-        _: Channel<Msg>,
+        channel: Channel<Msg>,
         reply: ChannelOpenHandle,
         _: &mut Session,
     ) -> Result<(), Self::Error> {
+        self.channels.insert(channel.id(), channel);
         reply.accept().await;
+        Ok(())
+    }
+
+    async fn subsystem_request(
+        &mut self,
+        channel: ChannelId,
+        name: &str,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        let Some(opened) = self.channels.remove(&channel).filter(|_| name == "sftp") else {
+            return session.channel_failure(channel);
+        };
+        session.channel_success(channel)?;
+        russh_sftp::server::run(opened.into_stream(), Disk::new(self.home.clone())).await;
         Ok(())
     }
 
@@ -340,6 +388,9 @@ impl Handler for Shell {
     }
 
     async fn shell_request(&mut self, channel: ChannelId, session: &mut Session) -> Result<(), Self::Error> {
+        // It would fill up: the data comes to `data`.
+        self.channels.remove(&channel);
+        self.typed = Some(channel);
         session.channel_success(channel)?;
         self.say(channel, PROMPT, session)
     }
@@ -358,6 +409,9 @@ impl Handler for Shell {
     }
 
     async fn data(&mut self, channel: ChannelId, data: &[u8], session: &mut Session) -> Result<(), Self::Error> {
+        if self.typed != Some(channel) {
+            return Ok(());
+        }
         note(&self.journal, SshSeen::Data(data.to_vec()));
         for byte in data {
             match byte {

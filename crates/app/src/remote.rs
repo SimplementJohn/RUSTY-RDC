@@ -48,6 +48,7 @@ fn question(action: Remote) -> Option<&'static str> {
         | Remote::CtrlAltDel
         | Remote::Lock
         | Remote::Reconnect
+        | Remote::Files
         | Remote::Information
         | Remote::Processes
         | Remote::Log
@@ -95,7 +96,12 @@ impl Client {
             Remote::Smooth => handle.run_as_administrator(SMOOTH, cx),
             Remote::Restart => handle.run(RESTART, cx),
             Remote::ShutDown => handle.run(SHUT_DOWN, cx),
-            Remote::Reconnect | Remote::Information | Remote::Processes | Remote::Log | Remote::Update => {}
+            Remote::Reconnect
+            | Remote::Files
+            | Remote::Information
+            | Remote::Processes
+            | Remote::Log
+            | Remote::Update => {}
         }
     }
 
@@ -107,6 +113,9 @@ impl Client {
         self.switch_to(id, cx);
         if action == Remote::Reconnect {
             return handle.reconnect(cx);
+        }
+        if action == Remote::Files {
+            return handle.show_files(cx);
         }
         let Some(command) = shell::command(action) else { return };
         if !handle.run(command, cx) {

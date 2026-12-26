@@ -24,7 +24,8 @@ use tokio::{
 use zeroize::Zeroizing;
 
 use crate::{
-    Failure, FailureKind, Measure, OwnKeys, Size, Terminal,
+    Failure, FailureKind, FileError, Files, Measure, OwnKeys, Size, Terminal,
+    files::{self, Door},
     measure::{Counted, Meter, measure},
     sign_in,
 };
@@ -127,6 +128,7 @@ pub(crate) enum Command {
 pub struct Session {
     stop: watch::Sender<bool>,
     pace: watch::Sender<Option<Duration>>,
+    doors: mpsc::UnboundedSender<Door>,
 }
 
 /// One for every session: they mostly wait.
@@ -171,6 +173,7 @@ impl Session {
         let (outgoing, commands) = mpsc::unbounded_channel();
         let (stop, mut stopped) = watch::channel(false);
         let (pace, paced) = watch::channel(None);
+        let (doors, asked) = mpsc::unbounded_channel();
         terminal.attach(outgoing.clone(), events.clone());
         let end = End {
             events: events.clone(),
@@ -183,19 +186,27 @@ impl Session {
             // All of it, for its end to be told.
             let mut end = end;
             let ended = tokio::select! {
-                result = run(request, &terminal, &events, commands, paced) => result,
+                result = run(request, &terminal, &events, commands, paced, asked) => result,
                 // Also when the session is dropped.
                 _ = stopped.wait_for(|stop| *stop) => Ok(()),
             };
             end.failure = ended.err();
         });
-        Ok((Self { stop, pace }, receiver))
+        Ok((Self { stop, pace, doors }, receiver))
     }
 
     /// Asks the server for an answer this often once the user is signed in, and sends [`Event::Measured`]. `None`,
     /// as at the start: never.
     pub fn measure(&self, every: Option<Duration>) {
         self.pace.send_replace(every);
+    }
+
+    /// Opens a way to the files of the other computer, in this connection. From any executor.
+    pub fn files(&self) -> impl Future<Output = Result<Files, FileError>> + use<> {
+        let (door, opened) = oneshot::channel();
+        // Dropped once the connection is over, and so is the answer.
+        _ = self.doors.send(door);
+        async move { opened.await.unwrap_or_else(|_| Err(FileError::lost())) }
     }
 
     pub fn disconnect(&self) {
@@ -322,6 +333,7 @@ async fn run(
     events: &mpsc::UnboundedSender<Event>,
     commands: mpsc::UnboundedReceiver<Command>,
     pace: watch::Receiver<Option<Duration>>,
+    doors: mpsc::UnboundedReceiver<Door>,
 ) -> Result<(), Failure> {
     // Before anything goes out: a file or an agent that is missing says so at once.
     let identity = sign_in::prepare(request.sign_in, &request.host).await?;
@@ -348,6 +360,7 @@ async fn run(
     let ended = tokio::select! {
         ended = shell(&handle, terminal, events, commands) => ended,
         never = measure(&handle, events, pace, &meter) => match never {},
+        never = files::serve(&handle, doors) => match never {},
     };
     let goodbye = async {
         _ = handle.disconnect(Disconnect::ByApplication, "", "").await;

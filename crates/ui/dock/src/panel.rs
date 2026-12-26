@@ -111,7 +111,10 @@ impl Menu {
                     DockEvent::Remote(id, Remote::Reconnect)
                 }));
                 if connected {
-                    lines.extend::<[Line; 6]>([
+                    lines.extend::<[Line; 7]>([
+                        ("\u{f12b}", tr("Fichiers", "Files"), |id| {
+                            DockEvent::Remote(id, Remote::Files)
+                        }),
                         ("\u{e946}", tr("Infos système", "System information"), |id| {
                             DockEvent::Remote(id, Remote::Information)
                         }),

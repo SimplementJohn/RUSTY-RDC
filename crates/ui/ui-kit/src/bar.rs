@@ -179,6 +179,8 @@ type Press = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut App)>;
 pub struct Actions {
     pub pin: Click,
     pub stats: Click,
+    /// `None` for a remote desktop.
+    pub files: Option<Click>,
     /// The left button went down on the title.
     pub grab: Press,
     /// `None` on a computer with one monitor.
@@ -292,6 +294,10 @@ pub fn draw(look: Look, actions: Actions, window: &Window) -> impl IntoElement +
                         .truncate()
                         .child(title),
                 )
+                .children(actions.files.map(|on_click| {
+                    let hint = tr("Fichiers (Ctrl+Maj+E)", "Files (Ctrl+Shift+E)");
+                    button("files", "\u{f12b}", hint, false, on_click)
+                }))
                 .child(button(
                     "minimize",
                     "\u{e921}",

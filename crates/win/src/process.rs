@@ -1,6 +1,6 @@
 //! Facts about Windows and this process, for the log.
 
-use std::sync::OnceLock;
+use std::{path::PathBuf, sync::OnceLock};
 
 use tokio::sync::oneshot;
 use windows::{
@@ -12,10 +12,15 @@ use windows::{
             LibraryLoader::GetModuleHandleW,
             SystemInformation::{GetLocalTime, OSVERSIONINFOW},
         },
-        UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+        UI::{
+            Shell::{FOLDERID_Downloads, ShellExecuteW},
+            WindowsAndMessaging::SW_SHOWNORMAL,
+        },
     },
     core::{HSTRING, PCWSTR, w},
 };
+
+use crate::install::known_folder;
 
 /// `2026-12-24 07:34:02.120`, in the user's time zone.
 pub fn local_time() -> String {
@@ -44,6 +49,11 @@ fn windows_version() -> String {
         "{}.{}.{}",
         version.dwMajorVersion, version.dwMinorVersion, version.dwBuildNumber
     )
+}
+
+/// Where the user keeps what comes from elsewhere.
+pub fn downloads() -> Option<PathBuf> {
+    known_folder(&FOLDERID_Downloads).ok()
 }
 
 /// Opens a folder in the file manager of the user.

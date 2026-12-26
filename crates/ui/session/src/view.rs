@@ -282,6 +282,7 @@ impl SessionView {
                     bar.grab(event.position.x.as_f32(), window.viewport_size().width.as_f32());
                 }
             })),
+            files: None,
             all_monitors: remote.can_span().then(|| {
                 Box::new(cx.listener(|view, _: &ClickEvent, _, cx| {
                     view.remote.update(cx, |remote, cx| remote.toggle_all_monitors(cx));

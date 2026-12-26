@@ -231,7 +231,7 @@ pub fn opens_rdp_files() -> bool {
     found.is_ok() && String::from_utf16_lossy(&kind[..end]) == FILE_KIND
 }
 
-fn known_folder(id: &GUID) -> io::Result<PathBuf> {
+pub(crate) fn known_folder(id: &GUID) -> io::Result<PathBuf> {
     // SAFETY: the returned string is null-terminated and ours to free once copied.
     unsafe {
         let path = SHGetKnownFolderPath(id, KF_FLAG_CREATE, None)?;

@@ -107,9 +107,18 @@ fn with_extension(path: PathBuf, extension: &str) -> PathBuf {
 
 /// The lists of other programs, or connection files. Empty when cancelled.
 pub async fn open_lists(owner: isize, title: &'static str) -> Result<Vec<PathBuf>> {
+    open_several(owner, title, Kind::Lists).await
+}
+
+/// Any files. Empty when cancelled.
+pub async fn open_files(owner: isize, title: &'static str) -> Result<Vec<PathBuf>> {
+    open_several(owner, title, Kind::Any).await
+}
+
+async fn open_several(owner: isize, title: &'static str, kind: Kind) -> Result<Vec<PathBuf>> {
     on_its_thread(move || {
         let _apartment = Apartment::enter()?;
-        let dialog = create(title, None, Kind::Lists)?.cast::<IFileOpenDialog>()?;
+        let dialog = create(title, None, kind)?.cast::<IFileOpenDialog>()?;
         // SAFETY: a null owner is allowed. The results are read once the dialog was accepted.
         unsafe {
             match dialog.Show(Some(HWND(owner as *mut _))) {
@@ -127,6 +136,7 @@ pub async fn open_lists(owner: isize, title: &'static str) -> Result<Vec<PathBuf
 
 #[derive(Clone, Copy)]
 enum Kind {
+    Any,
     Lists,
     Open,
     Image,
@@ -211,7 +221,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
             tr("Images (*.png, *.jpg, *.ico)", "Pictures (*.png, *.jpg, *.ico)"),
             w!("*.png;*.jpg;*.jpeg;*.ico"),
         )],
-        Kind::Key => vec![every],
+        Kind::Key | Kind::Any => vec![every],
         Kind::Group => vec![ours],
         Kind::Windows => vec![windows],
         // The same content. Windows opens the second with RUSTY-RDC once it is installed.
@@ -232,7 +242,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
     unsafe {
         let dialog: IFileDialog = CoCreateInstance(
             match kind {
-                Kind::Open | Kind::Image | Kind::Key | Kind::Lists => &FileOpenDialog,
+                Kind::Any | Kind::Open | Kind::Image | Kind::Key | Kind::Lists => &FileOpenDialog,
                 Kind::Save | Kind::Windows | Kind::Group => &FileSaveDialog,
             },
             None,
@@ -240,7 +250,7 @@ fn create(title: &str, suggested: Option<&Path>, kind: Kind) -> Result<IFileDial
         )?;
         dialog.SetOptions(dialog.GetOptions()? | options(kind))?;
         dialog.SetFileTypes(&filters)?;
-        if matches!(kind, Kind::Image | Kind::Key | Kind::Lists) {
+        if matches!(kind, Kind::Any | Kind::Image | Kind::Key | Kind::Lists) {
             // Several extensions, or none: nothing to add.
         } else if matches!(kind, Kind::Group) {
             dialog.SetDefaultExtension(w!("rrdp"))?;
@@ -275,7 +285,7 @@ fn options(kind: Kind) -> FILEOPENDIALOGOPTIONS {
         | FOS_PATHMUSTEXIST
         | match kind {
             Kind::Open | Kind::Image | Kind::Key => FOS_FILEMUSTEXIST,
-            Kind::Lists => FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT,
+            Kind::Any | Kind::Lists => FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT,
             Kind::Save | Kind::Windows | Kind::Group => FOS_OVERWRITEPROMPT,
         }
 }

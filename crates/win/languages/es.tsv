@@ -70,6 +70,7 @@ Always &ask for credentials	Pedir &siempre las credenciales
 Appearance	Apariencia
 Apply Windows &key combinations:	Aplicar combinaciones de t&eclas de Windows:
 Ask for password (NTLM)	Pedir contraseña (NTLM)
+B	B
 Backup at 10 pm	Copia a las 22 h
 Because of a protocol error, this session will be disconnected. Please try connecting to the remote computer again.	Debido a un error de protocolo, se desconectará esta sesión. Intente conectarse de nuevo al equipo remoto.
 Bro&wse...	E&xaminar...
@@ -139,12 +140,17 @@ Do you want to remove the server “{}” from this file?	¿Desea quitar el serv
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	¿Desea desinstalar RUSTY-RDC? Se conservan la configuración, los archivos de conexión y las credenciales guardadas.
 Dock at the edge of the screen	Dock en el borde de la pantalla
 Dock in the window	Dock en la ventana
+Download	Descargar
 Download...	Descargar...
+Downloaded: {} file(s).	Descargados: {} archivo(s).
 Downloading version {}...	Descargando la versión {}...
+Downloading {}	Descargando {}
 Drag the pinned charts where you want them. They stay there once this panel is closed.	Arrastre los gráficos anclados adonde quiera. Se quedan ahí al cerrar este panel.
 Dri&ves	&Unidades
 Drive	Unidad
 Drives that I plug in la&ter	Unidades que conecte &más tarde
+Drop to send to your home folder	Suelte para enviar a su carpeta personal
+Drop to send to {}	Suelte para enviar a {}
 Duplicate	Duplicar
 Duration	Duración
 Edit...	Editar...
@@ -159,12 +165,14 @@ F11 to leave full screen	F11 para salir de la pantalla completa
 File of servers	Archivo de servidores
 File “{}”	Archivo «{}»
 Files	Archivos
+Files (Ctrl+Shift+E)	Archivos (Ctrl+Mayús+E)
 First connection to this server. Is it the right one?	Primera conexión a este servidor. ¿Es el correcto?
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Las carpetas se convierten en etiquetas. Las contraseñas no se importan, y las unidades, los puertos y el micrófono quedan sin compartir.
 Follow the log	Seguir el registro
 From my servers...	De mis servidores...
 Front desk	Recepción
 Full Screen	Pantalla completa
+GB	GB
 Gateway:	Puerta de enlace:
 General	General
 GitHub could not be reached. Check your Internet connection.	No se pudo acceder a GitHub. Compruebe su conexión a Internet.
@@ -180,6 +188,7 @@ High Color (15 bit)	Color de alta densidad (15 bits)
 High Color (16 bit)	Color de alta densidad (16 bits)
 High-speed broadband (2 Mbps - 10 Mbps)	Banda ancha rápida (2 Mbps - 10 Mbps)
 Highest Quality (32 bit)	Máxima calidad (32 bits)
+Home folder	Carpeta personal
 If server &authentication fails:	Si falla la au&tenticación del servidor:
 Import ({})	Importar ({})
 Import servers	Importar servidores
@@ -203,6 +212,7 @@ Last 60 seconds	Últimos 60 segundos
 Later	Más tarde
 Leave it empty to sign in another way.	Déjelo vacío para iniciar sesión de otra forma.
 Left out, without an address or for another protocol: {}	Omitidos, por no tener dirección o ser de otro protocolo: {}
+Left out: {} (links, special files).	Omitidos: {} (enlaces, archivos especiales).
 Lists of servers	Listas de servidores
 Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Listas de servidores (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
 Lists the monitors of this computer and their identifiers.	Enumera los monitores de este equipo y sus identificadores.
@@ -234,6 +244,7 @@ No settings folder.	No hay carpeta de configuración.
 No thanks	No, gracias
 None specified	Ninguno especificado
 Not found	No encontrado
+Not found on the server.	No se encuentra en el servidor.
 Not supported. Choose the gateway in the Advanced tab or in an .rdp file.	No se admite. Elija la puerta de enlace en la pestaña Avanzado o en un archivo .rdp.
 Nothing was imported.	No se importó nada.
 On the remote computer	En el equipo remoto
@@ -244,9 +255,12 @@ Opacity:	Opacidad:
 Open	Abrir
 Open .&rdp files...	Asociar .&rdp...
 Open another session	Abrir otra sesión
+Open the folder	Abrir la carpeta
+Opening...	Abriendo...
 Opens the given .rdp file for editing.	Abre el archivo .rdp indicado para modificarlo.
 Opens with RUSTY-RDC only.	Se abre solo con RUSTY-RDC.
 Other computer...	Otro equipo...
+Parent folder	Carpeta superior
 Password	Contraseña
 Paste	Pegar
 Paste {} line(s)? Each of them may run at once.	¿Pegar {} línea(s)? Cada una puede ejecutarse de inmediato.
@@ -280,6 +294,7 @@ Reconnect	Volver a conectar
 Reconnecting...	Reconectando...
 Reconnections	Reconexiones
 Record &from this computer	&Grabar desde este equipo
+Refresh	Actualizar
 Remote Desktop	Conexión a
 Remote Desktop Connection	Conexión a Escritorio remoto
 Remote Desktop Connection Usage	Uso de Conexión a Escritorio remoto
@@ -296,6 +311,7 @@ Remote desktop (&RDP)	Escritorio remoto (&RDP)
 Remove from favourites	Quitar de favoritos
 Remove from the dock	Quitar del dock
 Remove from the split screen	Quitar de la pantalla dividida
+Replace	Reemplazar
 Restart	Reiniciar
 Restart the remote PC...	Reiniciar el PC remoto...
 Restart the server...	Reiniciar el servidor...
@@ -327,8 +343,12 @@ Saved credentials will be used to connect to this computer. You can [edit] or [d
 Saved password	Contraseña guardada
 Saved server	Servidor guardado
 Select &all	Seleccionar &todo
+Send files	Enviar archivos
+Send...	Enviar...
+Sending {}	Enviando {}
 Sent	Enviado
 Sent again:	Reenviado:
+Sent: {} file(s).	Enviados: {} archivo(s).
 Separate windows	Ventanas separadas
 Server authentication	Autenticación del servidor
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	La autenticación del servidor comprueba que se está conectando al equipo remoto deseado. El nivel de comprobación necesario para conectarse lo determina la directiva de seguridad del sistema.
@@ -361,6 +381,7 @@ Stats for nerds	Datos para nerds
 Style of the interface for this run.	Estilo de la interfaz para esta ejecución.
 Style:	Estilo:
 System information	Información del sistema
+TB	TB
 TCP delay	Retardo TCP
 TCP throughput	Tráfico TCP
 Take this chart off the screen	Quitar este gráfico de la pantalla
@@ -368,6 +389,7 @@ Task Manager	Administrador de tareas
 Terminal	Terminal
 Terminal (SS&H)	Terminal (SS&H)
 The .rdp file to use for the connection.	Archivo .rdp que se usará para la conexión.
+The Downloads folder cannot be found.	No se encuentra la carpeta Descargas.
 The Remote Desktop Gateway server name is blank. Enter a valid server name.	El nombre del servidor de puerta de enlace de Escritorio remoto está en blanco. Escriba un nombre de servidor válido.
 The address of this SSH server is not valid: {}	La dirección de este servidor SSH no es válida: {}
 The author of this connection file is unknown. Connect only if you know where it comes from.	Se desconoce el autor de este archivo de conexión. Conéctese solo si sabe de dónde procede.
@@ -397,6 +419,7 @@ The same as /multimon in RUSTY-RDC.	Igual que /multimon en RUSTY-RDC.
 The security certificate could not be authenticated. It may be unsafe to proceed.	No se pudo autenticar el certificado de seguridad. Puede que no sea seguro continuar.
 The server could not be deleted.	No se pudo eliminar el servidor.
 The server could not be saved.	No se pudo guardar el servidor.
+The server denies access.	El servidor deniega el acceso.
 The server may have been installed again. But somebody may also pretend to be it and read your password. If in doubt, answer No and ask its administrator.	Puede que el servidor se haya reinstalado. Pero también puede que alguien se haga pasar por él y lea su contraseña. En caso de duda, responda No y pregunte a su administrador.
 The server “{host}” accepts none of the keys of this computer.	El servidor “{host}” no acepta ninguna de las claves de este equipo.
 The server “{host}” and RUSTY-RDC do not understand each other. The server may be too old.	El servidor «{host}» y RUSTY-RDC no se entienden. Puede que el servidor sea demasiado antiguo.
@@ -414,13 +437,16 @@ There is no other saved server to add to this file.	No hay más servidores guard
 These credentials will be used to connect to {host}.	Estas credenciales se usarán para conectarse a {host}.
 This computer, for Windows (.rdp)	Este equipo, para Windows (.rdp)
 This connection file cannot be opened.	No se puede abrir este archivo de conexión.
+This folder is empty. Drop files here.	Esta carpeta está vacía. Suelte archivos aquí.
 This is a demonstration: nothing is saved and no connection is made.	Esto es una demostración: no se guarda nada ni se establece ninguna conexión.
 This passphrase does not open the key.	Esta frase de contraseña no abre la clave.
 This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	No se puede usar esta imagen. Elija un archivo PNG, JPG o ICO de 8 MB como máximo.
+This server does not offer file transfer (SFTP).	Este servidor no ofrece transferencia de archivos (SFTP).
 This server, with its look (.rrdp)	Este servidor, con su aspecto (.rrdp)
 This session uses several monitors. Bring it back to one for the split screen.	Esta sesión usa varios monitores. Redúzcala a uno para la pantalla dividida.
 This system takes care of the program. To remove it: sudo apt remove rusty-rdc	El sistema administra este programa. Para quitarlo: sudo apt remove rusty-rdc
 Tick the computers to put in the file. The passwords are never in it.	Marque los equipos que desea incluir en el archivo. Las contraseñas nunca se incluyen.
+Transfer cancelled.	Transferencia cancelada.
 Transport	Transporte
 True Color (24 bit)	Color verdadero (24 bits)
 Turn on those that start with the .rrdp. The others wait for a click in the dock.	Active los que se inician con el .rrdp. Los demás esperan un clic en el dock.
@@ -497,4 +523,6 @@ the whole file is encrypted. Save it again in mRemoteNG without full file encryp
 this is not a list of servers we know.	no es una lista de servidores conocida.
 {} (copy)	{} (copia)
 {} asks:	{} pregunta:
+“{}” and {n} more exist already. Replace them?	«{}» y {n} más ya existen. ¿Reemplazarlos?
 “{}” does not wait for a command: a program such as an editor fills the terminal, or the connection is lost. Quit it or reconnect, then try again.	«{}» no espera un comando: un programa, como un editor, ocupa el terminal, o se perdió la conexión. Ciérrelo o vuelva a conectarse e inténtelo de nuevo.
+“{}” exists already. Replace it?	«{}» ya existe. ¿Reemplazarlo?

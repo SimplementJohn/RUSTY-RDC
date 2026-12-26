@@ -257,8 +257,9 @@ fn the_menu_of_a_session_reaches_its_computer(cx: &mut TestAppContext) {
         (5, Menu::Windows),
         (8, Menu::Windows),
         (3, shell),
-        (7, shell),
+        (4, shell),
         (8, shell),
+        (9, shell),
     ] {
         dock.update(cx, |dock, cx| {
             dock.set_panel(
@@ -276,7 +277,14 @@ fn the_menu_of_a_session_reaches_its_computer(cx: &mut TestAppContext) {
     }
     assert_eq!(
         *events.borrow(),
-        ["Lock 1", "ShutDown 1", "Reconnect 1", "Update 1", "Restart 1"]
+        [
+            "Lock 1",
+            "ShutDown 1",
+            "Reconnect 1",
+            "Files 1",
+            "Update 1",
+            "Restart 1"
+        ]
     );
 }
 

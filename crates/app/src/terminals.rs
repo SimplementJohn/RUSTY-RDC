@@ -523,6 +523,15 @@ impl Client {
                     _ = this.update(cx, |this, cx| this.find_shell_sign_in(shell, None, cx));
                 }
             }),
+            files: Rc::new({
+                let shell = Rc::downgrade(shell);
+                move |_| {
+                    let shell = shell.upgrade()?;
+                    let opening = shell.session.borrow().as_ref()?.files();
+                    Some(Box::pin(opening) as _)
+                }
+            }),
+            downloads: Rc::new(win::process::downloads),
             measure: Rc::new({
                 let shell = Rc::downgrade(shell);
                 move |every, _| {
@@ -691,6 +700,8 @@ impl Client {
             show: None,
             reconnect: Rc::new(|_| {}),
             measure: Rc::new(|_, _| {}),
+            files: Rc::new(|_| None),
+            downloads: Rc::new(|| None),
         };
         terminal::open(terminal, options, Box::new(|cx| cx.quit()), cx);
     }

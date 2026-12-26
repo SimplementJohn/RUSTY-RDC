@@ -1,6 +1,7 @@
 //! The window of a terminal: text, keyboard, mouse, search, full screen. It stays open when the connection is lost.
 
 mod draw;
+mod files;
 mod ink;
 mod overlay;
 mod preview;
@@ -8,10 +9,10 @@ mod search;
 mod stats;
 mod view;
 
-use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
+use std::{cell::Cell, path::PathBuf, pin::Pin, rc::Rc, sync::Arc, time::Duration};
 
 use gpui_kit::*;
-use ssh::{Event, Failure, Terminal};
+use ssh::{Event, Failure, FileError, Files, Terminal};
 use ui_kit::{part::Part, tile::Face};
 use win::monitors::Monitor;
 
@@ -28,6 +29,9 @@ pub type Switch = Rc<dyn Fn(usize, &mut App)>;
 
 /// How long between two measures. `None`: no more of them.
 pub type SetPace = Rc<dyn Fn(Option<Duration>, &mut App)>;
+
+/// `None` without a connection.
+pub type OpenFiles = Rc<dyn Fn(&App) -> Option<Pin<Box<dyn Future<Output = Result<Files, FileError>>>>>>;
 
 /// From a task: GPUI is not updating.
 pub type Show = Rc<dyn Fn(isize)>;
@@ -49,6 +53,10 @@ pub struct Options {
     pub reconnect: Rc<dyn Fn(&mut App)>,
     /// How often to send `Measured` from now on, also after a new connection.
     pub measure: SetPace,
+    /// The way to the files of the server.
+    pub files: OpenFiles,
+    /// Where they arrive on this computer.
+    pub downloads: Rc<dyn Fn() -> Option<PathBuf>>,
 }
 
 /// What is at the other end of the window.
@@ -179,6 +187,11 @@ impl TerminalHandle {
     #[must_use]
     pub fn run(&self, command: &str, cx: &mut App) -> bool {
         self.view.update(cx, |view, cx| view.run(command, cx))
+    }
+
+    /// The files of the server, beside the text.
+    pub fn show_files(&self, cx: &mut App) {
+        self.view.update(cx, |view, cx| view.open_files(cx));
     }
 
     /// A new connection in the same window, in place of the one that is there or was lost.

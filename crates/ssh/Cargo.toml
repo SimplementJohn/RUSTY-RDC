@@ -12,6 +12,7 @@ doctest = false
 alacritty_terminal.workspace = true
 log.workspace = true
 russh.workspace = true
+russh-sftp.workspace = true
 tokio.workspace = true
 zeroize.workspace = true
 

@@ -1,6 +1,7 @@
 //! A small RDP server for the tests, and one for SSH in [`ssh`], bound to 127.0.0.1, with a made-up account.
 
 mod desktop;
+mod files;
 pub mod ssh;
 
 use std::net::SocketAddr;
