@@ -313,8 +313,27 @@ impl View {
         matches!(self.link, Link::Connected)
     }
 
+    pub fn run(&mut self, command: &str, cx: &mut Context<Self>) -> bool {
+        // To the end of the line, then away with it: half a command in front would make another one.
+        const CLEAR: &str = "\x05\x15";
+        // The last one may not be drawn yet, for a terminal that nobody saw.
+        self.terminal.read(&mut self.screen);
+        cx.notify();
+        let can = self.is_connected() && self.pasting.is_none() && !self.screen.is_alternate();
+        if can {
+            self.terminal.input(format!("{CLEAR}{command}\r"));
+        }
+        can
+    }
+
     fn reconnect(&mut self, cx: &mut Context<Self>) {
         if matches!(self.link, Link::Lost(_)) {
+            self.connect_again(cx);
+        }
+    }
+
+    pub fn connect_again(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.link, Link::Connecting) {
             self.set_link(Link::Connecting, cx);
             let reconnect = self.options.reconnect.clone();
             cx.defer(move |cx| reconnect(cx));

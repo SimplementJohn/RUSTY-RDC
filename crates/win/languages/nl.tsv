@@ -160,6 +160,7 @@ File “{}”	Bestand '{}'
 Files	Bestanden
 First connection to this server. Is it the right one?	Eerste verbinding met deze server. Is het de juiste?
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Mappen worden labels. Wachtwoorden worden niet overgenomen, en stations, poorten en de microfoon worden niet gedeeld.
+Follow the log	Logboek volgen
 From my servers...	Uit mijn servers...
 Front desk	Receptie
 Full Screen	Volledig scherm
@@ -258,6 +259,7 @@ Play on &remote computer	Op &externe computer afspelen
 Port:	Poort:
 Prin&ters	&Printers
 Private key &file:	Bestand met &privésleutel:
+Processes	Processen
 Prompts you for your credentials when you connect.	Vraagt om uw referenties wanneer u verbinding maakt.
 R&econnect if the connection is dropped	Opnieu&w verbinden als de verbinding wegvalt
 RD Gateway Server Settings	Instellingen voor RD-gatewayserver
@@ -294,6 +296,7 @@ Remove from favourites	Uit favorieten halen
 Remove from the dock	Uit dock halen
 Restart	Herstarten
 Restart the remote PC...	Externe pc herstarten...
+Restart the server...	Server opnieuw opstarten...
 Restart “{}”?\n\nEverybody connected to this computer will be disconnected.	“{}” opnieuw opstarten?\n\nDe verbinding van iedereen op deze computer wordt verbroken.
 Restore Down	Verkleinen
 Round-trip time:	Retourtijd:
@@ -339,6 +342,7 @@ Show &details	&Details weergeven
 Shows the interface with made-up data.	Toont de interface met verzonnen gegevens.
 Shows this help.	Geeft deze Help weer.
 Shut down the remote PC...	Externe pc afsluiten...
+Shut down the server...	Server afsluiten...
 Shut down “{}”?\n\nEverybody connected will be disconnected. RUSTY-RDC cannot turn this computer on again: somebody will have to do it there.	“{}” afsluiten?\n\nDe verbinding van iedereen wordt verbroken. RUSTY-RDC kan deze computer niet weer aanzetten: iemand moet dat ter plaatse doen.
 Small	Klein
 Smart card or Windows Hello for Business	Smartcard of Windows Hello voor Bedrijven
@@ -351,6 +355,7 @@ Starts when the file opens	Start bij het openen van het bestand
 Stats for nerds	Nerdstatistieken
 Style of the interface for this run.	Stijl van de interface voor deze keer.
 Style:	Stijl:
+System information	Systeeminformatie
 TCP delay	TCP-vertraging
 TCP throughput	TCP-doorvoer
 Take this chart off the screen	Deze grafiek van het scherm halen
@@ -414,6 +419,7 @@ Turn on those that start with the .rrdp. The others wait for a click in the dock
 Unknown or incomplete option: {}	Onbekende of onvolledige optie: {}
 Unpin the bar	Balk losmaken
 Up to {} servers in one file (.rrdp)	Tot {} servers in één bestand (.rrdp)
+Update the packages	Pakketten bijwerken
 Updates	Updates
 Updates have not been checked yet.	Er is nog niet naar updates gezocht.
 Use a web account to sign in to the remote computer	Een webaccount gebruiken om aan te melden bij de externe computer
@@ -482,3 +488,4 @@ the whole file is encrypted. Save it again in mRemoteNG without full file encryp
 this is not a list of servers we know.	dit is geen bekende serverlijst.
 {} (copy)	{} (kopie)
 {} asks:	{} vraagt:
+“{}” does not wait for a command: a program such as an editor fills the terminal, or the connection is lost. Quit it or reconnect, then try again.	“{}” wacht niet op een opdracht: een programma zoals een editor vult de terminal, of de verbinding is verbroken. Sluit het af of maak opnieuw verbinding en probeer het dan nog eens.

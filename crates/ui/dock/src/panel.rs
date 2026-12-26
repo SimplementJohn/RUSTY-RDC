@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gpui_kit::*;
 use ui_kit::{i18n::tr, theme};
 
-use crate::{Button, Dock, DockEvent, Remote, button_hint, geometry::Area};
+use crate::{Button, Dock, DockEvent, Item, Remote, button_hint, geometry::Area};
 
 const ROW: f32 = 34.;
 const PAD: f32 = 6.;
@@ -19,16 +19,119 @@ pub(crate) enum Panel {
         id: u64,
         picture: Option<Arc<RenderImage>>,
     },
-    /// `open`: with a session, not only a place in the group.
     Menu {
         id: u64,
-        open: bool,
-        /// The remote computer is a Windows that listens.
-        windows: bool,
+        menu: Menu,
     },
     /// The saved servers, and any other computer.
     Servers,
     Hint(Button),
+}
+
+/// What a session offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Menu {
+    /// Only a place in the group.
+    Closed,
+    /// Nobody listens there.
+    Lost,
+    /// A remote desktop.
+    Windows,
+    /// A terminal, also one that lost its connection.
+    Shell { connected: bool },
+}
+
+type Line = (&'static str, &'static str, fn(u64) -> DockEvent);
+
+impl Menu {
+    pub fn of(item: &Item) -> Self {
+        match (item.open, item.ssh, item.connected) {
+            (false, ..) => Self::Closed,
+            (true, true, connected) => Self::Shell { connected },
+            (true, false, true) => Self::Windows,
+            (true, false, false) => Self::Lost,
+        }
+    }
+
+    /// A symbol, a text, and what a click asks for.
+    fn lines(self) -> Vec<Line> {
+        if self == Self::Closed {
+            return vec![
+                ("\u{e7b5}", tr("Connexion", "Connect"), DockEvent::Activate),
+                (
+                    "\u{e8bb}",
+                    tr("Retirer du dock", "Remove from the dock"),
+                    DockEvent::Close,
+                ),
+            ];
+        }
+        let mut lines: Vec<Line> = vec![
+            ("\u{e7b5}", tr("Afficher", "Show"), DockEvent::Activate),
+            ("\u{e921}", tr("Réduire", "Minimize"), DockEvent::Minimize),
+            ("\u{e8bb}", tr("Déconnecter", "Disconnect"), DockEvent::Close),
+        ];
+        match self {
+            Self::Closed | Self::Lost => {}
+            Self::Windows => lines.extend::<[Line; 6]>([
+                ("\u{e9d9}", tr("Gestionnaire des tâches", "Task Manager"), |id| {
+                    DockEvent::Remote(id, Remote::TaskManager)
+                }),
+                ("\u{e92e}", tr("Ctrl+Alt+Suppr", "Ctrl+Alt+Del"), |id| {
+                    DockEvent::Remote(id, Remote::CtrlAltDel)
+                }),
+                ("\u{e72e}", tr("Verrouiller", "Lock"), |id| {
+                    DockEvent::Remote(id, Remote::Lock)
+                }),
+                ("\u{e7f4}", tr("Passer à 60 images/s...", "Go to 60 fps..."), |id| {
+                    DockEvent::Remote(id, Remote::Smooth)
+                }),
+                (
+                    "\u{e777}",
+                    tr("Redémarrer le PC distant...", "Restart the remote PC..."),
+                    |id| DockEvent::Remote(id, Remote::Restart),
+                ),
+                (
+                    "\u{e7e8}",
+                    tr("Éteindre le PC distant...", "Shut down the remote PC..."),
+                    |id| DockEvent::Remote(id, Remote::ShutDown),
+                ),
+            ]),
+            Self::Shell { connected } => {
+                lines.push(("\u{e72c}", tr("Reconnecter", "Reconnect"), |id| {
+                    DockEvent::Remote(id, Remote::Reconnect)
+                }));
+                if connected {
+                    lines.extend::<[Line; 6]>([
+                        ("\u{e946}", tr("Infos système", "System information"), |id| {
+                            DockEvent::Remote(id, Remote::Information)
+                        }),
+                        ("\u{e9d9}", tr("Processus", "Processes"), |id| {
+                            DockEvent::Remote(id, Remote::Processes)
+                        }),
+                        ("\u{e8a5}", tr("Suivre le journal", "Follow the log"), |id| {
+                            DockEvent::Remote(id, Remote::Log)
+                        }),
+                        (
+                            "\u{e896}",
+                            tr("Mettre à jour les paquets", "Update the packages"),
+                            |id| DockEvent::Remote(id, Remote::Update),
+                        ),
+                        (
+                            "\u{e777}",
+                            tr("Redémarrer le serveur...", "Restart the server..."),
+                            |id| DockEvent::Remote(id, Remote::Restart),
+                        ),
+                        (
+                            "\u{e7e8}",
+                            tr("Éteindre le serveur...", "Shut down the server..."),
+                            |id| DockEvent::Remote(id, Remote::ShutDown),
+                        ),
+                    ]);
+                }
+            }
+        }
+        lines
+    }
 }
 
 impl Panel {
@@ -55,14 +158,7 @@ impl Panel {
     pub fn height(&self, servers: usize) -> f32 {
         match self {
             Self::Preview { picture, .. } => 2. * PAD + 38. + picture.as_ref().map_or(0., |_| PICTURE.1 + 6.),
-            Self::Menu { open, windows, .. } => {
-                let rows = match (open, windows) {
-                    (false, _) => 2.,
-                    (true, false) => 3.,
-                    (true, true) => 9.,
-                };
-                2. * PAD + rows * ROW
-            }
+            Self::Menu { menu, .. } => 2. * PAD + menu.lines().len() as f32 * ROW,
             Self::Servers => 2. * PAD + (servers.min(MOST) + 1) as f32 * ROW,
             Self::Hint(_) => 32.,
         }
@@ -133,81 +229,19 @@ impl Dock {
                 });
                 vec![div().child(texts).children(picture).into_any_element()]
             }
-            Panel::Menu { id, open, windows } => {
+            Panel::Menu { id, menu } => {
                 let id = *id;
-                let action = |place: usize, code, text, event: fn(u64) -> DockEvent, cx: &mut Context<Self>| {
-                    row(("action", place), glyph(code), text)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.set_panel(None, cx);
-                            cx.emit(event(id));
-                        }))
-                        .into_any_element()
-                };
-                if !open {
-                    vec![
-                        action(0, "\u{e7b5}", tr("Connexion", "Connect"), DockEvent::Activate, cx),
-                        action(
-                            1,
-                            "\u{e8bb}",
-                            tr("Retirer du dock", "Remove from the dock"),
-                            DockEvent::Close,
-                            cx,
-                        ),
-                    ]
-                } else {
-                    let mut rows = vec![
-                        action(0, "\u{e7b5}", tr("Afficher", "Show"), DockEvent::Activate, cx),
-                        action(1, "\u{e921}", tr("Réduire", "Minimize"), DockEvent::Minimize, cx),
-                        action(2, "\u{e8bb}", tr("Déconnecter", "Disconnect"), DockEvent::Close, cx),
-                    ];
-                    if *windows {
-                        rows.extend([
-                            action(
-                                3,
-                                "\u{e9d9}",
-                                tr("Gestionnaire des tâches", "Task Manager"),
-                                |id| DockEvent::Remote(id, Remote::TaskManager),
-                                cx,
-                            ),
-                            action(
-                                4,
-                                "\u{e92e}",
-                                tr("Ctrl+Alt+Suppr", "Ctrl+Alt+Del"),
-                                |id| DockEvent::Remote(id, Remote::CtrlAltDel),
-                                cx,
-                            ),
-                            action(
-                                5,
-                                "\u{e72e}",
-                                tr("Verrouiller", "Lock"),
-                                |id| DockEvent::Remote(id, Remote::Lock),
-                                cx,
-                            ),
-                            action(
-                                6,
-                                "\u{e7f4}",
-                                tr("Passer à 60 images/s...", "Go to 60 fps..."),
-                                |id| DockEvent::Remote(id, Remote::Smooth),
-                                cx,
-                            ),
-                            action(
-                                7,
-                                "\u{e777}",
-                                tr("Redémarrer le PC distant...", "Restart the remote PC..."),
-                                |id| DockEvent::Remote(id, Remote::Restart),
-                                cx,
-                            ),
-                            action(
-                                8,
-                                "\u{e7e8}",
-                                tr("Éteindre le PC distant...", "Shut down the remote PC..."),
-                                |id| DockEvent::Remote(id, Remote::ShutDown),
-                                cx,
-                            ),
-                        ]);
-                    }
-                    rows
-                }
+                let lines = menu.lines().into_iter().enumerate();
+                lines
+                    .map(|(place, (code, text, event))| {
+                        row(("action", place), glyph(code), text)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.set_panel(None, cx);
+                                cx.emit(event(id));
+                            }))
+                            .into_any_element()
+                    })
+                    .collect()
             }
             Panel::Servers => {
                 let rows: Vec<_> = self

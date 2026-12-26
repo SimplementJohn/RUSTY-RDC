@@ -158,6 +158,18 @@ impl TerminalHandle {
         self.view.update(cx, |view, _| view.tiles = tiles);
     }
 
+    /// Types a command and Enter, in place of what waits on the line. Not while a program such as an editor, or a
+    /// question, would get it: returns whether it was typed.
+    #[must_use]
+    pub fn run(&self, command: &str, cx: &mut App) -> bool {
+        self.view.update(cx, |view, cx| view.run(command, cx))
+    }
+
+    /// A new connection in the same window, in place of the one that is there or was lost.
+    pub fn reconnect(&self, cx: &mut App) {
+        self.view.update(cx, |view, cx| view.connect_again(cx));
+    }
+
     pub fn set_title(&self, title: SharedString, cx: &mut App) {
         self.view.update(cx, |view, cx| view.set_title(title, cx));
     }

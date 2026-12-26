@@ -160,6 +160,7 @@ File “{}”	Datei „{}“
 Files	Dateien
 First connection to this server. Is it the right one?	Erste Verbindung mit diesem Server. Ist es der richtige?
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Ordner werden zu Tags. Kennwörter werden nicht übernommen, und Laufwerke, Anschlüsse und das Mikrofon werden nicht freigegeben.
+Follow the log	Protokoll verfolgen
 From my servers...	Aus meinen Servern...
 Front desk	Empfang
 Full Screen	Vollbild
@@ -258,6 +259,7 @@ Play on &remote computer	Auf &Remotecomputer wiedergeben
 Port:	Port:
 Prin&ters	&Drucker
 Private key &file:	Datei des privaten &Schlüssels:
+Processes	Prozesse
 Prompts you for your credentials when you connect.	Fragt beim Verbinden nach Ihren Anmeldeinformationen.
 R&econnect if the connection is dropped	Bei Ver&bindungsabbruch erneut verbinden
 RD Gateway Server Settings	RD-Gatewayservereinstellungen
@@ -294,6 +296,7 @@ Remove from favourites	Aus Favoriten entfernen
 Remove from the dock	Aus Dock entfernen
 Restart	Neu starten
 Restart the remote PC...	Remote-PC neu starten...
+Restart the server...	Server neu starten...
 Restart “{}”?\n\nEverybody connected to this computer will be disconnected.	„{}“ neu starten?\n\nAlle mit diesem Computer verbundenen Personen werden getrennt.
 Restore Down	Verkleinern
 Round-trip time:	Roundtripzeit:
@@ -339,6 +342,7 @@ Show &details	&Details einblenden
 Shows the interface with made-up data.	Zeigt die Oberfläche mit erfundenen Daten.
 Shows this help.	Zeigt diese Hilfe an.
 Shut down the remote PC...	Remote-PC ausschalten...
+Shut down the server...	Server herunterfahren...
 Shut down “{}”?\n\nEverybody connected will be disconnected. RUSTY-RDC cannot turn this computer on again: somebody will have to do it there.	„{}“ herunterfahren?\n\nAlle verbundenen Personen werden getrennt. RUSTY-RDC kann diesen Computer nicht wieder einschalten: Jemand muss das vor Ort tun.
 Small	Klein
 Smart card or Windows Hello for Business	Smartcard oder Windows Hello for Business
@@ -351,6 +355,7 @@ Starts when the file opens	Startet beim Öffnen der Datei
 Stats for nerds	Statistik für Nerds
 Style of the interface for this run.	Stil der Oberfläche für diesen Start.
 Style:	Stil:
+System information	Systeminformationen
 TCP delay	TCP-Latenz
 TCP throughput	TCP-Durchsatz
 Take this chart off the screen	Dieses Diagramm ausblenden
@@ -414,6 +419,7 @@ Turn on those that start with the .rrdp. The others wait for a click in the dock
 Unknown or incomplete option: {}	Unbekannte oder unvollständige Option: {}
 Unpin the bar	Leiste lösen
 Up to {} servers in one file (.rrdp)	Bis zu {} Server in einer Datei (.rrdp)
+Update the packages	Pakete aktualisieren
 Updates	Updates
 Updates have not been checked yet.	Es wurde noch nicht nach Updates gesucht.
 Use a web account to sign in to the remote computer	Webkonto für die Anmeldung beim Remotecomputer verwenden
@@ -482,3 +488,4 @@ the whole file is encrypted. Save it again in mRemoteNG without full file encryp
 this is not a list of servers we know.	dies ist keine bekannte Serverliste.
 {} (copy)	{} (Kopie)
 {} asks:	{} fragt:
+“{}” does not wait for a command: a program such as an editor fills the terminal, or the connection is lost. Quit it or reconnect, then try again.	„{}“ wartet nicht auf einen Befehl: Ein Programm wie ein Editor füllt das Terminal, oder die Verbindung ist unterbrochen. Beenden Sie es oder verbinden Sie sich neu, und versuchen Sie es dann erneut.

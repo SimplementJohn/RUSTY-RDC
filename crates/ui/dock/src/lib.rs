@@ -22,7 +22,7 @@ use win::{monitors::Monitor, overlay};
 use geometry::{Area, BUTTON, DOCK, GRIP, Geometry, PAD, WINDOW, wave};
 pub use geometry::{Place, Side};
 use motion::Motion;
-use panel::Panel;
+use panel::{Menu, Panel};
 
 const SLIDE: Duration = Duration::from_millis(220);
 /// Between the mouse leaving and the dock.
@@ -69,6 +69,13 @@ pub enum Remote {
     Smooth,
     Restart,
     ShutDown,
+    /// Of a terminal only, as those below.
+    Reconnect,
+    Information,
+    Processes,
+    Log,
+    /// Of the installed packages.
+    Update,
 }
 
 pub enum DockEvent {
@@ -768,7 +775,7 @@ impl Dock {
                 .border_2()
                 .border_color(theme::dock())
                 .bg(theme::session_dot(item.connected));
-            let (open, windows) = (item.open, item.open && item.connected && !item.ssh);
+            let menu = Menu::of(item);
             let tile = div()
                 .id(("session", id as usize))
                 .absolute()
@@ -794,7 +801,7 @@ impl Dock {
                 .on_mouse_down(
                     MouseButton::Right,
                     cx.listener(move |this, _, _, cx| {
-                        this.set_panel(Some(Panel::Menu { id, open, windows }), cx);
+                        this.set_panel(Some(Panel::Menu { id, menu }), cx);
                     }),
                 )
                 .into_any_element();
