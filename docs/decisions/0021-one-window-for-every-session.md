@@ -15,7 +15,7 @@ Each session had a window of its own, and the dock was at the edge of the main m
 - Each session keeps a real window; only one is visible. The next one takes its place, its size and its full screen, then the former one is hidden. One GPUI window with both views would mean writing both again, for the same result on the screen.
 - A new session opens where the shared window is, also in full screen, whatever its own settings say. A session over several monitors keeps its own windows.
 - When the session on the screen ends, the next one in the order of the dock takes its place.
-- By default the dock is at the edge of the session in front, and follows its window. It shows only while a session is in front.
+- By default the dock is at the edge of the session in front, and follows its window. It shows while a session is in front, and while the mouse is on one that can be seen, also when the user works in another program. The keyboard stays where it is.
 - Another button puts it back at the edge of the main monitor. There it stays as long as a session is open, also over other programs: it is the way back to the sessions. This replaces the rule of ADR 0011.
 - Both choices are preferences of the program.
 - The cursor of a terminal blinks slowly while what is typed reaches the server, and stays whole during typing. Not when Windows is told that carets do not blink.
@@ -23,5 +23,7 @@ Each session had a window of its own, and the dock was at the edge of the main m
 ## Consequences
 
 - A hidden session keeps its connection and draws nothing. A remote desktop learns the new size of the window when it is shown again.
+- The size and the place are the same for every session, also after full screen: one that was hidden in full screen learns them when it comes back.
+- Nothing tells when the mouse comes over a window that is not in front: it is looked for eight times a second while a session is open.
 - The dock follows a window that is dragged one step behind.
 - Two sessions side by side need separate windows.

@@ -555,8 +555,25 @@ pub fn replace(hwnd: isize, look: Look, maximizes: bool, old: isize) {
     let is_there = was_maximized && window_rect(window).is_some_and(|rect| filled(rect) == look.rect);
     match (look.fullscreen, look.maximized) {
         (Some(bounds), _) => {
-            if fullscreen_state(hwnd).is_none() {
-                put(window, look.rect);
+            match fullscreen_state(hwnd) {
+                None => put(window, look.rect),
+                // Hidden in full screen, it does not know where the window went since.
+                Some(state) => {
+                    let placement = WINDOWPLACEMENT {
+                        showCmd: SW_SHOWNORMAL.0 as u32,
+                        rcNormalPosition: look.rect,
+                        ..state.placement
+                    };
+                    let rect = look.rect;
+                    set_fullscreen_state(
+                        hwnd,
+                        Some(Fullscreen {
+                            placement,
+                            rect,
+                            ..state
+                        }),
+                    );
+                }
             }
             enter_fullscreen(hwnd, bounds);
         }
@@ -826,6 +843,32 @@ mod tests {
         replace(second.hwnd(), look(first.hwnd()).unwrap(), true, first.hwnd());
         assert!(fullscreen_state(second.hwnd()).is_none());
         assert_eq!(window_rect(new).unwrap(), place);
+    }
+
+    #[test]
+    fn a_window_left_in_full_screen_goes_back_to_the_place_of_the_other() {
+        let (first, second) = (
+            TestWindow::new(WS_OVERLAPPEDWINDOW),
+            TestWindow::new(WS_OVERLAPPEDWINDOW),
+        );
+        let bounds = (0, 0, 800, 600);
+        let [before, now] = [(700, 500), (560, 430)].map(|(right, bottom)| RECT {
+            left: 60,
+            top: 70,
+            right,
+            bottom,
+        });
+        put(handle(first.hwnd()), before);
+        enter_fullscreen(first.hwnd(), bounds);
+        replace(second.hwnd(), look(first.hwnd()).unwrap(), true, first.hwnd());
+        // Hidden in full screen, the first one knows nothing of the new size.
+        leave_fullscreen(second.hwnd());
+        put(handle(second.hwnd()), now);
+        enter_fullscreen(second.hwnd(), bounds);
+        replace(first.hwnd(), look(second.hwnd()).unwrap(), true, second.hwnd());
+        assert_eq!(client_size(handle(first.hwnd())), Some((800, 600)));
+        leave_fullscreen(first.hwnd());
+        assert_eq!(window_rect(handle(first.hwnd())).unwrap(), now);
     }
 
     #[test]
