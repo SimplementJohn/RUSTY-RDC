@@ -227,7 +227,7 @@ fn the_menu_of_a_session_reaches_its_computer(cx: &mut TestAppContext) {
 fn the_wave_moves_in_every_style(cx: &mut TestAppContext) {
     use gpui_kit::AppContext as _;
     use ui_kit::theme::{Appearance, Style, set_appearance};
-    for style in [Style::Original, Style::Rusty] {
+    for style in [Style::Rewind, Style::Original, Style::Rusty] {
         set_appearance(Appearance {
             style,
             ..Appearance::DEFAULT

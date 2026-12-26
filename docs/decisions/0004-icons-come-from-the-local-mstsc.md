@@ -13,7 +13,7 @@ The windows of `mstsc` have an icon beside each group of options, and look wrong
 
 At run time, `crates/win` reads the icons from the `mstsc` files of the computer it runs on. If one is missing, a simple drawing of our own takes its place. No icon from Windows is in the repository, the `.exe` or a release.
 
-Since version 0.2, this is the original style only. The Mica and Rusty styles have icons of our own: dark tiles with drawings of [Lucide](https://lucide.dev) in orange, as SVG files in `crates/ui/ui-kit/assets/icons`.
+Since version 0.2, this is the "Original (Windows)" style only. The others have icons of our own: dark tiles with drawings of [Lucide](https://lucide.dev) in orange, as SVG files in `crates/ui/ui-kit/assets/icons`.
 
 ## Consequences
 

@@ -13,7 +13,7 @@ use crate::{
 };
 
 fn about_files() -> &'static str {
-    if theme::has_own_icons() {
+    if theme::is_rusty() {
         tr(
             "Enregistrez les paramètres actuels dans un fichier .rdp ou .rrdp, ou ouvrez une connexion enregistrée.",
             "Save the current settings to a .rdp or .rrdp file, or open a saved connection.",

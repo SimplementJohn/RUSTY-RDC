@@ -14,7 +14,7 @@ use crate::{
     layout::{place, x, y},
 };
 
-const STYLES: [Style; 2] = [Style::Original, Style::Rusty];
+const STYLES: [Style; 3] = [Style::Rewind, Style::Original, Style::Rusty];
 const MATERIALS: [Material; 4] = [Material::Mica, Material::MicaAlt, Material::Acrylic, Material::Solid];
 
 impl Launcher {
@@ -82,7 +82,7 @@ impl Launcher {
         let has_material = cfg!(windows) && current.style == Style::Rusty;
         let style = dropdown(
             "style",
-            vec!["Original (Windows)".into(), "Rusty".into()],
+            vec!["Original (Rewind)".into(), "Original (Windows)".into(), "Rusty".into()],
             STYLES.iter().position(|known| *known == current.style).unwrap_or(0),
             true,
             Self::change_look(cx, |look, index| look.style = STYLES[index]),
