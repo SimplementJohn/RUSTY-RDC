@@ -13,6 +13,7 @@ Each session had a window of its own, and the dock was at the edge of the main m
 
 - By default all sessions share one window on the screen, remote desktops and terminals alike. A button of the dock separates them, and brings them back.
 - Each session keeps a real window; only one is visible. The next one takes its place, its size and its full screen, then the former one is hidden. One GPUI window with both views would mean writing both again, for the same result on the screen.
+- The maximize button leads to full screen for both kinds. A terminal that was only maximized had a title bar, and took the full screen away from the remote desktop that came after it.
 - A new session opens where the shared window is, also in full screen, whatever its own settings say. A session over several monitors keeps its own windows.
 - When the session on the screen ends, the next one in the order of the dock takes its place.
 - By default the dock is at the edge of the session in front, and follows its window. It shows as long as that window is on the screen, also when the user works in another program. It then lies on the window of the session, so what covers one covers the other, and its wave stands still: nothing is drawn. A session in full screen only shows it while it is in front or under the mouse. On Linux that also goes for sessions in a window: the order of the windows belongs to the window manager.

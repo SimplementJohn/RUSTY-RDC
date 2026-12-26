@@ -45,9 +45,8 @@ impl Place {
         })
     }
 
-    /// `maximizes`: the window can be maximized. A remote desktop goes to full screen instead.
-    pub fn show(self, maximizes: bool) -> Rc<dyn Fn(isize)> {
-        Rc::new(move |hwnd| window::replace(hwnd, self.look, maximizes, self.old))
+    pub fn show(self) -> Rc<dyn Fn(isize)> {
+        Rc::new(move |hwnd| window::replace(hwnd, self.look, self.old))
     }
 }
 
@@ -123,7 +122,7 @@ impl Client {
             return handle.activate(other, from_below, show, cx);
         };
         handle.set_fullscreen(place.monitor, cx);
-        let show = Place { old, ..place }.show(handle.is_ssh());
+        let show = Place { old, ..place }.show();
         handle.activate(other, from_below, move |hwnd| show(hwnd), cx);
     }
 
@@ -145,27 +144,28 @@ impl Client {
         }
     }
 
-    /// A session went to full screen or back, or to other monitors.
-    pub(crate) fn arranged(&mut self, cx: &mut Context<Self>) {
-        self.settle(cx);
+    /// This session went to full screen or back, or to other monitors.
+    pub(crate) fn arranged(&mut self, id: u64, cx: &mut Context<Self>) {
+        // Not the one in front: while this one opens, that is still the one it replaces.
+        self.settle(Some(id), cx);
         self.cover(cx);
         self.show_dock(cx);
     }
 
     /// One that left the other monitors shares the window again, and one that went there no longer does.
-    fn settle(&mut self, cx: &mut Context<Self>) {
+    fn settle(&mut self, id: Option<u64>, cx: &mut Context<Self>) {
         if self.sessions.separate {
             return;
         }
         if self.shown().is_some_and(|open| open.handle.spans(cx)) {
             self.sessions.shown = None;
         }
-        let active = self.sessions.active.and_then(|id| self.sessions.position(id));
-        let active = active.map(|index| &self.sessions.open[index]);
-        let Some(active) = active.filter(|open| !open.handle.spans(cx)) else {
+        let index = id.and_then(|id| self.sessions.position(id));
+        let open = index.map(|index| &self.sessions.open[index]);
+        let Some(open) = open.filter(|open| !open.handle.spans(cx)) else {
             return;
         };
-        self.sessions.shown = Some(active.id);
+        self.sessions.shown = Some(open.id);
         self.hide_others(cx);
     }
 
@@ -207,7 +207,7 @@ impl Client {
             self.sessions.shown = None;
         } else {
             self.sessions.separate = false;
-            self.settle(cx);
+            self.settle(self.sessions.active, cx);
             if self.sessions.shown.is_none() {
                 // None was in front, or one over several monitors.
                 let alone = |open: &&Open| !open.handle.spans(cx);

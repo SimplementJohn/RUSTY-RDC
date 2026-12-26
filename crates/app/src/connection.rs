@@ -401,7 +401,7 @@ impl Client {
             title: texts::session_title(&name).into(),
             settings,
             monitors,
-            show: place.map(|place| place.show(false)),
+            show: place.map(|place| place.show()),
             all_monitors: win::monitors::all,
             udp: self.uses_udp(),
             set_udp: self.udp_setter(cx),
@@ -414,7 +414,7 @@ impl Client {
             }),
             arranged: Rc::new({
                 let this = this.clone();
-                move |cx| _ = this.update(cx, |this, cx| this.arranged(cx))
+                move |cx| _ = this.update(cx, |this, cx| this.arranged(id, cx))
             }),
         };
         let ended = Box::new(move |failure, cx: &mut App| {

@@ -137,7 +137,7 @@ Add a server, choose **Terminal (SSH)**, and it gets the `>_` logo and port 22. 
 | Paste | `Ctrl+V`, `Ctrl+Shift+V` or a right-click. Several lines are asked about first, unless the program there can take them safely |
 | Search | `Ctrl+Shift+F`, in the last 10,000 lines |
 | Change the size of the text | `Ctrl` and the wheel. `Ctrl+0` goes back |
-| Go full screen | `F11` or `Alt+Enter`. The bar at the top is that of a remote desktop: pin, signal, minimize, restore, close. Drag it down for a window |
+| Go full screen | `F11`, `Alt+Enter` or the maximize button. The bar at the top is that of a remote desktop: pin, signal, minimize, restore, close. Drag it down for a window |
 | See how fast the connection is | `Ctrl+Shift+S`, or a click on the signal in the bar |
 | Go to another session | `Alt+1` to `Alt+9`, in the order of the dock |
 
