@@ -3,15 +3,15 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use windows::Win32::{
-    Foundation::HWND,
+    Foundation::{HWND, POINT},
     System::{SystemInformation::GetTickCount, Threading::GetCurrentProcessId},
     UI::{
         Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent},
         Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
         WindowsAndMessaging::{
             EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART,
-            GetForegroundWindow, GetWindowThreadProcessId, IsIconic, OBJID_WINDOW, SW_RESTORE, SetForegroundWindow,
-            ShowWindow, WINEVENT_OUTOFCONTEXT,
+            GA_ROOT, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, OBJID_WINDOW,
+            SW_RESTORE, SetForegroundWindow, ShowWindow, WINEVENT_OUTOFCONTEXT, WindowFromPoint,
         },
     },
 };
@@ -126,6 +126,18 @@ pub fn idle() -> Duration {
 pub fn window() -> isize {
     // SAFETY: plain query.
     unsafe { GetForegroundWindow() }.0 as isize
+}
+
+/// The one of these windows that the mouse is on, unless another program covers it there.
+pub fn under_mouse(windows: &[isize]) -> Option<isize> {
+    let mut mouse = POINT::default();
+    // SAFETY: the output is valid, the rest are plain queries. It fails while the lock screen is shown.
+    let under = unsafe {
+        GetCursorPos(&mut mouse).ok()?;
+        GetAncestor(WindowFromPoint(mouse), GA_ROOT)
+    };
+    let under = under.0 as isize;
+    windows.contains(&under).then_some(under)
 }
 
 /// The window in front is one of this program.

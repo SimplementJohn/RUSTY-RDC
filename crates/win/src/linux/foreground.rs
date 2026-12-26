@@ -57,6 +57,24 @@ pub fn window() -> isize {
     active.first().map_or(0, |window| *window as isize)
 }
 
+/// The one of these windows that the mouse is on, unless another program covers it there.
+pub fn under_mouse(windows: &[isize]) -> Option<isize> {
+    /// The window manager puts a few frames around a window.
+    const DEPTH: usize = 8;
+    let display = display()?;
+    let mut under = display.root;
+    for _ in 0..DEPTH {
+        under = display.connection.query_pointer(under).ok()?.reply().ok()?.child;
+        if windows.contains(&(under as isize)) {
+            return Some(under as isize);
+        }
+        if under == x11rb::NONE {
+            break;
+        }
+    }
+    None
+}
+
 /// The window in front is one of this program.
 pub fn is_ours() -> bool {
     let Some((display, window)) = on(window()) else {

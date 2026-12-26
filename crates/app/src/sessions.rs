@@ -1,6 +1,11 @@
 //! The open sessions, the dock that leads from one to another, and what later starts of the program ask for.
 
-use std::{collections::VecDeque, path::PathBuf, rc::Rc};
+use std::{
+    collections::VecDeque,
+    path::PathBuf,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use dock::{Dock, DockEvent, Item};
 use engine::Failure;
@@ -17,6 +22,7 @@ use crate::{
     connection::{Attempt, Flags},
     demo,
     handle::Handle,
+    hover::{Hover, Under},
     shared::{INSIDE, Place as Shared},
     texts,
 };
@@ -25,6 +31,8 @@ use crate::{
 const DOCK: &str = "dock";
 /// Physical pixels: twice what the dock shows, for a screen at 200 %.
 const PREVIEW: (u32, u32) = (448, 252);
+/// How often the mouse is looked for: no window tells when it comes over one that is not in front.
+const LOOK: Duration = Duration::from_millis(120);
 
 pub(crate) struct Open {
     pub id: u64,
@@ -69,6 +77,9 @@ pub(crate) struct Sessions {
     /// From the first session on.
     pub dock: Option<Entity<Dock>>,
     front: Option<Front>,
+    hover: Hover,
+    /// Follows the mouse, from the first session on.
+    looking: Option<Task<()>>,
     /// Asked for during another attempt.
     pub waiting: VecDeque<Attempt>,
     /// The user wants the new version once everything is closed.
@@ -124,6 +135,11 @@ impl Sessions {
         open.sort_by_key(|open| order.iter().position(|id| *id == open.id));
     }
 
+    /// The session the dock is in: the one under the mouse while none is in front.
+    pub fn with_dock(&self) -> Option<u64> {
+        self.hover.session().or(self.active)
+    }
+
     /// Nothing to wait for.
     pub fn are_over(&self) -> bool {
         self.open.is_empty() && self.notices == 0
@@ -168,6 +184,9 @@ impl Client {
             return;
         };
         let ended = self.sessions.open.remove(index);
+        if self.sessions.hover.session() == Some(id) {
+            self.sessions.hover.stop();
+        }
         if self.sessions.active == Some(id) {
             self.sessions.active = None;
         }
@@ -281,9 +300,38 @@ impl Client {
             self.sessions.active = Some(open.id);
             foreground::follow(open.handle.hwnd());
         }
+        self.look_for_mouse(cx);
         self.remember_place(cx);
         self.cover(cx);
         self.show_dock(cx);
+    }
+
+    /// Returns whether the mouse came over a session that is not in front, or left it.
+    fn look_for_mouse(&mut self, cx: &App) -> bool {
+        let front = foreground::window();
+        let windows: Vec<_> = self
+            .sessions
+            .open
+            .iter()
+            .map(|open| (open.id, open.handle.windows(cx)))
+            .collect();
+        // At the edge of the screen it is always there.
+        if self.sessions.outside || windows.iter().any(|(_, windows)| windows.contains(&front)) {
+            return self.sessions.hover.stop();
+        }
+        let dock = self.sessions.dock.as_ref().map(|dock| dock.read(cx));
+        let (dock, dragged) = dock.map_or((0, false), |dock| (dock.hwnd(), dock.is_dragged()));
+        let ours: Vec<_> = windows.iter().flat_map(|(_, windows)| windows).copied().collect();
+        let under = match foreground::under_mouse(&[ours, vec![dock]].concat()) {
+            _ if dragged => Under::Dock,
+            Some(under) if under == dock => Under::Dock,
+            Some(under) => {
+                let session = windows.iter().find(|(_, windows)| windows.contains(&under));
+                session.map_or(Under::Elsewhere, |(id, _)| Under::Session(*id))
+            }
+            None => Under::Elsewhere,
+        };
+        self.sessions.hover.follow(under, Instant::now())
     }
 
     /// A session without a window on the screen, or behind the one that fills its screen, draws nothing.
@@ -341,6 +389,19 @@ impl Client {
             _watch: watch,
             _task: task,
         });
+        self.sessions.looking = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(LOOK).await;
+                let looked = this.update(cx, |this, cx| {
+                    if !this.sessions.open.is_empty() && this.look_for_mouse(cx) {
+                        this.show_dock(cx);
+                    }
+                });
+                if looked.is_err() {
+                    break;
+                }
+            }
+        }));
     }
 
     fn new_dock(&self, place: dock::Place, cx: &mut Context<Self>) -> Option<Entity<Dock>> {
@@ -391,12 +452,14 @@ impl Client {
             UpdateState::Ready(version) => Some(version.clone()),
             _ => None,
         };
-        let active = self.sessions.active;
+        let active = self.sessions.with_dock();
         let front = foreground::window();
         let visible = if self.sessions.open.is_empty() {
             Some(false)
         } else if self.sessions.outside {
             // Also over other programs: it is the way back to the sessions.
+            Some(true)
+        } else if self.sessions.hover.session().is_some() {
             Some(true)
         } else {
             let mut open = self.sessions.open.iter();

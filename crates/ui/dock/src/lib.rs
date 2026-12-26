@@ -273,7 +273,17 @@ impl Dock {
         self.follow_monitor(cx);
     }
 
-    /// Only while the user works with this program.
+    /// Its window, 0 until it is there.
+    pub fn hwnd(&self) -> isize {
+        self.hwnd
+    }
+
+    /// The user moves it, or one of its tiles.
+    pub fn is_dragged(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    /// Only while the user works with a session, or has the mouse on one.
     pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         if visible {
             self.follow_monitor(cx);

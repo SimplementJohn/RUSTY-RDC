@@ -220,12 +220,12 @@ impl Client {
         self.show_dock(cx);
     }
 
-    /// The inside of the session in front, for a dock that is in it.
+    /// The inside of the session in front, or under the mouse, for a dock that is in it.
     pub(crate) fn inside_of_active(&self) -> Option<Monitor> {
         if self.sessions.outside {
             return None;
         }
-        let index = self.sessions.position(self.sessions.active?)?;
+        let index = self.sessions.position(self.sessions.with_dock()?)?;
         let hwnd = self.sessions.open[index].handle.hwnd();
         let (left, top, width, height) = window::client_bounds(hwnd)?;
         Some(Monitor {
@@ -243,7 +243,7 @@ impl Client {
         if self.shown().is_some_and(|open| open.handle.hwnd() == hwnd) {
             self.remember_place(cx);
         }
-        let active = self.sessions.active.and_then(|id| self.sessions.position(id));
+        let active = self.sessions.with_dock().and_then(|id| self.sessions.position(id));
         if active.is_none_or(|index| self.sessions.open[index].handle.hwnd() != hwnd) {
             return;
         }

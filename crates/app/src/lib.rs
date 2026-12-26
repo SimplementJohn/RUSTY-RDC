@@ -7,6 +7,7 @@ mod demo;
 mod desktop;
 mod groups;
 mod handle;
+mod hover;
 mod import;
 mod install;
 mod log_file;
