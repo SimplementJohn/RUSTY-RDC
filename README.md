@@ -83,7 +83,7 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 
 <p align="center">
   <img src="docs/images/linux.png" alt="RUSTY-RDC on Linux"><br>
-  <sub><b>Figure 3.</b> The Servers and General tabs on Linux. The look has changed since: see <a href="#two-styles">Two styles</a>. <i>RUSTY-RDC 0.8.0, Ubuntu.</i></sub>
+  <sub><b>Figure 3.</b> The Servers and General tabs on Linux. The look has changed since: see <a href="#three-styles">Three styles</a>. <i>RUSTY-RDC 0.8.0, Ubuntu.</i></sub>
 </p>
 
 ## Features
@@ -96,7 +96,7 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 | **Files** | `.rdp` as `mstsc`, or [`.rrdp`](#several-servers-in-one-file) with several servers in one |
 | **Remote PC** | Task Manager, lock, restart, shut down, 60 pictures a second |
 | **Stats** | [Ping, losses, throughput](#stats-for-nerds), in a panel or pinned to the screen |
-| **At home** | [Eight languages](#eight-languages), two styles, light and dark, updates by itself |
+| **At home** | [Eight languages](#eight-languages), three styles, light and dark, updates by itself |
 
 ### Your servers, one click away
 
@@ -189,25 +189,25 @@ To change a `.rrdp` file later, right-click it and choose **Configure with RUSTY
 
 **Import...** in the Servers tab reads the lists of **RDCMan** and **mRemoteNG** (`.rdg`, `confCons.xml`, `.csv`) and as many `.rdp` files as you select. You see every computer before anything is saved. Folders become **tags**: a click on one shows its servers. Add a note, or mark your favourites to keep them first. Passwords are never read: each server asks once.
 
-### Two styles
+### Three styles
 
 <p align="center">
-  <img src="docs/images/styles.png" alt="The Rusty and Original styles"><br>
-  <sub><b>Figure 11.</b> Rusty and Original, with the light theme. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <img src="docs/images/styles.png" alt="The three styles"><br>
+  <sub><b>Figure 11.</b> Original (Rewind), Original (Windows) and Rusty, with the dark theme. <i>RUSTY-RDC 0.16.0, Windows 11.</i></sub>
 </p>
 
-| | Rusty, the default | Original (Windows) |
-|---|---|---|
-| Look | The layout you know, larger, with rounded cards | That of `mstsc` |
-| Colours | The accent colour of your Windows | Those of `mstsc` |
-| Behind the window | Mica, Mica Alt or acrylic, with the opacity you choose, or a plain colour | A plain colour |
-| Icons | Our own | Those of your Windows |
+| | Original (Rewind), the default | Original (Windows) | Rusty |
+|---|---|---|---|
+| Look | That of `mstsc` | That of `mstsc` | The layout you know, larger, with rounded cards |
+| Colours | Those of `mstsc` | Those of `mstsc` | The accent colour of your Windows |
+| Behind the window | A plain colour | A plain colour | Mica, Mica Alt or acrylic, with the opacity you choose, or a plain colour |
+| Icons | Our own | Those of your Windows | Our own |
 
-Both follow the light or dark theme of Windows and have the same dock and connection bar. **Appearance** in the GitHub tab changes the style at once. If you used the Mica style of an earlier version, you now have Rusty with Mica.
+All follow the light or dark theme of Windows and have the same dock and connection bar. **Appearance** in the GitHub tab changes the style at once. If you used the Mica style of an earlier version, you now have Rusty with Mica.
 
 <p align="center">
-  <img src="docs/images/icons.png" alt="The icons of the Rusty style"><br>
-  <sub><b>Figure 12.</b> The icons of the Rusty style. <i>RUSTY-RDC 0.2.0, Windows 11.</i></sub>
+  <img src="docs/images/icons.png" alt="Our own icons"><br>
+  <sub><b>Figure 12.</b> Our own icons. <i>RUSTY-RDC 0.2.0, Windows 11.</i></sub>
 </p>
 
 ### Stats for nerds
@@ -324,7 +324,7 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/restrictedAdmin`, `/remoteGuard` | Connect without sending the password to the remote computer |
 | `/lang:<code>` | Language for this run: `de`, `en`, `es`, `fr`, `it`, `nl`, `pl` or `pt` |
 | `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
-| `/style:original`, `/style:rusty` | Style for this run |
+| `/style:rewind`, `/style:original`, `/style:rusty` | Style for this run |
 | `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel, `--demo:terminal` a terminal, `--demo:update` a new version, `--demo:download` one on its way |
 | `/edit <file.rdp>` | Open the file in the launcher |
 | `/l` | List the monitors |
@@ -439,7 +439,7 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 - On Linux there are no smart cards, ports, WebAuthn, H.264 or Mica, and the settings of `mstsc` are not imported. Without a keyring no password is saved. Under Wayland it runs through XWayland.
 - On Linux without a graphics card, as in a virtual machine, Ubuntu 22.04 shows black windows: its Mesa has a flaw. Use a newer system there.
 - No macOS.
-- The `mstsc` icons of the original style are read from your own Windows. If they are not there, RUSTY-RDC draws its own.
+- The `mstsc` icons of the Original (Windows) style are read from your own Windows. If they are not there, RUSTY-RDC draws its own.
 
 ## Your data
 

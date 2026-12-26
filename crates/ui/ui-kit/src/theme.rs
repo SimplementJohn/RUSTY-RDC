@@ -60,25 +60,17 @@ pub fn radius(classic: f32) -> Pixels {
 
 /// Of lists that scroll. Those of Windows are square.
 pub fn list_radius() -> Pixels {
-    if appearance().style == Style::Original {
-        px(0.)
-    } else {
-        dp(6.)
-    }
+    if is_rusty() { dp(6.) } else { px(0.) }
 }
 
 /// The scroll bars of Windows have an arrow at each end.
 pub fn has_scroll_arrows() -> bool {
-    appearance().style == Style::Original
+    !is_rusty()
 }
 
 /// Progress bars are square in Windows.
 pub fn progress_radius() -> Pixels {
-    if appearance().style == Style::Original {
-        px(0.)
-    } else {
-        dp(2.)
-    }
+    if is_rusty() { dp(2.) } else { px(0.) }
 }
 
 /// Half of the light that runs along a progress bar: `true` is its bright side.
@@ -105,6 +97,8 @@ pub struct Appearance {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
+    /// As mstsc, with our icons.
+    Rewind,
     /// As mstsc, with its icons.
     Original,
     /// Fluent cards over a window material, after Rusty Files.
@@ -122,7 +116,7 @@ pub enum Material {
 
 impl Appearance {
     pub const DEFAULT: Self = Self {
-        style: Style::Rusty,
+        style: Style::Rewind,
         material: Material::Mica,
         opacity: 50,
     };
@@ -172,7 +166,7 @@ pub fn init(cx: &mut App) {
 /// Gives the window the chosen material. The ground of the view lets it through.
 pub fn dress(window: &mut Window) {
     let backdrop = match (appearance().style, appearance().material) {
-        (Style::Original, _) | (Style::Rusty, Material::Solid) => None,
+        (Style::Rewind | Style::Original, _) | (Style::Rusty, Material::Solid) => None,
         (_, Material::Mica) => Some(Backdrop::Mica),
         (_, Material::MicaAlt) => Some(Backdrop::MicaAlt),
         (_, Material::Acrylic) => Some(Backdrop::Acrylic),
@@ -568,6 +562,8 @@ mod tests {
     #[test]
     fn text_is_readable_in_every_theme() {
         for (style, dark) in [
+            (Style::Rewind, false),
+            (Style::Rewind, true),
             (Style::Original, false),
             (Style::Original, true),
             (Style::Rusty, false),
@@ -610,6 +606,24 @@ mod tests {
                 assert!(ratio >= 4.3, "{name}, {style:?}, dark: {dark}, {ratio}");
             }
         }
+    }
+
+    #[test]
+    fn rewind_is_the_original_look_with_our_icons() {
+        assert_eq!(Appearance::DEFAULT.style, Style::Rewind);
+        let look = |style| {
+            set_appearance(Appearance {
+                style,
+                ..Appearance::DEFAULT
+            });
+            (
+                (font(), scale(), page(), accent(), has_scroll_arrows()),
+                has_own_icons(),
+            )
+        };
+        let (rewind, original) = (look(Style::Rewind), look(Style::Original));
+        assert_eq!(rewind.0, original.0);
+        assert!(rewind.1 && !original.1);
     }
 
     #[test]

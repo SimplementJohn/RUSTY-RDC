@@ -30,7 +30,8 @@ const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 const AFTER_SESSION: Duration = Duration::from_secs(60 * 60);
 
 /// The names of older versions stay readable. The Mica style is a material of the Rusty one now.
-const STYLES: [(&str, Style); 5] = [
+const STYLES: [(&str, Style); 6] = [
+    ("rewind", Style::Rewind),
     ("original", Style::Original),
     ("rusty", Style::Rusty),
     ("mica", Style::Rusty),
