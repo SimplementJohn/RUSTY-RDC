@@ -408,6 +408,11 @@ pub fn faint_on_dock() -> Rgba {
     rgba(0xffffffb8)
 }
 
+/// The session in front in the split screen: its title and its frame, one lighter card. Opaque, they overlap.
+pub fn dock_front() -> Rgba {
+    rgb(0x453c37)
+}
+
 /// The session in front, and the wave at the edge.
 pub fn dock_accent() -> Rgba {
     rgb(0xf0722a)

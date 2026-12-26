@@ -31,6 +31,11 @@ impl Picture {
         self.size
     }
 
+    #[cfg(test)]
+    pub fn set_size(&mut self, size: (u32, u32)) {
+        self.size = size;
+    }
+
     /// Replaces the tiles that changed. Called while a window draws, so at most once per screen refresh however many
     /// updates the server sends, and never while every window is minimized.
     pub fn refresh(&mut self, session: &Session, window: &mut Window, cx: &mut App) {

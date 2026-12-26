@@ -15,6 +15,8 @@ pub use target::{Dragged, Target, is_on_bin};
 
 /// Windows still holds a window that was dropped on the top of the screen for a moment.
 const SETTLES: Duration = Duration::from_millis(50);
+/// The light goes to another session in this time.
+const GLOW: Duration = Duration::from_millis(180);
 /// A press that moves further is a drag.
 const DRAG: f32 = 4.;
 /// Of the window, in full screen: it has no title bar there.
@@ -316,7 +318,9 @@ impl Split {
                 .gap(px(8.))
                 .pl(px(8.))
                 .when(last, |header| header.pr(px(3. * BUTTON)))
-                .bg(if active { theme::dock_hover() } else { theme::dock() })
+                .bg(theme::dock())
+                .rounded_t(px(6.))
+                .when(!active, |header| header.hover(|style| style.bg(theme::dock_hover())))
                 .text_color(if active {
                     theme::on_dock()
                 } else {
@@ -336,16 +340,31 @@ impl Split {
                 )
                 .child(div().flex_none().child(item.face.tile(18., window)))
                 .child(div().flex_1().min_w_0().truncate().child(item.name.clone()))
-                .child(remove),
+                .child(remove)
+                .map(|header| {
+                    if active {
+                        let glow = ElementId::from(("title", id as usize));
+                        let header = header.with_animation(glow, light(), |header, part| header.bg(front(part)));
+                        header.into_any_element()
+                    } else {
+                        header.into_any_element()
+                    }
+                }),
         )
     }
 
     /// The hole for a window, with its frame.
     fn frame(&self, place: &layout::Placed, window: &Window) -> impl IntoElement + use<> {
-        let active = self.active == Some(place.id);
-        at(place.whole, window.scale_factor())
+        let frame = at(place.whole, window.scale_factor())
             .border(px(layout::FRAME))
-            .border_color(if active { theme::dock_accent() } else { theme::dock() })
+            .rounded_t(px(6.))
+            .border_color(theme::dock());
+        if self.active != Some(place.id) {
+            return frame.into_any_element();
+        }
+        let glow = ElementId::from(("frame", place.id as usize));
+        let frame = frame.with_animation(glow, light(), |frame, part| frame.border_color(front(part)));
+        frame.into_any_element()
     }
 
     fn divider(&self, divider: Divider, line: Area, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -419,6 +438,27 @@ impl Split {
                 split.toggle_fullscreen(cx)
             }))
             .child(button("close", "\u{e8bb}", true, |_, _, cx| cx.emit(SplitEvent::Close)))
+    }
+}
+
+fn light() -> Animation {
+    let time = if win::window::has_animations() {
+        GLOW
+    } else {
+        Duration::from_millis(1)
+    };
+    Animation::new(time).with_easing(ease_out_quint())
+}
+
+/// From the colour around the sessions to the one of the session in front.
+fn front(part: f32) -> Rgba {
+    let (from, to) = (theme::dock(), theme::dock_front());
+    let mix = |from: f32, to: f32| from + (to - from) * part;
+    Rgba {
+        r: mix(from.r, to.r),
+        g: mix(from.g, to.g),
+        b: mix(from.b, to.b),
+        a: mix(from.a, to.a),
     }
 }
 
