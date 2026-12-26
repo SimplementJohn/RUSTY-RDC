@@ -62,4 +62,6 @@ wildcards = "allow"
 # crates.io only. A git dependency must be added here on purpose.
 unknown-registry = "deny"
 unknown-git = "deny"
+# HyperGlass, for the add-on of Rusty Files: docs/decisions/0024. Cargo.toml pins the commit.
+allow-git = ["https://github.com/gelenmedya/rustyfiles"]
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]

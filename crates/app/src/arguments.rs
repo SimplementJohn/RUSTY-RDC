@@ -24,6 +24,8 @@ pub struct Arguments {
     pub help: bool,
     pub language: Option<Language>,
     pub dark: Option<bool>,
+    /// The theme Rusty Files names when it starts its add-on. Not an option of ours: see `add_on`.
+    pub dark_at_first: Option<bool>,
     /// `/style:`, for this run only unless the user changes the look.
     pub style: Option<Style>,
     /// Made-up data. With the tab to open on, for screenshots.

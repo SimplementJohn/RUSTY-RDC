@@ -3931,8 +3931,6 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_d3d11"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "45d177a9bb51b2ce8ec40209b89bee463d9571e4cb6844546ee8455512e07447"
 dependencies = [
  "anyhow",
  "etagere 0.2.15",
@@ -8643,6 +8641,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rf-glass"
+version = "1.3.5-beta.2"
+source = "git+https://github.com/gelenmedya/rustyfiles?rev=1f93f89c5ddbbc358b33ee79b96e6f41c79eb5be#1f93f89c5ddbbc358b33ee79b96e6f41c79eb5be"
+dependencies = [
+ "crossbeam-channel",
+ "log",
+ "windows 0.62.2",
+ "windows-collections 0.3.2",
+ "windows-core 0.62.2",
+]
+
+[[package]]
 name = "rfc6979"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11428,6 +11438,7 @@ dependencies = [
  "libc",
  "log",
  "raw-window-handle",
+ "rf-glass",
  "tempfile",
  "tokio",
  "windows 0.62.2",

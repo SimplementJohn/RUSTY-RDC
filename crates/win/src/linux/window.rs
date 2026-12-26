@@ -218,6 +218,9 @@ pub fn set_backdrop(_: isize, _: Option<Backdrop>, _: bool) -> bool {
     false
 }
 
+/// The desktop draws the title bars.
+pub fn set_dark_title(_: isize, _: bool) {}
+
 /// Puts a window in the middle of its monitor.
 pub fn center(hwnd: isize) {
     if let Some((_, _, width, height)) = on(hwnd).and_then(|(display, window)| display.bounds(window)) {

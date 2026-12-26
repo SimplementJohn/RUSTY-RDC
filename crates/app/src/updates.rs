@@ -10,16 +10,19 @@ use gpui_kit::*;
 use launcher::UpdateState;
 use rdpfile::{Settings, Store};
 use ui_kit::{
+    host,
     i18n::{self, Language},
     theme::{Appearance, Material, Style},
 };
 use updater::{Paths, Release};
 
-use crate::{client::Client, install::program};
+use crate::{add_on, client::Client, install::program};
 
 const AUTOMATIC: &str = "automatic-updates";
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 const LANGUAGE: &str = "language";
+/// Apart: the add-on speaks the language of Rusty Files until the user chooses one there.
+const ADD_ON_LANGUAGE: &str = "add-on language";
 const FIRST_CHECK: Duration = Duration::from_secs(5);
 /// Nobody touches the mouse or the keyboard any more: the window may close and come back.
 const QUIET: Duration = Duration::from_secs(15);
@@ -84,7 +87,15 @@ pub fn save_appearance(store: &Store, appearance: Appearance) -> std::io::Result
 
 /// `None` follows Windows.
 pub fn saved_language(store: &Store) -> Option<Language> {
-    Language::from_code(&store.preference(LANGUAGE)?)
+    Language::from_code(&store.preference(language_name())?)
+}
+
+fn language_name() -> &'static str {
+    if add_on::is_running() {
+        ADD_ON_LANGUAGE
+    } else {
+        LANGUAGE
+    }
 }
 
 pub fn are_automatic(store: &Store) -> bool {
@@ -139,13 +150,24 @@ impl Client {
         }
     }
 
+    pub(crate) fn save_look(&self, store: &Store, appearance: Appearance) -> std::io::Result<()> {
+        if self.updates.is_add_on {
+            add_on::save_style(store)?;
+            // That of Rusty Files is not ours to keep.
+            if host::is_followed() {
+                return Ok(());
+            }
+        }
+        save_appearance(store, appearance)
+    }
+
     /// Installs what it finds. The new version waits for the next start: nothing is ever interrupted.
     pub(crate) fn check_for_updates(&mut self, cx: &mut Context<Self>) {
         let busy = matches!(
             self.updates.state,
             UpdateState::Checking | UpdateState::Downloading { .. } | UpdateState::Ready(_)
         );
-        if busy || self.arguments.demo.is_some() {
+        if busy || self.arguments.demo.is_some() || self.updates.is_add_on {
             return;
         }
         self.last_check = Some(Instant::now());
@@ -232,7 +254,11 @@ impl Client {
     /// The windows speak it already. The menu of the files in Windows follows.
     pub(crate) fn save_language(&self, cx: &mut Context<Self>) {
         let code = i18n::chosen().map_or("windows", Language::code);
-        if let Some(Err(error)) = self.store.as_ref().map(|store| store.set_preference(LANGUAGE, code)) {
+        if let Some(Err(error)) = self
+            .store
+            .as_ref()
+            .map(|store| store.set_preference(language_name(), code))
+        {
             log::warn!("the language is not saved: {error}");
         }
         // The demo changes nothing on this computer.

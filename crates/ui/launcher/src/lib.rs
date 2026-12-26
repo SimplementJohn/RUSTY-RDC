@@ -12,6 +12,7 @@ use std::rc::Rc;
 use gpui_kit::*;
 use rdpfile::Settings;
 use ui_kit::{
+    host::LookChanged,
     i18n::tr,
     theme,
     widgets::{Handler, TextField, TextFieldEvent, button, disclosure, label, tabs},
@@ -39,6 +40,8 @@ pub struct Updates {
     pub state: UpdateState,
     /// This is the installed program, not a downloaded copy.
     pub installed: bool,
+    /// Rusty Files installed this program as an add-on, and updates it.
+    pub is_add_on: bool,
     /// The project has a Buy Me a Coffee page.
     pub donations: bool,
 }
@@ -215,6 +218,12 @@ impl Launcher {
     pub fn new(settings: Settings, environment: Environment, window: &mut Window, cx: &mut Context<Self>) -> Self {
         theme::follow_windows(window, cx);
         theme::dress(window);
+        cx.observe_global_in::<LookChanged>(window, |this, window, cx| {
+            theme::dress(window);
+            this.resize(window, cx);
+            cx.notify();
+        })
+        .detach();
         cx.observe_window_activation(window, |_, window, _| theme::refresh_accent(window))
             .detach();
         let recent = environment.recent.clone();
@@ -339,7 +348,9 @@ impl Launcher {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        theme::set_appearance(appearance);
+        if !ui_kit::host::is_followed() {
+            theme::set_appearance(appearance);
+        }
         theme::dress(window);
         self.resize(window, cx);
         cx.emit(LauncherEvent::AppearanceChanged(appearance));

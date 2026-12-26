@@ -12,16 +12,20 @@ use gpui_kit::{
 };
 use win::window::Backdrop;
 
-use crate::fonts;
+use crate::{fonts, host};
 
 /// Body text: in the original layout, what "MS Shell Dlg", the font of the mstsc dialogs, stands for.
 pub fn font() -> &'static str {
-    if is_rusty() { RUSTY_FONT } else { CLASSIC_FONT }
+    if is_rusty() { rusty_font() } else { CLASSIC_FONT }
 }
 
 /// Larger texts.
 pub fn heading_font() -> &'static str {
-    if is_rusty() { RUSTY_FONT } else { fonts::TEXT }
+    if is_rusty() { rusty_font() } else { fonts::TEXT }
+}
+
+fn rusty_font() -> &'static str {
+    host::font().unwrap_or(RUSTY_FONT)
 }
 
 /// On every Windows. Its "Variable" successor is missing on Windows 10, where GPUI would fall back to something else.
@@ -35,7 +39,7 @@ const CLASSIC_FONT: &str = if cfg!(windows) {
 
 /// Body text: 8 points in the original layout, 13 pixels in the Rusty one.
 pub fn text_size() -> Pixels {
-    if is_rusty() { px(13.) } else { px(11.) }
+    if is_rusty() { px(13. * host_scale()) } else { px(11.) }
 }
 
 /// Distance between two lines of body text.
@@ -45,7 +49,12 @@ pub fn line_height() -> Pixels {
 
 /// The Rusty style has the layout of mstsc, larger.
 pub fn scale() -> f32 {
-    if is_rusty() { 1.25 } else { 1. }
+    if is_rusty() { 1.25 * host_scale() } else { 1. }
+}
+
+/// The text size of Rusty Files. Everything grows with it: the texts must fit.
+fn host_scale() -> f32 {
+    host::with(|look| f32::from(look.text_percent) / 100.).unwrap_or(1.)
 }
 
 /// A length of the classic layout, in the current style. Everything drawn here uses it instead of `px`.
@@ -112,6 +121,8 @@ pub enum Material {
     MicaAlt,
     Acrylic,
     Solid,
+    /// HyperGlass, only with the look of Rusty Files.
+    Glass,
 }
 
 impl Appearance {
@@ -134,8 +145,16 @@ thread_local! {
     static APPEARANCE: Cell<Appearance> = const { Cell::new(Appearance::DEFAULT) };
 }
 
+/// With the look of Rusty Files, that one.
 pub fn appearance() -> Appearance {
-    APPEARANCE.get()
+    match host::material() {
+        Some(material) => Appearance {
+            style: Style::Rusty,
+            material,
+            ..APPEARANCE.get()
+        },
+        None => APPEARANCE.get(),
+    }
 }
 
 /// Open windows then need [`dress`].
@@ -165,11 +184,28 @@ pub fn init(cx: &mut App) {
 
 /// Gives the window the chosen material. The ground of the view lets it through.
 pub fn dress(window: &mut Window) {
+    let hwnd = win::window::hwnd(window);
+    let glass = (appearance().material == Material::Glass)
+        .then(|| host::with(|look| look.glass))
+        .flatten();
+    if let Some(glass) = glass {
+        // A material of Windows would lie between the glass and the picture.
+        win::window::set_backdrop(hwnd, None, is_dark());
+        if win::glass::attach(hwnd, is_dark(), glass) {
+            HAS_BACKDROP.set(true);
+            window.set_background_appearance(WindowBackgroundAppearance::MicaBackdrop);
+            win::window::set_backdrop(hwnd, None, is_dark());
+            return window.refresh();
+        }
+        host::give_up_glass();
+    }
+    win::glass::detach(hwnd);
     let backdrop = match (appearance().style, appearance().material) {
         (Style::Rewind | Style::Original, _) | (Style::Rusty, Material::Solid) => None,
         (_, Material::Mica) => Some(Backdrop::Mica),
         (_, Material::MicaAlt) => Some(Backdrop::MicaAlt),
-        (_, Material::Acrylic) => Some(Backdrop::Acrylic),
+        // Glass that does not work here.
+        (_, Material::Acrylic | Material::Glass) => Some(Backdrop::Acrylic),
     };
     let has_backdrop = win::window::set_backdrop(win::window::hwnd(window), backdrop, is_dark()) && backdrop.is_some();
     HAS_BACKDROP.set(has_backdrop);
@@ -183,18 +219,48 @@ pub fn dress(window: &mut Window) {
     window.refresh();
 }
 
+/// Under everything where no material shows through.
+pub(crate) fn solid_ground() -> Rgba {
+    rgb(if is_dark() { 0x202020 } else { 0xf3f3f3 })
+}
+
+/// As the windows of Rusty Files: the colour of the content over that of the window.
+fn host_ground() -> Option<Rgba> {
+    host::with(|look| {
+        let color = host::over(look.colors.content, look.colors.window);
+        if !HAS_BACKDROP.get() {
+            return host::over(color, solid_ground());
+        }
+        // 50 is their usual value. Without any colour, the text would be over the screen itself.
+        let strength = if appearance().material == Material::Glass {
+            f32::from(look.surface) / 50.
+        } else {
+            1.
+        };
+        Rgba {
+            a: (color.a * strength).clamp(0.3, 1.),
+            ..color
+        }
+    })
+}
+
 /// The bottom layer of a Rusty window: nearly hides the material at 100 %, and always enough of it to read the text.
 fn ground() -> Rgba {
+    if let Some(ground) = host_ground() {
+        return ground;
+    }
     let Appearance { material, opacity, .. } = appearance();
     let alpha = match material {
         _ if !HAS_BACKDROP.get() => 1.,
         Material::Solid => 1.,
         // The desktop shows through this one: text needs more behind it.
-        Material::Acrylic => 0.45 + 0.5 * f32::from(opacity) / 100.,
+        Material::Acrylic | Material::Glass => 0.45 + 0.5 * f32::from(opacity) / 100.,
         Material::Mica | Material::MicaAlt => 0.95 * f32::from(opacity) / 100.,
     };
-    let color = rgb(if is_dark() { 0x202020 } else { 0xf3f3f3 });
-    Rgba { a: alpha, ..color }
+    Rgba {
+        a: alpha,
+        ..solid_ground()
+    }
 }
 
 /// The accent colour the user chose in Windows, in the shade Windows itself uses on this theme.
@@ -217,13 +283,17 @@ pub fn force_dark(dark: Option<bool>) {
 }
 
 /// Takes the theme of Windows now and at each change. Every window calls it once, when it opens.
-pub fn follow_windows(window: &mut Window, _: &mut App) {
+pub fn follow_windows(window: &mut Window, cx: &mut App) {
     fn take(window: &Window) {
         let windows = matches!(
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         );
-        set_dark(FORCED.get().unwrap_or(windows));
+        let host = host::with(|look| look.dark);
+        set_dark(FORCED.get().or(host).unwrap_or(windows));
+        if host::is_present() {
+            win::window::set_dark_title(win::window::hwnd(window), host.unwrap_or(windows));
+        }
         if let Some(accent) = win::locale::accent_shades() {
             ACCENT.set(accent);
         }
@@ -235,6 +305,10 @@ pub fn follow_windows(window: &mut Window, _: &mut App) {
             window.refresh();
         })
         .detach();
+    host::observe(window, cx, |window, _| {
+        take(window);
+        window.refresh();
+    });
 }
 
 /// GPUI does not tell when only the accent colour of Windows changes: views call this when their window comes to the
@@ -254,6 +328,9 @@ macro_rules! roles {
         $name:ident: $light:literal, $dark:literal; $rusty_light:expr, $rusty_dark:expr;
     )*) => {
         $($(#[$doc])* pub fn $name() -> Rgba {
+            if let Some(color) = host::color(stringify!($name)) {
+                return color;
+            }
             match (is_rusty(), is_dark()) {
                 (false, false) => rgb($light),
                 (false, true) => rgb($dark),
@@ -637,6 +714,56 @@ mod tests {
         let (rewind, original) = (look(Style::Rewind), look(Style::Original));
         assert_eq!(rewind.0, original.0);
         assert!(rewind.1 && !original.1);
+    }
+
+    #[test]
+    fn the_look_of_rusty_files_is_the_rusty_style_with_its_colours() {
+        let color = |value| rgba(value);
+        set_dark(true);
+        host::set(host::HostLook {
+            dark: true,
+            font: "Segoe UI Variable Text".into(),
+            text_percent: 125,
+            material: Material::Solid,
+            glass: host::Glass {
+                frost: 50,
+                tint: 50,
+                refraction: 50,
+                saturation: 50,
+            },
+            surface: 50,
+            colors: host::Colors {
+                window: color(0x20202066),
+                content: color(0x14141473),
+                card: color(0x2c2c2cff),
+                text: color(0xfffffff0),
+                text_secondary: color(0xffffffb3),
+                border: color(0xffffff14),
+                accent: color(0xdb9ee5ff),
+                accent_text: color(0x000000e6),
+                hover: color(0xffffff0f),
+                pressed: color(0xffffff1a),
+            },
+        });
+        assert_eq!(APPEARANCE.get().style, Style::Rewind);
+        assert!(is_rusty() && has_own_icons());
+        assert_eq!((font(), text_size()), ("Segoe UI Variable Text", px(16.25)));
+        assert_eq!(accent(), color(0xdb9ee5ff));
+        // Nothing shows through without a material.
+        assert!((face().a - 1.).abs() < 0.001 && (popup().a - 1.).abs() < 0.001);
+        for (name, front, back) in [
+            ("text", text(), face()),
+            ("text on card", text(), over(card(), face())),
+            ("text on popup", text(), popup()),
+            ("disabled", disabled_text(), over(card(), face())),
+            ("accent", on_accent(), accent()),
+        ] {
+            let ratio = contrast(over(front, back), back);
+            assert!(ratio >= 4.3, "{name}: {ratio}");
+        }
+
+        host::follow(false);
+        assert_eq!((appearance(), font()), (Appearance::DEFAULT, CLASSIC_FONT));
     }
 
     #[test]

@@ -24,6 +24,7 @@ gpui-kit.workspace = true
 launcher.workspace = true
 log.workspace = true
 rdpfile.workspace = true
+serde_json.workspace = true
 session.workspace = true
 split.workspace = true
 ssh.workspace = true
@@ -37,7 +38,6 @@ zeroize.workspace = true
 [dev-dependencies]
 anyhow.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
-serde_json.workspace = true
 tempfile.workspace = true
 test-server.workspace = true
 

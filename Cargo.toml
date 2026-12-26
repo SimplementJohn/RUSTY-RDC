@@ -61,6 +61,8 @@ log = "0.4"
 oo7 = { version = "0.7", default-features = false, features = ["async-std", "native_crypto"] }
 raw-window-handle = "0.6"
 rcgen = "0.14"
+# HyperGlass, on its own. Not on crates.io: `deny.toml` allows this one repository.
+rf-glass = { git = "https://github.com/gelenmedya/rustyfiles", rev = "1f93f89c5ddbbc358b33ee79b96e6f41c79eb5be" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "system-proxy"] }
 russh = { version = "0.67.1", default-features = false, features = [
     "aws-lc-rs",
@@ -138,6 +140,7 @@ updater = { path = "crates/updater" }
 win = { path = "crates/win" }
 
 [patch.crates-io]
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
 ironrdp-dvc = { path = "vendor/ironrdp-dvc" }
 
 [workspace.lints.clippy]

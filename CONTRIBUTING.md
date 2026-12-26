@@ -48,7 +48,7 @@ A draft runs no Rust jobs in CI. They start when you mark it ready.
 
 ## Dependencies
 
-A new crate comes from crates.io and has a license from the `allow` list of [deny.toml](deny.toml). The Dependencies workflow checks this and the known vulnerabilities.
+A new crate comes from crates.io and has a license from the `allow` list of [deny.toml](deny.toml). `rf-glass` is the one exception, see [ADR 0024](docs/decisions/0024-add-on-of-rusty-files.md). The Dependencies workflow checks this and the known vulnerabilities.
 
 It also fails when a crate has no license text for `THIRD_PARTY_LICENSES`. In that case add the text to `.github/licenses/`. `python .github/scripts/third_party_licenses.py --check` names the crate.
 
@@ -59,5 +59,6 @@ GPUI and IronRDP are pinned to exact versions. Update them alone in a pull reque
 1. Set the version in the root `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and merge that as `chore(release): 0.2.0`. Lines that start with `- ` in the commit body become the highlights of the release.
 2. Tag that commit `v0.2.0` and push the tag. A tag with a dash, such as `v0.2.0-rc.1`, gives a pre-release.
 3. The Build workflow builds both `.exe` files and publishes them with notes, licenses, checksums and attestations. If a build fails, nothing is published.
+4. Once RUSTY-RDC is in the add-on list of Rusty Files, propose the new version there: `version`, `url`, `sha256` and `size` of both zips in its `addons.json`.
 
 After the first stable release, a nightly pre-release is published for every day with changes on `main`.

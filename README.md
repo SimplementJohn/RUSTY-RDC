@@ -49,6 +49,13 @@ Everything is in the [latest release](https://github.com/SimplementJohn/RUSTY-RD
 | Ubuntu 22.04, Debian 12 and newer | `linux-x64.deb` |
 | [Steam Deck](#steam-deck), other Linux systems | `linux-x64.AppImage` |
 
+The `addon` files are for [Rusty Files](https://github.com/gelenmedya/rustyfiles), which installs RUSTY-RDC as an add-on: it then has the look of Rusty Files, and gets its updates from there.
+
+<p align="center">
+  <img src="docs/images/rusty-files.png" alt="The Servers tab with the dark and the light look of Rusty Files"><br>
+  <sub>With the look of Rusty Files, dark and light, with made-up data. <i>RUSTY-RDC 0.18.0, Windows 11.</i></sub>
+</p>
+
 ### Windows
 
 Start the `.exe`. It runs as it is.

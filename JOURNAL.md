@@ -1,0 +1,40 @@
+# Journal de bord
+
+Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de tenue sont dans `CLAUDE.md`.
+
+## Où on en est
+
+- **Version publiée** : 0.17.1.
+- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes.
+- **Étapes** :
+  1. [ ] Mode module dans le programme, et les zips dans la CI
+  2. [ ] Une version publiée qui contient ces zips
+  3. [ ] Installer, ouvrir et retirer depuis Rusty Files, avec une liste locale
+  4. [ ] Montrer la demande d'ajout à John, puis l'envoyer à `gelenmedya/rustyfiles`
+- **Ensuite** : la feuille de route, `ROADMAP.md` (0.9 : quels serveurs répondent).
+- **À savoir** : peu de choses ont été essayées avec de vrais serveurs Windows. Voir « Status: early » dans le README.
+
+## 2026-12-27
+
+- Règles de la liste de Rusty Files lues, écarts trouvés, mode module écrit : aspect de Rusty Files suivi en direct (HyperGlass compris), pas de mise à jour ni d'installation par le programme lui-même, `--uninstall` sans effet de bord. Voir `docs/decisions/0024`.
+- `vendor/gpui_renderer_d3d11` : copie du moteur de rendu de GPUI, une ligne changée, pour laisser la place à HyperGlass.
+- Essayé sur Windows 11, dans un faux dossier de modules : thèmes sombre, clair et noir, HyperGlass, Mica, texte à 125 %, langue, le tout changé pendant que le programme tourne ; `--uninstall`. Tous les tests passent.
+- Pas encore essayé : Install, Open et Remove depuis Rusty Files, Windows 10, un PC ARM.
+- Ce journal commence.
+
+## 2026-12-26
+
+- Versions 0.13.0 à 0.17.1 : jusqu'à quatre sessions côte à côte, transfert de fichiers par SSH, style Original (Rewind) par défaut, menu des serveurs SSH, barre de connexion des terminaux.
+- Décision : proposer RUSTY-RDC à Rusty Files.
+
+## 2026-12-25
+
+- Versions 0.9.0 à 0.12.1 : serveurs SSH dans un terminal, une seule fenêtre pour toutes les sessions, fichiers `.rrdp` modifiables. Les coupures au premier son sont corrigées.
+
+## 2026-12-24
+
+- Versions 0.1.0 à 0.8.0 : premières versions publiées, serveurs enregistrés, dock, groupes, imports, huit langues, Linux et Steam Deck.
+
+## 2026-12-23
+
+- Début du projet : interface, moteur, mise à jour, organisation du dépôt.
