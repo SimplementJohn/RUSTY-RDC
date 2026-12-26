@@ -198,6 +198,7 @@ Language:	Taal:
 Large	Groot
 Last 60 seconds	Laatste 60 seconden
 Later	Later
+Leave it empty to sign in another way.	Laat dit leeg om u op een andere manier aan te melden.
 Left out, without an address or for another protocol: {}	Overgeslagen, zonder adres of voor een ander protocol: {}
 Lists of servers	Serverlijsten
 Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Serverlijsten (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
@@ -386,6 +387,7 @@ The security certificate could not be authenticated. It may be unsafe to proceed
 The server could not be deleted.	De server kan niet worden verwijderd.
 The server could not be saved.	De server kan niet worden opgeslagen.
 The server may have been installed again. But somebody may also pretend to be it and read your password. If in doubt, answer No and ask its administrator.	De server is misschien opnieuw geïnstalleerd. Maar iemand kan zich ook voordoen als de server en uw wachtwoord lezen. Antwoord bij twijfel Nee en vraag het de beheerder.
+The server “{host}” accepts none of the keys of this computer.	De server “{host}” accepteert geen van de sleutels van deze computer.
 The server “{host}” and RUSTY-RDC do not understand each other. The server may be too old.	De server ‘{host}’ en RUSTY-RDC begrijpen elkaar niet. De server is misschien te oud.
 The server “{host}” cannot be found. Check its name.	De server ‘{host}’ is niet gevonden. Controleer de naam.
 The server “{host}” does not accept your key. Its public part has to be added there for this user.	De server ‘{host}’ accepteert uw sleutel niet. Het openbare deel moet daar voor deze gebruiker worden toegevoegd.
@@ -445,6 +447,7 @@ Your Remote Desktop Services session ended, possibly for one of the following re
 Your computer can’t connect to the remote computer because an error occurred with the Remote Desktop Gateway server. Contact your network administrator for assistance.	Uw computer kan geen verbinding maken met de externe computer omdat er een fout is opgetreden met de Extern-bureaubladgatewayserver. Neem contact op met uw netwerkbeheerder voor hulp.
 Your credentials did not work	Uw referenties werken niet
 Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	Uw referenties werken niet.\n\nDe referenties die zijn gebruikt om verbinding te maken met {host}, werken niet. Voer nieuwe referenties in.
+Your key {} is protected	Uw sleutel {} is beveiligd
 Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	Uw opgeslagen instellingen kunnen niet worden gelezen. RUSTY-RDC start met de standaardinstellingen.
 [Code]  -  [Report a problem]  -  [Logs]	[Code]  -  [Een probleem melden]  -  [Logboeken]
 after a click in the dock	na een klik in het dock

@@ -198,6 +198,7 @@ Language:	Idioma:
 Large	Maior
 Last 60 seconds	Últimos 60 segundos
 Later	Mais tarde
+Leave it empty to sign in another way.	Deixe em branco para entrar de outra forma.
 Left out, without an address or for another protocol: {}	Ignorados, por não terem endereço ou serem de outro protocolo: {}
 Lists of servers	Listas de servidores
 Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Listas de servidores (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
@@ -386,6 +387,7 @@ The security certificate could not be authenticated. It may be unsafe to proceed
 The server could not be deleted.	Não foi possível excluir o servidor.
 The server could not be saved.	Não foi possível salvar o servidor.
 The server may have been installed again. But somebody may also pretend to be it and read your password. If in doubt, answer No and ask its administrator.	O servidor pode ter sido reinstalado. Mas alguém também pode fazer-se passar por ele e ler a sua palavra-passe. Em caso de dúvida, responda Não e pergunte ao administrador.
+The server “{host}” accepts none of the keys of this computer.	O servidor “{host}” não aceita nenhuma das chaves deste computador.
 The server “{host}” and RUSTY-RDC do not understand each other. The server may be too old.	O servidor “{host}” e o RUSTY-RDC não se entendem. O servidor pode ser demasiado antigo.
 The server “{host}” cannot be found. Check its name.	O servidor “{host}” não foi encontrado. Verifique o nome.
 The server “{host}” does not accept your key. Its public part has to be added there for this user.	O servidor “{host}” não aceita a sua chave. A parte pública tem de ser adicionada lá para este utilizador.
@@ -445,6 +447,7 @@ Your Remote Desktop Services session ended, possibly for one of the following re
 Your computer can’t connect to the remote computer because an error occurred with the Remote Desktop Gateway server. Contact your network administrator for assistance.	Seu computador não pode se conectar ao computador remoto porque ocorreu um erro no servidor de Gateway de Área de Trabalho Remota. Contate o administrador da rede para obter assistência.
 Your credentials did not work	Suas credenciais não funcionaram
 Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	Suas credenciais não funcionaram.\n\nAs credenciais usadas para se conectar a {host} não funcionaram. Digite novas credenciais.
+Your key {} is protected	Sua chave {} está protegida
 Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	Não é possível ler suas configurações salvas. O RUSTY-RDC será iniciado com as configurações padrão.
 [Code]  -  [Report a problem]  -  [Logs]	[Código]  -  [Relatar um problema]  -  [Logs]
 after a click in the dock	após um clique no dock
