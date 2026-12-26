@@ -134,6 +134,7 @@ Do you want to connect to all of them?	Wilt u met alle computers verbinding make
 Do you want to connect?	Wilt u verbinding maken?
 Do you want to delete the credentials saved for this computer?	Wilt u de referenties verwijderen die voor deze computer zijn opgeslagen?
 Do you want to delete the server “{}” and its saved password?	Wilt u de server “{}” en het opgeslagen wachtwoord verwijderen?
+Do you want to disconnect the {} sessions of the split screen?	Wilt u de {} sessies van het gesplitste scherm verbreken?
 Do you want to remove the server “{}” from this file?	Wilt u de server '{}' uit dit bestand verwijderen?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Wilt u RUSTY-RDC verwijderen? Uw instellingen, verbindingsbestanden en opgeslagen referenties blijven behouden.
 Dock at the edge of the screen	Dock aan de rand van het scherm
@@ -294,6 +295,7 @@ Remote computers:	Externe computers:
 Remote desktop (&RDP)	Extern bureaublad (&RDP)
 Remove from favourites	Uit favorieten halen
 Remove from the dock	Uit dock halen
+Remove from the split screen	Uit het gesplitste scherm verwijderen
 Restart	Herstarten
 Restart the remote PC...	Externe pc herstarten...
 Restart the server...	Server opnieuw opstarten...
@@ -349,6 +351,7 @@ Shut down “{}”?\n\nEverybody connected will be disconnected. RUSTY-RDC canno
 Small	Klein
 Smart card or Windows Hello for Business	Smartcard of Windows Hello voor Bedrijven
 Solid	Dekkend
+Split screen	Gesplitst scherm
 Start RUSTY-RDC from the Start menu.	Start RUSTY-RDC via het menu Start.
 Start RUSTY-RDC from the menu of your applications.	Start RUSTY-RDC vanuit het toepassingenmenu.
 Start with the file	Starten met het bestand
@@ -402,6 +405,7 @@ The server “{host}” does not accept your key. Its public part has to be adde
 The server “{host}” does not answer. Check that it is turned on, that SSH is enabled there, and that the port is the right one.	De server ‘{host}’ antwoordt niet. Controleer of deze aanstaat, of SSH er is ingeschakeld en of de poort juist is.
 The server “{host}” refused the sign-in.	De server ‘{host}’ heeft de aanmelding geweigerd.
 The settings could not be saved.	De instellingen kunnen niet worden opgeslagen.
+The split screen already has four sessions. Drag this one onto one of them to take its place.	Het gesplitste scherm bevat al vier sessies. Sleep deze op een ervan om de plaats in te nemen.
 The uninstallation could not finish.	Het verwijderen kan niet worden voltooid.
 The user name or the password is wrong.	De gebruikersnaam of het wachtwoord is onjuist.
 The width of the Remote Desktop window.	De breedte van het venster van Extern bureaublad.
@@ -414,6 +418,7 @@ This is a demonstration: nothing is saved and no connection is made.	Dit is een 
 This passphrase does not open the key.	Deze wachtwoordzin opent de sleutel niet.
 This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	Deze afbeelding kan niet worden gebruikt. Kies een PNG-, JPG- of ICO-bestand van maximaal 8 MB.
 This server, with its look (.rrdp)	Deze server, met zijn uiterlijk (.rrdp)
+This session uses several monitors. Bring it back to one for the split screen.	Deze sessie gebruikt meerdere monitoren. Breng haar terug naar één voor het gesplitste scherm.
 This system takes care of the program. To remove it: sudo apt remove rusty-rdc	Het systeem beheert dit programma. Verwijderen: sudo apt remove rusty-rdc
 Tick the computers to put in the file. The passwords are never in it.	Vink de computers voor het bestand aan. De wachtwoorden staan er nooit in.
 Transport	Transport

@@ -8,8 +8,9 @@ use std::{
 
 use gpui_kit::*;
 use image::{Frame, RgbaImage};
+use ui_kit::part::Part;
 
-use crate::{SessionHandle, native, picture::Tile, remote::Remote};
+use crate::{SessionHandle, picture::Tile, remote::Remote};
 
 const LASTS: Duration = Duration::from_millis(220);
 /// For the window to draw the other picture, before it comes in front of it.
@@ -109,7 +110,7 @@ impl SessionHandle {
 
     pub fn minimize(&self, cx: &mut App) {
         let hwnd = self.hwnd();
-        cx.spawn(async move |_| native::minimize(hwnd)).detach();
+        cx.spawn(async move |_| win::window::minimize(hwnd)).detach();
     }
 
     /// As the button of its window.
@@ -139,6 +140,11 @@ impl SessionHandle {
     /// The monitor it fills alone.
     pub fn only_monitor(&self, cx: &App) -> Option<win::monitors::Monitor> {
         self.remote.read(cx).only_monitor()
+    }
+
+    /// While it shares the screen with others.
+    pub fn set_part(&self, part: Option<Part>, cx: &mut App) {
+        self.remote.update(cx, |remote, cx| remote.set_part(part, cx));
     }
 
     /// How many tiles the dock has: with several, Alt and a digit are for us, not for the remote computer.

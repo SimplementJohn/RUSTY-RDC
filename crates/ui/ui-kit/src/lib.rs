@@ -7,6 +7,7 @@ pub mod fonts;
 pub mod i18n;
 pub mod icon;
 mod keys;
+pub mod part;
 mod text;
 pub mod theme;
 pub mod tile;

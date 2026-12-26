@@ -5,6 +5,7 @@ use std::sync::Arc;
 use gpui_kit::*;
 use session::SessionHandle;
 use terminal::TerminalHandle;
+use ui_kit::part::Part;
 use win::monitors::Monitor;
 
 use crate::texts;
@@ -97,6 +98,14 @@ impl Handle {
         match self {
             Self::Rdp(handle) => handle.set_fullscreen(on, cx),
             Self::Ssh(handle) => handle.set_fullscreen(on.is_some(), cx),
+        }
+    }
+
+    /// While it shares the screen with others.
+    pub fn set_part(&self, part: Option<Part>, cx: &mut App) {
+        match self {
+            Self::Rdp(handle) => handle.set_part(part, cx),
+            Self::Ssh(handle) => handle.set_part(part, cx),
         }
     }
 

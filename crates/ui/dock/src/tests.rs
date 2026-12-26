@@ -24,6 +24,7 @@ fn item(id: u64) -> Item {
         open: true,
         connected: true,
         ssh: false,
+        split: None,
     }
 }
 
@@ -53,6 +54,10 @@ fn open(cx: &mut TestAppContext) -> (Entity<Dock>, Events, &mut VisualTestContex
                 DockEvent::Activate(id) => format!("activate {id}"),
                 DockEvent::Minimize(id) => format!("minimize {id}"),
                 DockEvent::Close(id) => format!("close {id}"),
+                DockEvent::Split(id) => format!("split {id}"),
+                DockEvent::Unsplit(id) => format!("unsplit {id}"),
+                DockEvent::Carry(id, on) => format!("carry {id} {on}"),
+                DockEvent::Drop(id) => format!("drop {id}"),
                 DockEvent::Remote(id, action) => format!("{action:?} {id}"),
                 DockEvent::Reorder(ids) => format!("order {ids:?}"),
                 DockEvent::Connect(id) => format!("connect {id}"),
@@ -125,6 +130,50 @@ fn the_menu_acts_on_its_session(cx: &mut TestAppContext) {
     assert_eq!(*events.borrow(), ["minimize 3", "close 3"]);
 }
 
+/// Those that can share the screen.
+fn can_split(dock: &Entity<Dock>, shares: Option<u64>, cx: &mut VisualTestContext) {
+    dock.update(cx, |dock, cx| {
+        let items = (1..=3).map(|id| Item {
+            split: Some(shares == Some(id)),
+            ..item(id)
+        });
+        dock.set_sessions(items.collect(), Some(1), cx);
+    });
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn the_menu_shares_the_screen_and_stops_it(cx: &mut TestAppContext) {
+    let (dock, events, cx) = open(cx);
+    can_split(&dock, Some(3), cx);
+    for tile in [1, 2] {
+        let tile = at(&dock, Some(tile), 0, cx);
+        cx.simulate_mouse_down(tile, MouseButton::Right, Modifiers::default());
+        cx.simulate_mouse_up(tile, MouseButton::Right, Modifiers::default());
+        let line = row(&dock, 1, cx);
+        cx.simulate_click(line, Modifiers::default());
+    }
+    assert_eq!(*events.borrow(), ["split 2", "unsplit 3"]);
+}
+
+#[gpui_kit::test]
+fn a_tile_dragged_out_of_the_dock_goes_to_the_sessions(cx: &mut TestAppContext) {
+    let (dock, events, cx) = open(cx);
+    can_split(&dock, None, cx);
+    let first = at(&dock, Some(0), 0, cx);
+    let away = point(px(300.), px(700.));
+    cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(away, MouseButton::Left, Modifiers::default());
+    // Back over the dock, it only changes the order.
+    cx.simulate_mouse_move(first, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(away, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(away, MouseButton::Left, Modifiers::default());
+    assert_eq!(
+        *events.borrow(),
+        ["carry 1 true", "carry 1 false", "carry 1 true", "drop 1"]
+    );
+}
+
 #[gpui_kit::test]
 fn the_buttons_open_servers_and_pin(cx: &mut TestAppContext) {
     let (dock, events, cx) = open(cx);
@@ -191,6 +240,7 @@ fn a_closed_session_takes_its_panel_away(cx: &mut TestAppContext) {
             Some(Panel::Menu {
                 id: 2,
                 menu: Menu::Windows,
+                split: None,
             }),
             cx,
         );
@@ -211,7 +261,14 @@ fn the_menu_of_a_session_reaches_its_computer(cx: &mut TestAppContext) {
         (8, shell),
     ] {
         dock.update(cx, |dock, cx| {
-            dock.set_panel(Some(Panel::Menu { id: 1, menu }), cx);
+            dock.set_panel(
+                Some(Panel::Menu {
+                    id: 1,
+                    menu,
+                    split: None,
+                }),
+                cx,
+            );
         });
         cx.run_until_parked();
         let line = row(&dock, line, cx);

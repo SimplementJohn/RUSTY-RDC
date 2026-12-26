@@ -413,6 +413,14 @@ pub fn dock_accent() -> Rgba {
     rgb(0xf0722a)
 }
 
+/// Where a session that is dragged would land, over any picture.
+pub fn drop_zone() -> Rgba {
+    Rgba {
+        a: 0.35,
+        ..dock_accent()
+    }
+}
+
 /// The dot of a session in the dock.
 pub fn session_dot(connected: bool) -> Rgba {
     rgb(if connected { 0x3fb950 } else { 0xe8a600 })

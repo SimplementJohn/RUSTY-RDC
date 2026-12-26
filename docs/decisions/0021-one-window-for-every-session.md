@@ -27,4 +27,4 @@ Each session had a window of its own, and the dock was at the edge of the main m
 - The size and the place are the same for every session, also after full screen: one that was hidden in full screen learns them when it comes back.
 - Nothing tells when the mouse comes over a window that is not in front: it is looked for eight times a second while a session is open.
 - The dock follows a window that is dragged one step behind.
-- Two sessions side by side need separate windows.
+- Two sessions side by side need separate windows. Since [ADR 0022](0022-split-screen.md), they can also share this one.

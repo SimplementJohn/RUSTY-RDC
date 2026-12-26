@@ -11,7 +11,7 @@ use std::{
 use win::{cursor, foreground, window};
 pub use win::{
     cursor::Cursor as CursorImage,
-    window::{bring_to, minimize, place, set_visible},
+    window::{bring_to, place, set_visible},
 };
 
 /// The shape of the remote pointer.

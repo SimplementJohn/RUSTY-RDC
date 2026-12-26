@@ -12,7 +12,7 @@ use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use gpui_kit::*;
 use ssh::{Event, Failure, Terminal};
-use ui_kit::tile::Face;
+use ui_kit::{part::Part, tile::Face};
 use win::monitors::Monitor;
 
 use view::View;
@@ -162,6 +162,11 @@ impl TerminalHandle {
     /// Takes the full screen of the window it replaces, or its lack of it. The caller moves the window.
     pub fn set_fullscreen(&self, fullscreen: bool, cx: &mut App) {
         self.view.update(cx, |view, cx| view.set_fullscreen(fullscreen, cx));
+    }
+
+    /// While it shares the screen with others.
+    pub fn set_part(&self, part: Option<Part>, cx: &mut App) {
+        self.view.update(cx, |view, _| view.part = part);
     }
 
     /// How many tiles the dock has: with several, Alt and a digit are for us, not for the program that runs there.

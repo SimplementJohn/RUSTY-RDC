@@ -10,7 +10,7 @@ use std::{
 use engine::{Desktop, Event, Failure, FailureKind, Pointer, Session};
 use gpui_kit::*;
 use tokio::sync::mpsc;
-use ui_kit::bar;
+use ui_kit::{bar, part::Part};
 use win::monitors::{self, Monitor};
 
 use crate::{
@@ -38,6 +38,8 @@ pub struct Remote {
     pub cursor: Rc<RefCell<Cursor>>,
     pub toggle: mpsc::UnboundedSender<Toggle>,
     pub fullscreen: bool,
+    /// Of a split screen, which goes to full screen as a whole.
+    pub part: Option<Part>,
     /// Attempt and maximum, while the connection is lost.
     pub reconnecting: Option<(u32, u32)>,
     pub round_trip: Option<u32>,
@@ -100,6 +102,7 @@ impl Remote {
         Self {
             session,
             fullscreen: !options.monitors.is_empty(),
+            part: None,
             picture,
             cursor: Rc::default(),
             toggle,
@@ -150,6 +153,16 @@ impl Remote {
                 });
             }),
         }
+    }
+
+    pub fn set_part(&mut self, part: Option<Part>, cx: &mut Context<Self>) {
+        self.part = part;
+        cx.notify();
+    }
+
+    /// Alone, or with others.
+    pub fn is_fullscreen(&self) -> bool {
+        self.fullscreen || self.part.as_ref().is_some_and(|part| part.fullscreen)
     }
 
     pub fn set_title(&mut self, title: SharedString, cx: &mut Context<Self>) {
@@ -599,6 +612,11 @@ impl Remote {
     pub fn toggle_fullscreen(&mut self, cx: &mut Context<Self>) {
         if !self.placed {
             return;
+        }
+        if let Some(part) = &self.part {
+            // It reads this session.
+            let toggle = part.toggle.clone();
+            return cx.defer(move |cx| toggle(cx));
         }
         self.several_monitors = (self.options.all_monitors)().len() > 1;
         if self.fullscreen {

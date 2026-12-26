@@ -102,7 +102,7 @@ impl SessionView {
             let grab = match remote.options.settings.keyboard {
                 KeyboardHook::ThisComputer => false,
                 KeyboardHook::RemoteComputer => true,
-                KeyboardHook::FullScreenOnly => remote.fullscreen,
+                KeyboardHook::FullScreenOnly => remote.is_fullscreen(),
             };
             // Nothing receives them while the connection is lost.
             capture.grab_system_keys(grab && !reconnecting);
