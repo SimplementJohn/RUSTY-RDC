@@ -23,6 +23,8 @@ pub enum FailureKind {
     KeyLocked,
     /// No agent runs, or it holds no key.
     Agent,
+    /// No key of the user signs in there, or there is none. The caller asks for something else.
+    NoKey,
     /// The connection stopped after it had worked.
     Lost,
     /// Among others, a server that only knows methods too old to be safe.

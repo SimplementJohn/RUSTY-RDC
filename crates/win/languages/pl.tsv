@@ -198,6 +198,7 @@ Language:	Język:
 Large	Duży
 Last 60 seconds	Ostatnie 60 sekund
 Later	Później
+Leave it empty to sign in another way.	Pozostaw puste, aby zalogować się w inny sposób.
 Left out, without an address or for another protocol: {}	Pominięte, bez adresu lub dla innego protokołu: {}
 Lists of servers	Listy serwerów
 Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Listy serwerów (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
@@ -386,6 +387,7 @@ The security certificate could not be authenticated. It may be unsafe to proceed
 The server could not be deleted.	Nie można usunąć serwera.
 The server could not be saved.	Nie można zapisać serwera.
 The server may have been installed again. But somebody may also pretend to be it and read your password. If in doubt, answer No and ask its administrator.	Serwer mógł zostać ponownie zainstalowany. Ktoś może jednak także podszywać się pod niego i odczytać hasło. W razie wątpliwości odpowiedz Nie i zapytaj administratora.
+The server “{host}” accepts none of the keys of this computer.	Serwer „{host}” nie akceptuje żadnego z kluczy tego komputera.
 The server “{host}” and RUSTY-RDC do not understand each other. The server may be too old.	Serwer „{host}” i RUSTY-RDC nie mogą się porozumieć. Serwer może być zbyt stary.
 The server “{host}” cannot be found. Check its name.	Nie można znaleźć serwera „{host}”. Sprawdź jego nazwę.
 The server “{host}” does not accept your key. Its public part has to be added there for this user.	Serwer „{host}” nie akceptuje klucza. Jego część publiczną trzeba tam dodać dla tego użytkownika.
@@ -445,6 +447,7 @@ Your Remote Desktop Services session ended, possibly for one of the following re
 Your computer can’t connect to the remote computer because an error occurred with the Remote Desktop Gateway server. Contact your network administrator for assistance.	Komputer nie może połączyć się z komputerem zdalnym, ponieważ wystąpił błąd serwera Bramy usług pulpitu zdalnego. Skontaktuj się z administratorem sieci, aby uzyskać pomoc.
 Your credentials did not work	Twoje poświadczenia nie zadziałały
 Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	Twoje poświadczenia nie zadziałały.\n\nPoświadczenia użyte do połączenia z {host} nie zadziałały. Wprowadź nowe poświadczenia.
+Your key {} is protected	Twój klucz {} jest chroniony
 Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	Nie można odczytać zapisanych ustawień. Program RUSTY-RDC zostanie uruchomiony z ustawieniami domyślnymi.
 [Code]  -  [Report a problem]  -  [Logs]	[Kod]  -  [Zgłoś problem]  -  [Dzienniki]
 after a click in the dock	po kliknięciu w doku

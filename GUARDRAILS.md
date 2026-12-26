@@ -55,6 +55,7 @@ Rules for every change, by people and by agents. If a rule here and a habit else
 2. Another key than the known one is a warning, with "No" as the default. It is never replaced without an answer.
 3. A known key belongs to one computer and one port. It is not stored among the certificates. When the known keys cannot be read, the connection fails.
 4. What a terminal shows is never logged. The server can neither read nor write the clipboard, and gets no access to the SSH agent.
+5. The keys the user has already are tried before a password is asked for, at most five, and only once the key of the server is accepted. Which ones is never logged, and a passphrase is not saved.
 
 ## Credentials
 

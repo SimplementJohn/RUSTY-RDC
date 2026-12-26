@@ -129,7 +129,7 @@ Right-click a server and choose **Save as a file...** to take it with you, or **
   <sub><b>Figure 6.</b> The terminal of an SSH server. <i>RUSTY-RDC 0.11.0, Windows 11.</i></sub>
 </p>
 
-Add a server, choose **Terminal (SSH)**, and it gets the `>_` logo and port 22. A click opens its terminal, in a window of its own. `vim`, `htop` and `tmux` have their colours and the mouse.
+Add a server, choose **Terminal (SSH)**, and it gets the `>_` logo and port 22. A click opens its terminal, in a window of its own. `vim`, `htop` and `tmux` have their colours and the mouse. If you have a key already, in `~/.ssh` or in an agent, it is tried before a password is asked for.
 
 | To | Do this |
 |---|---|

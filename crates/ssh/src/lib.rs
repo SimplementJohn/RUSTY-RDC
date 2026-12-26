@@ -3,6 +3,7 @@
 
 mod failure;
 mod keys;
+mod own;
 mod screen;
 mod session;
 mod sign_in;
@@ -10,8 +11,9 @@ mod terminal;
 
 pub use failure::{Failure, FailureKind};
 pub use keys::{Held, encode_key};
+pub use own::OwnKeys;
 pub use screen::{Color, Cursor, CursorShape, Row, Screen, Span, Style};
-pub use session::{Event, Events, HostKey, Question, Questions, Request, Session, SignIn};
+pub use session::{Event, Events, HostKey, Passphrase, Question, Questions, Request, Session, SignIn};
 pub use terminal::{Button, Modes, Palette, Select, Size, Terminal, paste_needs_care};
 
 /// Where servers listen unless told otherwise.

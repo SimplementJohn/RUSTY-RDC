@@ -23,7 +23,7 @@ use tokio::{
 };
 use zeroize::Zeroizing;
 
-use crate::{Failure, FailureKind, Size, Terminal, sign_in};
+use crate::{Failure, FailureKind, OwnKeys, Size, Terminal, sign_in};
 
 const CONNECTS_IN: Duration = Duration::from_secs(15);
 /// A connection that says nothing for this long is asked whether it is still there, three times.
@@ -54,6 +54,8 @@ pub enum SignIn {
     },
     /// The keys of the agent of this computer.
     Agent,
+    /// Whatever key the user has already, as `ssh` does.
+    Own(OwnKeys),
 }
 
 /// What the server proves to be.
@@ -78,6 +80,16 @@ pub struct Questions {
     pub title: String,
     pub text: String,
     pub questions: Vec<Question>,
+    /// Not asked by the server: a key of this computer has to be opened. An empty answer goes on without it.
+    pub passphrase: Option<Passphrase>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Passphrase {
+    /// The name of its file, without the folder.
+    pub key: String,
+    /// The last answer was wrong.
+    pub again: bool,
 }
 
 pub enum Event {
@@ -297,7 +309,7 @@ async fn run(
     commands: mpsc::UnboundedReceiver<Command>,
 ) -> Result<(), Failure> {
     // Before anything goes out: a file or an agent that is missing says so at once.
-    let identity = sign_in::prepare(request.sign_in).await?;
+    let identity = sign_in::prepare(request.sign_in, &request.host).await?;
     let stream = connect(&request.host, request.port).await?;
     let (stream, _cut) = with_cut(stream).map_err(|error| Failure::new(FailureKind::Unreachable, error.to_string()))?;
     let (met, meeting) = watch::channel(Met::No);

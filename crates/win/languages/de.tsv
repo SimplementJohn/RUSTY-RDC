@@ -198,6 +198,7 @@ Language:	Sprache:
 Large	Groß
 Last 60 seconds	Letzte 60 Sekunden
 Later	Später
+Leave it empty to sign in another way.	Leer lassen, um sich anders anzumelden.
 Left out, without an address or for another protocol: {}	Ausgelassen, da ohne Adresse oder für ein anderes Protokoll: {}
 Lists of servers	Serverlisten
 Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Serverlisten (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
@@ -386,6 +387,7 @@ The security certificate could not be authenticated. It may be unsafe to proceed
 The server could not be deleted.	Der Server konnte nicht gelöscht werden.
 The server could not be saved.	Der Server konnte nicht gespeichert werden.
 The server may have been installed again. But somebody may also pretend to be it and read your password. If in doubt, answer No and ask its administrator.	Der Server wurde möglicherweise neu installiert. Es kann sich aber auch jemand für ihn ausgeben und Ihr Kennwort lesen. Antworten Sie im Zweifel mit Nein und fragen Sie den Administrator.
+The server “{host}” accepts none of the keys of this computer.	Der Server „{host}“ akzeptiert keinen der Schlüssel dieses Computers.
 The server “{host}” and RUSTY-RDC do not understand each other. The server may be too old.	Der Server „{host}“ und RUSTY-RDC verstehen sich nicht. Der Server ist möglicherweise zu alt.
 The server “{host}” cannot be found. Check its name.	Der Server „{host}“ wurde nicht gefunden. Überprüfen Sie den Namen.
 The server “{host}” does not accept your key. Its public part has to be added there for this user.	Der Server „{host}“ akzeptiert Ihren Schlüssel nicht. Der öffentliche Teil muss dort für diesen Benutzer hinzugefügt werden.
@@ -445,6 +447,7 @@ Your Remote Desktop Services session ended, possibly for one of the following re
 Your computer can’t connect to the remote computer because an error occurred with the Remote Desktop Gateway server. Contact your network administrator for assistance.	Der Computer kann keine Verbindung mit dem Remotecomputer herstellen, da ein Fehler mit dem Remotedesktopgateway-Server aufgetreten ist. Wenden Sie sich an den Netzwerkadministrator, um Unterstützung zu erhalten.
 Your credentials did not work	Ihre Anmeldeinformationen funktionieren nicht
 Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	Ihre Anmeldeinformationen funktionieren nicht.\n\nDie für die Verbindung mit {host} verwendeten Anmeldeinformationen haben nicht funktioniert. Geben Sie neue Anmeldeinformationen ein.
+Your key {} is protected	Ihr Schlüssel {} ist geschützt
 Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	Ihre gespeicherten Einstellungen können nicht gelesen werden. RUSTY-RDC startet mit den Standardeinstellungen.
 [Code]  -  [Report a problem]  -  [Logs]	[Code]  -  [Problem melden]  -  [Protokolle]
 after a click in the dock	nach einem Klick im Dock
