@@ -40,6 +40,7 @@ fn main() {
                 open: index != 2,
                 connected: index != 1 && index != 2,
                 ssh: false,
+                split: Some(false),
             })
             .collect();
         let servers = (0..6)
@@ -67,6 +68,10 @@ fn main() {
             DockEvent::Remote(..) => {}
             DockEvent::Minimize(id) => println!("minimize {id}"),
             DockEvent::Close(id) => println!("close {id}"),
+            DockEvent::Split(id) => println!("split {id}"),
+            DockEvent::Unsplit(id) => println!("unsplit {id}"),
+            DockEvent::Carry(id, on) => println!("carry {id} {on}"),
+            DockEvent::Drop(id) => println!("drop {id}"),
             DockEvent::Reorder(ids) => println!("order {ids:?}"),
             DockEvent::Connect(id) => println!("connect {id}"),
             DockEvent::OtherComputer => println!("other computer"),

@@ -131,6 +131,7 @@ terminal = { path = "crates/ui/terminal" }
 test-server = { path = "crates/test-server" }
 ui-kit = { path = "crates/ui/ui-kit" }
 dock = { path = "crates/ui/dock" }
+split = { path = "crates/ui/split" }
 updater = { path = "crates/updater" }
 win = { path = "crates/win" }
 

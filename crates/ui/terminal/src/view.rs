@@ -13,6 +13,7 @@ use ssh::{Button, Event, Failure, Held, Measure, Screen, Select, Size, Terminal,
 use ui_kit::{
     bar::Bar,
     i18n::tr,
+    part::Part,
     theme,
     widgets::{self, Scrolled, scroll_bar, scroll_bar_width},
 };
@@ -73,6 +74,8 @@ pub struct View {
     wheel: f32,
     pub covered: bool,
     pub fullscreen: bool,
+    /// Of a split screen, which goes to full screen as a whole.
+    pub part: Option<Part>,
     pub bar: Bar,
     /// Draws again once the bar may go.
     pub bar_leaves: Option<Task<()>>,
@@ -131,6 +134,7 @@ impl View {
             wheel: 0.,
             covered: false,
             fullscreen: false,
+            part: None,
             bar: Bar::default(),
             bar_leaves: None,
             stats_open: false,
@@ -350,6 +354,11 @@ impl View {
     // Full screen and the size of the text.
 
     pub fn toggle_fullscreen(&mut self, cx: &mut Context<Self>) {
+        if let Some(part) = &self.part {
+            // It reads this window.
+            let toggle = part.toggle.clone();
+            return cx.defer(move |cx| toggle(cx));
+        }
         let hwnd = self.hwnd();
         self.fullscreen = !self.fullscreen;
         if self.fullscreen {

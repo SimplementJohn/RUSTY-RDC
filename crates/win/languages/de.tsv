@@ -134,6 +134,7 @@ Do you want to connect to all of them?	Möchten Sie die Verbindung mit allen her
 Do you want to connect?	Möchten Sie die Verbindung herstellen?
 Do you want to delete the credentials saved for this computer?	Möchten Sie die für diesen Computer gespeicherten Anmeldeinformationen löschen?
 Do you want to delete the server “{}” and its saved password?	Möchten Sie den Server „{}“ und sein gespeichertes Kennwort löschen?
+Do you want to disconnect the {} sessions of the split screen?	Möchten Sie die {} Sitzungen des geteilten Bildschirms trennen?
 Do you want to remove the server “{}” from this file?	Möchten Sie den Server „{}“ aus dieser Datei entfernen?
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Möchten Sie RUSTY-RDC deinstallieren? Ihre Einstellungen, Verbindungsdateien und gespeicherten Anmeldeinformationen bleiben erhalten.
 Dock at the edge of the screen	Dock am Bildschirmrand
@@ -294,6 +295,7 @@ Remote computers:	Remotecomputer:
 Remote desktop (&RDP)	Remotedesktop (&RDP)
 Remove from favourites	Aus Favoriten entfernen
 Remove from the dock	Aus Dock entfernen
+Remove from the split screen	Aus dem geteilten Bildschirm entfernen
 Restart	Neu starten
 Restart the remote PC...	Remote-PC neu starten...
 Restart the server...	Server neu starten...
@@ -349,6 +351,7 @@ Shut down “{}”?\n\nEverybody connected will be disconnected. RUSTY-RDC canno
 Small	Klein
 Smart card or Windows Hello for Business	Smartcard oder Windows Hello for Business
 Solid	Deckend
+Split screen	Geteilter Bildschirm
 Start RUSTY-RDC from the Start menu.	Starten Sie RUSTY-RDC über das Startmenü.
 Start RUSTY-RDC from the menu of your applications.	Starten Sie RUSTY-RDC über das Anwendungsmenü.
 Start with the file	Mit der Datei starten
@@ -402,6 +405,7 @@ The server “{host}” does not accept your key. Its public part has to be adde
 The server “{host}” does not answer. Check that it is turned on, that SSH is enabled there, and that the port is the right one.	Der Server „{host}“ antwortet nicht. Überprüfen Sie, ob er eingeschaltet ist, ob SSH dort aktiviert ist und ob der Port stimmt.
 The server “{host}” refused the sign-in.	Der Server „{host}“ hat die Anmeldung abgelehnt.
 The settings could not be saved.	Die Einstellungen konnten nicht gespeichert werden.
+The split screen already has four sessions. Drag this one onto one of them to take its place.	Der geteilte Bildschirm enthält bereits vier Sitzungen. Ziehen Sie diese auf eine davon, um deren Platz einzunehmen.
 The uninstallation could not finish.	Die Deinstallation konnte nicht abgeschlossen werden.
 The user name or the password is wrong.	Der Benutzername oder das Kennwort ist falsch.
 The width of the Remote Desktop window.	Die Breite des Remotedesktopfensters.
@@ -414,6 +418,7 @@ This is a demonstration: nothing is saved and no connection is made.	Dies ist ei
 This passphrase does not open the key.	Diese Passphrase öffnet den Schlüssel nicht.
 This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	Dieses Bild kann nicht verwendet werden. Wählen Sie eine PNG-, JPG- oder ICO-Datei mit höchstens 8 MB.
 This server, with its look (.rrdp)	Dieser Server, mit seinem Aussehen (.rrdp)
+This session uses several monitors. Bring it back to one for the split screen.	Diese Sitzung verwendet mehrere Monitore. Beschränken Sie sie für den geteilten Bildschirm auf einen.
 This system takes care of the program. To remove it: sudo apt remove rusty-rdc	Das System verwaltet dieses Programm. So entfernen Sie es: sudo apt remove rusty-rdc
 Tick the computers to put in the file. The passwords are never in it.	Markieren Sie die Computer für die Datei. Die Kennwörter stehen nie darin.
 Transport	Transport
