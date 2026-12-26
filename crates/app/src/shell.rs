@@ -55,7 +55,12 @@ pub(crate) fn command(action: Remote) -> Option<&'static str> {
         Remote::Update => UPDATE,
         Remote::Restart => RESTART,
         Remote::ShutDown => SHUT_DOWN,
-        Remote::TaskManager | Remote::CtrlAltDel | Remote::Lock | Remote::Smooth | Remote::Reconnect => return None,
+        Remote::TaskManager
+        | Remote::CtrlAltDel
+        | Remote::Lock
+        | Remote::Smooth
+        | Remote::Reconnect
+        | Remote::Files => return None,
     })
 }
 

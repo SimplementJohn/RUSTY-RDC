@@ -2,11 +2,15 @@
 
 use std::{
     cell::{Cell, RefCell},
+    path::{Path, PathBuf},
     rc::Rc,
     time::{Duration, Instant},
 };
 
-use gpui_kit::{ClipboardItem, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{
+    ClipboardItem, ExternalPaths, FileDropEvent, Modifiers, MouseButton, Pixels, Point, TestAppContext,
+    VisualTestContext, point, px,
+};
 use ssh::{Event, Failure, FailureKind, Measure, Request, Session, SignIn, Size, Terminal};
 use test_server::{
     PASSWORD, USERNAME,
@@ -24,6 +28,9 @@ struct Bench {
     reconnections: Rc<Cell<u32>>,
     switched: Rc<RefCell<Vec<usize>>>,
     paces: Rc<RefCell<Vec<Option<Duration>>>>,
+    /// Whose files show.
+    opened: Rc<RefCell<Option<Session>>>,
+    downloads: Rc<RefCell<Option<PathBuf>>>,
 }
 
 fn bench(cx: &mut TestAppContext) -> Bench {
@@ -32,8 +39,18 @@ fn bench(cx: &mut TestAppContext) -> Bench {
     let terminal = Terminal::new(Size::default());
     let (ended, reconnections, switched) = <(Rc<Cell<bool>>, Rc<Cell<u32>>, Rc<RefCell<Vec<usize>>>)>::default();
     let paces = Rc::<RefCell<Vec<Option<Duration>>>>::default();
+    let opened = Rc::<RefCell<Option<Session>>>::default();
+    let downloads = Rc::<RefCell<Option<PathBuf>>>::default();
     let handle = cx.update(|cx| {
         let options = Options {
+            files: Rc::new({
+                let opened = opened.clone();
+                move |_| Some(Box::pin(opened.borrow().as_ref()?.files()) as _)
+            }),
+            downloads: Rc::new({
+                let downloads = downloads.clone();
+                move || downloads.borrow().clone()
+            }),
             title: "srv-demo.example".into(),
             face: None,
             text_size: DEFAULT_SIZE,
@@ -64,6 +81,8 @@ fn bench(cx: &mut TestAppContext) -> Bench {
         reconnections,
         switched,
         paces,
+        opened,
+        downloads,
     }
 }
 
@@ -386,4 +405,116 @@ fn the_connection_is_measured_while_somebody_looks(cx: &mut TestAppContext) {
     assert_eq!((asked(cx), round_trip(cx)), (vec![rarely, None], None));
     cx.update(|cx| bench.handle.set_link(Link::Connected, cx));
     assert_eq!(asked(cx), [rarely], "the new connection has to be told");
+}
+
+// Files.
+
+/// Until the condition holds. The transfers run in other threads.
+fn wait(cx: &mut TestAppContext, what: &str, mut holds: impl FnMut(&mut TestAppContext) -> bool) {
+    let start = Instant::now();
+    loop {
+        cx.run_until_parked();
+        if holds(cx) {
+            return;
+        }
+        assert!(start.elapsed() < Duration::from_secs(20), "no {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn drop_on(window: &mut VisualTestContext, at: Point<Pixels>, path: &Path) {
+    let paths = ExternalPaths([path.to_owned()].into_iter().collect());
+    window.simulate_event(FileDropEvent::Entered { position: at, paths });
+    window.simulate_event(FileDropEvent::Pending { position: at });
+    window.simulate_event(FileDropEvent::Submit { position: at });
+}
+
+#[gpui_kit::test]
+fn files_go_there_by_a_drop_and_come_back(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let bench = bench(cx);
+    let (server, session, _events) = connect(&bench.terminal);
+    *bench.opened.borrow_mut() = Some(session);
+    std::fs::create_dir(server.home().join("sub")).unwrap();
+    let here = tempfile::tempdir().unwrap();
+    let file = here.path().join("a.txt");
+    std::fs::write(&file, "one").unwrap();
+    let view = bench.handle.view.clone();
+    let listed = |cx: &TestAppContext| view.read_with(cx, |view, _| view.shown_files());
+    let message = |cx: &TestAppContext| view.read_with(cx, |view, _| view.files_message());
+    let mut window = main_window(cx);
+
+    // On the text: to the home folder, and the panel opens.
+    let columns = bench.terminal.size().columns;
+    drop_on(&mut window, point(px(100.), px(100.)), &file);
+    let wanted = Some(("/home/demo".to_owned(), vec!["sub".to_owned(), "a.txt".to_owned()]));
+    wait(cx, "file there", |cx| listed(cx) == wanted);
+    assert_eq!(message(cx).as_deref(), Some("Sent: 1 file(s)."));
+    assert_eq!(std::fs::read(server.home().join("a.txt")).unwrap(), b"one");
+    assert!(bench.terminal.size().columns < columns, "the text makes room");
+
+    // Once more: the user is asked.
+    std::fs::write(&file, "two").unwrap();
+    drop_on(&mut window, point(px(100.), px(100.)), &file);
+    let asks = |cx: &mut TestAppContext| view.read_with(cx, |view, _| view.asks_to_replace());
+    wait(cx, "question", asks);
+    assert_eq!(std::fs::read(server.home().join("a.txt")).unwrap(), b"one");
+    view.update(cx, |view, cx| view.answer(true, cx));
+    wait(cx, "new content", |_| {
+        std::fs::read(server.home().join("a.txt")).is_ok_and(|text| text == b"two")
+    });
+    wait(cx, "end", |cx| message(cx).is_some() && listed(cx) == wanted);
+
+    // On the first row, a folder.
+    let right = window.update(|window, _| window.viewport_size().width);
+    let row = |index: f32| point(right - px(200.), px(8. + 23. + 6. + 1. + 24. * (index + 0.5)));
+    drop_on(&mut window, row(0.), &file);
+    wait(cx, "file in the folder", |_| server.home().join("sub/a.txt").exists());
+    wait(cx, "end", |cx| message(cx).is_some() && listed(cx) == wanted);
+
+    // Back, with the keyboard.
+    *bench.downloads.borrow_mut() = Some(here.path().into());
+    window.simulate_click(row(0.), Modifiers::default());
+    window.simulate_keystrokes("down enter");
+    wait(cx, "file here", |_| here.path().join("a (2).txt").exists());
+    window.simulate_keystrokes("home enter");
+    wait(cx, "folder", |cx| {
+        listed(cx) == Some(("/home/demo/sub".into(), vec!["a.txt".into()]))
+    });
+    window.simulate_keystrokes("backspace");
+    wait(cx, "way up", |cx| listed(cx) == wanted);
+    window.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(bench.terminal.size().columns, columns);
+    assert!(received_nothing(&server), "no key of the list went to the shell");
+}
+
+fn received_nothing(server: &SshServer) -> bool {
+    !server.seen().iter().any(|seen| matches!(seen, SshSeen::Data(_)))
+}
+
+#[gpui_kit::test]
+fn files_come_back_with_the_connection(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let bench = bench(cx);
+    let view = bench.handle.view.clone();
+    let message = |cx: &TestAppContext| view.read_with(cx, |view, _| view.files_message());
+    let mut window = main_window(cx);
+    // Without a connection yet.
+    window.simulate_keystrokes("ctrl-shift-e");
+    wait(cx, "reason", |cx| {
+        message(cx).as_deref() == Some("The connection is lost.")
+    });
+    let (server, session, _events) = connect(&bench.terminal);
+    std::fs::write(server.home().join("a.txt"), "").unwrap();
+    *bench.opened.borrow_mut() = Some(session);
+    cx.update(|cx| {
+        bench.handle.set_link(Link::Connecting, cx);
+        bench.handle.set_link(Link::Connected, cx);
+    });
+    let wanted = Some(("/home/demo".to_owned(), vec!["a.txt".to_owned()]));
+    wait(cx, "list", |cx| {
+        view.read_with(cx, |view, _| view.shown_files()) == wanted
+    });
+    assert_eq!(message(cx), None);
 }

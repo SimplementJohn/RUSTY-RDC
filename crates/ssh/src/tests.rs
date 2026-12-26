@@ -480,3 +480,257 @@ async fn the_connection_is_measured_only_when_asked() {
     while events.try_recv().is_ok() {}
     assert!(timeout(silence, events.recv()).await.is_err(), "no more");
 }
+
+// Files.
+
+async fn with_files() -> (SshServer, Session, Events, Files) {
+    let server = SshServer::start(Accepts::Password, None).unwrap();
+    let terminal = Terminal::new(Size::default());
+    let (session, mut events) = Session::start(request(&server, password(PASSWORD)), &terminal).unwrap();
+    assert!(follow(&mut events, true, &[]).await.connected());
+    let files = session.files().await.unwrap();
+    (server, session, events, files)
+}
+
+/// The last word of a transfer.
+async fn end(mut transfer: Transfer) -> Progress {
+    loop {
+        let progress = timeout(Duration::from_secs(20), transfer.next()).await;
+        match progress.expect("in time").expect("an end") {
+            Progress::Working { done, total, .. } => assert!(done <= total),
+            last => return last,
+        }
+    }
+}
+
+fn names(folder: &std::path::Path) -> Vec<String> {
+    let inside = std::fs::read_dir(folder).unwrap();
+    let mut names: Vec<_> = inside
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// More than one piece, and different everywhere.
+fn large() -> Vec<u8> {
+    (0..700_001_u32).flat_map(u32::to_le_bytes).collect()
+}
+
+#[tokio::test]
+async fn folders_go_there_and_back() {
+    let (server, _session, _events, files) = with_files().await;
+    let here = tempfile::tempdir().unwrap();
+    let folder = here.path().join("été");
+    std::fs::create_dir_all(folder.join("empty")).unwrap();
+    std::fs::write(folder.join("large.bin"), large()).unwrap();
+    std::fs::write(folder.join("nothing"), "").unwrap();
+
+    let home = files.list(&RemotePath::home()).await.unwrap();
+    assert_eq!(home.path.shown(), "/home/demo");
+    assert!(home.entries.is_empty());
+    let sent = end(files.send(vec![folder], home.path.clone(), false)).await;
+    assert!(
+        matches!(
+            sent,
+            Progress::Done {
+                files: 2,
+                skipped: 0,
+                place: None
+            }
+        ),
+        "{sent:?}"
+    );
+    let there = server.home().join("été");
+    assert_eq!(names(&there), ["empty", "large.bin", "nothing"]);
+    assert_eq!(std::fs::read(there.join("large.bin")).unwrap(), large());
+
+    let listed = files.list(&home.path).await.unwrap();
+    assert_eq!(listed.entries.len(), 1);
+    assert!(listed.entries[0].is_folder && listed.entries[0].name == "été");
+    let inside = files.list(&listed.entries[0].path).await.unwrap();
+    let inside: Vec<_> = inside
+        .entries
+        .iter()
+        .map(|entry| (entry.name.as_str(), entry.size))
+        .collect();
+    assert_eq!(inside[1..], [("large.bin", 2_800_004), ("nothing", 0)], "folders first");
+
+    // Twice: the second one gets a number.
+    let place = tempfile::tempdir().unwrap();
+    for name in ["été", "été (2)"] {
+        let fetched = end(files.fetch(vec![listed.entries[0].path.clone()], place.path().into())).await;
+        assert!(
+            matches!(
+                fetched,
+                Progress::Done {
+                    files: 2,
+                    skipped: 0,
+                    ..
+                }
+            ),
+            "{fetched:?}"
+        );
+        assert_eq!(names(&place.path().join(name)), ["empty", "large.bin", "nothing"]);
+        assert_eq!(
+            std::fs::read(place.path().join(name).join("large.bin")).unwrap(),
+            large()
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_file_there_is_only_replaced_when_asked() {
+    let (server, _session, _events, files) = with_files().await;
+    std::fs::write(server.home().join("a.txt"), "old").unwrap();
+    let here = tempfile::tempdir().unwrap();
+    let paths = ["a.txt", "b.txt"].map(|name| here.path().join(name));
+    for path in &paths {
+        std::fs::write(path, "new").unwrap();
+    }
+    let sent = end(files.send(paths.to_vec(), RemotePath::home(), false)).await;
+    assert!(
+        matches!(&sent, Progress::Exist(names) if names == &["a.txt"]),
+        "{sent:?}"
+    );
+    assert_eq!(names(server.home()), ["a.txt"], "nothing was sent");
+    let sent = end(files.send(paths.to_vec(), RemotePath::home(), true)).await;
+    assert!(matches!(sent, Progress::Done { files: 2, .. }), "{sent:?}");
+    assert_eq!(names(server.home()), ["a.txt", "b.txt"], "and nothing is left beside");
+    assert_eq!(std::fs::read(server.home().join("a.txt")).unwrap(), b"new");
+}
+
+#[tokio::test]
+async fn a_transfer_that_stops_leaves_nothing() {
+    let (server, _session, _events, files) = with_files().await;
+    let here = tempfile::tempdir().unwrap();
+    let huge = here.path().join("huge.bin");
+    std::fs::File::create(&huge).unwrap().set_len(400 << 20).unwrap();
+    let mut transfer = files.send(vec![huge.clone()], RemotePath::home(), false);
+    let first = timeout(Duration::from_secs(20), transfer.next()).await.unwrap();
+    assert!(matches!(first, Some(Progress::Working { .. })), "{first:?}");
+    assert_eq!(names(server.home()).len(), 1);
+    assert!(!server.home().join("huge.bin").exists(), "not under its name yet");
+    transfer.stop().now();
+    let rest = async { while transfer.next().await.is_some() {} };
+    timeout(Duration::from_secs(20), rest).await.unwrap();
+    assert!(names(server.home()).is_empty(), "clean once it says so");
+
+    std::fs::rename(&huge, server.home().join("huge.bin")).unwrap();
+    let place = tempfile::tempdir().unwrap();
+    let path = files.list(&RemotePath::home()).await.unwrap().entries.remove(0).path;
+    let mut transfer = files.fetch(vec![path], place.path().into());
+    let first = timeout(Duration::from_secs(20), transfer.next()).await.unwrap();
+    assert!(matches!(first, Some(Progress::Working { .. })), "{first:?}");
+    drop(transfer);
+    until("a clean folder here", || names(place.path()).is_empty()).await;
+}
+
+#[tokio::test]
+async fn what_fails_says_why() {
+    let (server, session, _events, files) = with_files().await;
+    std::fs::write(server.home().join("denied.txt"), "").unwrap();
+    let home = files.list(&RemotePath::home()).await.unwrap().path;
+    let place = tempfile::tempdir().unwrap();
+    for (name, kind) in [("denied.txt", FileErrorKind::Denied), ("gone", FileErrorKind::Missing)] {
+        let failed = end(files.fetch(vec![home.join(name.as_bytes())], place.path().into())).await;
+        assert!(
+            matches!(&failed, Progress::Failed { error, .. } if error.kind == kind),
+            "{failed:?}"
+        );
+    }
+    let failed = end(files.send(vec![place.path().join("gone")], home.clone(), false)).await;
+    assert!(
+        matches!(&failed, Progress::Failed { error, .. } if error.kind == FileErrorKind::Local),
+        "{failed:?}"
+    );
+    server.drop_connection();
+    let lost = timeout(Duration::from_secs(20), files.list(&home))
+        .await
+        .expect("no wait");
+    assert_eq!(lost.unwrap_err().kind, FileErrorKind::Lost);
+    let lost = timeout(Duration::from_secs(20), session.files())
+        .await
+        .expect("no wait");
+    assert_eq!(lost.err().unwrap().kind, FileErrorKind::Lost);
+}
+
+/// Passes everything on, this much later. Each way.
+async fn slow_line(to: std::net::SocketAddr, delay: Duration) -> std::net::SocketAddr {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (near, _) = listener.accept().await.unwrap();
+        let far = tokio::net::TcpStream::connect(to).await.unwrap();
+        let (near, far) = (near.into_split(), far.into_split());
+        for (mut from, mut into) in [(near.0, far.1), (far.0, near.1)] {
+            let (sender, mut waiting) = tokio::sync::mpsc::unbounded_channel::<(Instant, Vec<u8>)>();
+            tokio::spawn(async move {
+                let mut piece = vec![0; 256 * 1024];
+                while let Ok(read @ 1..) = from.read(&mut piece).await {
+                    _ = sender.send((Instant::now() + delay, piece[..read].to_vec()));
+                }
+            });
+            tokio::spawn(async move {
+                while let Some((at, bytes)) = waiting.recv().await {
+                    tokio::time::sleep_until(at.into()).await;
+                    if into.write_all(&bytes).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    address
+}
+
+/// `cargo test -p ssh --release how_fast -- --ignored --nocapture`
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+#[ignore = "a measure, not a check"]
+async fn how_fast_files_go() {
+    for delay in [0, 20] {
+        let server = SshServer::start(Accepts::Password, None).unwrap();
+        let mut request = request(&server, password(PASSWORD));
+        if delay > 0 {
+            request.port = slow_line(server.address(), Duration::from_millis(delay)).await.port();
+        }
+        let terminal = Terminal::new(Size::default());
+        let (session, mut events) = Session::start(request, &terminal).unwrap();
+        assert!(follow(&mut events, true, &[]).await.connected());
+        let files = session.files().await.unwrap();
+        let here = tempfile::tempdir().unwrap();
+        let (large, many) = (here.path().join("large"), here.path().join("many"));
+        std::fs::write(&large, vec![7; 100 << 20]).unwrap();
+        std::fs::create_dir(&many).unwrap();
+        for index in 0..100 {
+            std::fs::write(many.join(index.to_string()), [7; 2000]).unwrap();
+        }
+        for (what, path) in [("100 MB", large), ("100 small files", many)] {
+            let start = Instant::now();
+            let sent = files.send(vec![path.clone()], RemotePath::home(), false);
+            let sent = timeout(Duration::from_secs(60), end(sent)).await;
+            let there = start.elapsed();
+            let place = tempfile::tempdir().unwrap();
+            let name = path.file_name().unwrap().to_str().unwrap();
+            let from = files
+                .list(&RemotePath::home())
+                .await
+                .unwrap()
+                .path
+                .join(name.as_bytes());
+            let start = Instant::now();
+            let fetched = timeout(
+                Duration::from_secs(60),
+                end(files.fetch(vec![from], place.path().into())),
+            )
+            .await;
+            println!(
+                "{} ms round trip, {what}: there {there:?}, back {:?}",
+                2 * delay,
+                start.elapsed()
+            );
+            assert!(matches!(sent, Ok(Progress::Done { .. })) && matches!(fetched, Ok(Progress::Done { .. })));
+        }
+    }
+}

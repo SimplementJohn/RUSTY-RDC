@@ -70,6 +70,7 @@ Always &ask for credentials	&Altijd om referenties vragen
 Appearance	Uiterlijk
 Apply Windows &key combinations:	Windows-&toetscombinaties toepassen:
 Ask for password (NTLM)	Om wachtwoord vragen (NTLM)
+B	B
 Backup at 10 pm	Back-up om 22.00 uur
 Because of a protocol error, this session will be disconnected. Please try connecting to the remote computer again.	Vanwege een protocolfout wordt deze sessie verbroken. Probeer opnieuw verbinding te maken met de externe computer.
 Bro&wse...	Bla&deren...
@@ -139,12 +140,17 @@ Do you want to remove the server “{}” from this file?	Wilt u de server '{}' 
 Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	Wilt u RUSTY-RDC verwijderen? Uw instellingen, verbindingsbestanden en opgeslagen referenties blijven behouden.
 Dock at the edge of the screen	Dock aan de rand van het scherm
 Dock in the window	Dock in het venster
+Download	Downloaden
 Download...	Downloaden...
+Downloaded: {} file(s).	Gedownload: {} bestand(en).
 Downloading version {}...	Versie {} downloaden...
+Downloading {}	{} downloaden
 Drag the pinned charts where you want them. They stay there once this panel is closed.	Sleep de vastgemaakte grafieken naar de gewenste plaats. Ze blijven daar als dit paneel is gesloten.
 Dri&ves	&Stations
 Drive	Station
 Drives that I plug in la&ter	Stations die ik &later aansluit
+Drop to send to your home folder	Loslaten om naar uw persoonlijke map te verzenden
+Drop to send to {}	Loslaten om te verzenden naar {}
 Duplicate	Dupliceren
 Duration	Duur
 Edit...	Bewerken...
@@ -159,12 +165,14 @@ F11 to leave full screen	F11 om volledig scherm te verlaten
 File of servers	Serverbestand
 File “{}”	Bestand '{}'
 Files	Bestanden
+Files (Ctrl+Shift+E)	Bestanden (Ctrl+Shift+E)
 First connection to this server. Is it the right one?	Eerste verbinding met deze server. Is het de juiste?
 Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	Mappen worden labels. Wachtwoorden worden niet overgenomen, en stations, poorten en de microfoon worden niet gedeeld.
 Follow the log	Logboek volgen
 From my servers...	Uit mijn servers...
 Front desk	Receptie
 Full Screen	Volledig scherm
+GB	GB
 Gateway:	Gateway:
 General	Algemeen
 GitHub could not be reached. Check your Internet connection.	GitHub is niet bereikbaar. Controleer uw internetverbinding.
@@ -180,6 +188,7 @@ High Color (15 bit)	Hoge kleuren (15-bits)
 High Color (16 bit)	Hoge kleuren (16-bits)
 High-speed broadband (2 Mbps - 10 Mbps)	Snel breedband (2 Mbps - 10 Mbps)
 Highest Quality (32 bit)	Hoogste kwaliteit (32-bits)
+Home folder	Persoonlijke map
 If server &authentication fails:	Als server&verificatie mislukt:
 Import ({})	Importeren ({})
 Import servers	Servers importeren
@@ -203,6 +212,7 @@ Last 60 seconds	Laatste 60 seconden
 Later	Later
 Leave it empty to sign in another way.	Laat dit leeg om u op een andere manier aan te melden.
 Left out, without an address or for another protocol: {}	Overgeslagen, zonder adres of voor een ander protocol: {}
+Left out: {} (links, special files).	Overgeslagen: {} (koppelingen, speciale bestanden).
 Lists of servers	Serverlijsten
 Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	Serverlijsten (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
 Lists the monitors of this computer and their identifiers.	Geeft de monitors van deze computer en hun id’s weer.
@@ -234,6 +244,7 @@ No settings folder.	Geen instellingenmap.
 No thanks	Nee, bedankt
 None specified	Niets opgegeven
 Not found	Niet gevonden
+Not found on the server.	Niet gevonden op de server.
 Not supported. Choose the gateway in the Advanced tab or in an .rdp file.	Niet ondersteund. Kies de gateway op het tabblad Geavanceerd of in een .rdp-bestand.
 Nothing was imported.	Er is niets geïmporteerd.
 On the remote computer	Op de externe computer
@@ -244,9 +255,12 @@ Opacity:	Dekking:
 Open	Openen
 Open .&rdp files...	.&rdp koppelen...
 Open another session	Nog een sessie openen
+Open the folder	Map openen
+Opening...	Openen...
 Opens the given .rdp file for editing.	Opent het opgegeven .rdp-bestand om het te bewerken.
 Opens with RUSTY-RDC only.	Wordt alleen met RUSTY-RDC geopend.
 Other computer...	Andere computer...
+Parent folder	Bovenliggende map
 Password	Wachtwoord
 Paste	Plakken
 Paste {} line(s)? Each of them may run at once.	{} regel(s) plakken? Elke regel kan meteen worden uitgevoerd.
@@ -280,6 +294,7 @@ Reconnect	Opnieuw verbinden
 Reconnecting...	Herverbinden...
 Reconnections	Herverbindingen
 Record &from this computer	&Vanaf deze computer opnemen
+Refresh	Vernieuwen
 Remote Desktop	Verbinding met
 Remote Desktop Connection	Verbinding met extern bureaublad
 Remote Desktop Connection Usage	Syntaxis van Verbinding met extern bureaublad
@@ -296,6 +311,7 @@ Remote desktop (&RDP)	Extern bureaublad (&RDP)
 Remove from favourites	Uit favorieten halen
 Remove from the dock	Uit dock halen
 Remove from the split screen	Uit het gesplitste scherm verwijderen
+Replace	Vervangen
 Restart	Herstarten
 Restart the remote PC...	Externe pc herstarten...
 Restart the server...	Server opnieuw opstarten...
@@ -327,8 +343,12 @@ Saved credentials will be used to connect to this computer. You can [edit] or [d
 Saved password	Opgeslagen wachtwoord
 Saved server	Opgeslagen server
 Select &all	&Alles selecteren
+Send files	Bestanden verzenden
+Send...	Verzenden...
+Sending {}	{} verzenden
 Sent	Verzonden
 Sent again:	Herzonden:
+Sent: {} file(s).	Verzonden: {} bestand(en).
 Separate windows	Aparte vensters
 Server authentication	Serververificatie
 Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	Met serververificatie wordt gecontroleerd of u verbinding maakt met de bedoelde externe computer. Hoe streng de verificatie moet zijn om verbinding te maken, wordt bepaald door het beveiligingsbeleid van uw systeem.
@@ -361,6 +381,7 @@ Stats for nerds	Nerdstatistieken
 Style of the interface for this run.	Stijl van de interface voor deze keer.
 Style:	Stijl:
 System information	Systeeminformatie
+TB	TB
 TCP delay	TCP-vertraging
 TCP throughput	TCP-doorvoer
 Take this chart off the screen	Deze grafiek van het scherm halen
@@ -368,6 +389,7 @@ Task Manager	Taakbeheer
 Terminal	Terminal
 Terminal (SS&H)	Terminal (SS&H)
 The .rdp file to use for the connection.	Het .rdp-bestand voor de verbinding.
+The Downloads folder cannot be found.	De map Downloads is niet gevonden.
 The Remote Desktop Gateway server name is blank. Enter a valid server name.	De naam van de Extern-bureaubladgatewayserver is leeg. Voer een geldige servernaam in.
 The address of this SSH server is not valid: {}	Het adres van deze SSH-server is niet geldig: {}
 The author of this connection file is unknown. Connect only if you know where it comes from.	De maker van dit verbindingsbestand is onbekend. Maak alleen verbinding als u weet waar het vandaan komt.
@@ -397,6 +419,7 @@ The same as /multimon in RUSTY-RDC.	Hetzelfde als /multimon in RUSTY-RDC.
 The security certificate could not be authenticated. It may be unsafe to proceed.	Het beveiligingscertificaat kan niet worden geverifieerd. Doorgaan is mogelijk onveilig.
 The server could not be deleted.	De server kan niet worden verwijderd.
 The server could not be saved.	De server kan niet worden opgeslagen.
+The server denies access.	De server weigert de toegang.
 The server may have been installed again. But somebody may also pretend to be it and read your password. If in doubt, answer No and ask its administrator.	De server is misschien opnieuw geïnstalleerd. Maar iemand kan zich ook voordoen als de server en uw wachtwoord lezen. Antwoord bij twijfel Nee en vraag het de beheerder.
 The server “{host}” accepts none of the keys of this computer.	De server “{host}” accepteert geen van de sleutels van deze computer.
 The server “{host}” and RUSTY-RDC do not understand each other. The server may be too old.	De server ‘{host}’ en RUSTY-RDC begrijpen elkaar niet. De server is misschien te oud.
@@ -414,13 +437,16 @@ There is no other saved server to add to this file.	Er is geen andere opgeslagen
 These credentials will be used to connect to {host}.	Deze referenties worden gebruikt om verbinding te maken met {host}.
 This computer, for Windows (.rdp)	Deze computer, voor Windows (.rdp)
 This connection file cannot be opened.	Dit verbindingsbestand kan niet worden geopend.
+This folder is empty. Drop files here.	Deze map is leeg. Sleep bestanden hierheen.
 This is a demonstration: nothing is saved and no connection is made.	Dit is een demonstratie: er wordt niets opgeslagen en geen verbinding gemaakt.
 This passphrase does not open the key.	Deze wachtwoordzin opent de sleutel niet.
 This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	Deze afbeelding kan niet worden gebruikt. Kies een PNG-, JPG- of ICO-bestand van maximaal 8 MB.
+This server does not offer file transfer (SFTP).	Deze server biedt geen bestandsoverdracht (SFTP).
 This server, with its look (.rrdp)	Deze server, met zijn uiterlijk (.rrdp)
 This session uses several monitors. Bring it back to one for the split screen.	Deze sessie gebruikt meerdere monitoren. Breng haar terug naar één voor het gesplitste scherm.
 This system takes care of the program. To remove it: sudo apt remove rusty-rdc	Het systeem beheert dit programma. Verwijderen: sudo apt remove rusty-rdc
 Tick the computers to put in the file. The passwords are never in it.	Vink de computers voor het bestand aan. De wachtwoorden staan er nooit in.
+Transfer cancelled.	Overdracht geannuleerd.
 Transport	Transport
 True Color (24 bit)	Ware kleuren (24-bits)
 Turn on those that start with the .rrdp. The others wait for a click in the dock.	Zet aan wat met de .rrdp start. De andere wachten op een klik in het dock.
@@ -497,4 +523,6 @@ the whole file is encrypted. Save it again in mRemoteNG without full file encryp
 this is not a list of servers we know.	dit is geen bekende serverlijst.
 {} (copy)	{} (kopie)
 {} asks:	{} vraagt:
+“{}” and {n} more exist already. Replace them?	{} en nog {n} bestaan al. Vervangen?
 “{}” does not wait for a command: a program such as an editor fills the terminal, or the connection is lost. Quit it or reconnect, then try again.	“{}” wacht niet op een opdracht: een programma zoals een editor vult de terminal, of de verbinding is verbroken. Sluit het af of maak opnieuw verbinding en probeer het dan nog eens.
+“{}” exists already. Replace it?	{} bestaat al. Vervangen?

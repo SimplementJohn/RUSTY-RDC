@@ -69,7 +69,7 @@ Released as an early version. The open boxes are written and wait for a check ag
 - [x] One window for every session, with the dock in it
 - [x] Up to four sessions side by side in it, on Windows
 - [ ] The same on Linux
-- [ ] File transfer (SFTP) in the same connection
+- [x] File transfer (SFTP) in the same connection
 - [ ] Tunnels
 
 ## 0.12: tools for a session

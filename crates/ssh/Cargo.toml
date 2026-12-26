@@ -10,8 +10,10 @@ doctest = false
 
 [dependencies]
 alacritty_terminal.workspace = true
+futures-util.workspace = true
 log.workspace = true
 russh.workspace = true
+russh-sftp.workspace = true
 tokio.workspace = true
 zeroize.workspace = true
 

@@ -48,6 +48,16 @@ pub async fn open_key(owner: isize, title: &'static str, current: Option<PathBuf
     Ok(files.into_iter().next())
 }
 
+/// Any files. Empty when cancelled.
+pub async fn open_files(owner: isize, title: &'static str) -> Result<Vec<PathBuf>> {
+    let request = SelectedFiles::open_file()
+        .identifier(identifier(owner))
+        .title(title)
+        .modal(true)
+        .multiple(true);
+    paths(request.send().await.and_then(|request| request.response()))
+}
+
 /// The lists of other programs, or connection files. Empty when cancelled.
 pub async fn open_lists(owner: isize, title: &'static str) -> Result<Vec<PathBuf>> {
     let name = tr("Listes de serveurs", "Lists of servers");

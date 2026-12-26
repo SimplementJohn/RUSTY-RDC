@@ -22,6 +22,7 @@ use win::monitors::{self, Monitor};
 use crate::{
     DEFAULT_SIZE, Ended, Link, Options,
     draw::{self, Frame, Metrics, PADDING, Rows},
+    files::Browser,
     ink::Ink,
     preview,
     search::Search,
@@ -42,11 +43,14 @@ const SETTLES: Duration = Duration::from_millis(50);
 const BLINK: Duration = Duration::from_millis(600);
 /// The keys that GPUI would take for itself.
 const CONTEXT: &str = "Terminal";
+/// What files can be dropped on.
+const DROP: &str = "terminal-drop";
 
 pub struct View {
     pub terminal: Terminal,
     pub focus: FocusHandle,
     pub search: Option<Search>,
+    pub browser: Option<Browser>,
     pub tiles: usize,
     pub options: Options,
     screen: Screen,
@@ -114,6 +118,7 @@ impl View {
             terminal,
             focus: cx.focus_handle(),
             search: None,
+            browser: None,
             tiles: 0,
             screen: Screen::default(),
             rows: Rows::default(),
@@ -250,6 +255,7 @@ impl View {
             self.round_trip = None;
         }
         self.follow_pace(cx);
+        self.files_linked(cx);
         self.show_title(cx);
         cx.notify();
     }
@@ -511,6 +517,7 @@ impl View {
             (true, false, true, "c") => _ = self.copy(cx),
             (true, false, _, "v") | (false, false, true, "insert") => self.paste(cx),
             (true, false, true, "f") => self.open_search(window, cx),
+            (true, false, true, "e") => self.toggle_files(window, cx),
             (true, false, true, "a") => self.terminal.select_all(),
             (true, false, true, "s") => self.toggle_stats(cx),
             (true, false, _, "0") => self.set_text_size(DEFAULT_SIZE, cx),
@@ -923,7 +930,10 @@ impl Render for View {
         let metrics = Metrics::new(self.text_size, window);
         let changed = self.metrics.replace(metrics) != Some(metrics);
         let viewport = window.viewport_size();
-        let room = size(viewport.width - scroll_bar_width(), viewport.height - px(self.top()));
+        let room = size(
+            viewport.width - scroll_bar_width() - self.side(viewport.width),
+            viewport.height - px(self.top()),
+        );
         let wanted: Size = metrics.fit(room);
         // A minimized window has no size, and the lines must not be cut for that.
         if room.width > px(100.) && room.height > px(40.) && (changed || self.terminal.size() != wanted) {
@@ -954,7 +964,8 @@ impl Render for View {
             .absolute()
             .top(px(self.top()))
             .bottom_0()
-            .w_full()
+            .left_0()
+            .right(self.side(viewport.width))
             .child(
                 div()
                     .key_context(CONTEXT)
@@ -966,13 +977,19 @@ impl Render for View {
             .child(self.bar(metrics, window, cx))
             .children(self.search_bar(window, cx))
             .children(self.strip(window, cx))
-            .children(self.leave_hint());
+            .children(self.leave_hint())
+            .children(self.drop_hint(DROP));
         div()
+            .group(DROP)
+            .on_drop(cx.listener(|view, paths: &ExternalPaths, _, cx| {
+                view.send_files(paths.paths().to_vec(), None, cx);
+            }))
             .relative()
             .size_full()
             .overflow_hidden()
             .bg(theme::terminal_ground())
             .child(content)
+            .children(self.files_panel(window, cx))
             .children(self.stats(cx))
             .children(self.connection_bar(window, cx))
     }

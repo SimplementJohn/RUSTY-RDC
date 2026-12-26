@@ -49,7 +49,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Which sessions are open, later starts of the program | `crates/app/src/sessions.rs` |
 | Colours, fonts, buttons, lists, sliders | `crates/ui/ui-kit` |
 | Connecting, reconnecting, certificates, what goes to IronRDP | `crates/engine` |
-| Connecting to an SSH server, its screen | `crates/ssh` |
+| Connecting to an SSH server, its screen, its files (`files.rs`) | `crates/ssh` |
 | The window of a terminal | `crates/ui/terminal` |
 | Tiles and dirty regions | `crates/engine/src/frame.rs` |
 | Keys of `.rdp` files, their defaults | `crates/rdpfile`: file format in `document.rs`, typed settings in `settings.rs` |

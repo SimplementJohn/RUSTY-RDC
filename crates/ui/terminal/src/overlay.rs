@@ -83,6 +83,9 @@ impl View {
                 cx.notify();
             }),
             stats: click(Self::toggle_stats),
+            files: Some(Box::new(
+                cx.listener(|view, _: &ClickEvent, window, cx| view.toggle_files(window, cx)),
+            )),
             grab: Box::new(cx.listener(|view, event: &MouseDownEvent, window, cx| {
                 // As on a title bar.
                 if event.click_count == 2 {

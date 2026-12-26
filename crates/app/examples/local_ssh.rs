@@ -34,6 +34,12 @@ fn main() -> anyhow::Result<()> {
     for (server, name) in servers.iter().zip(["Shell 1", "Shell 2"]) {
         let address = server.address().to_string();
         store.set_host_key(&address, server.fingerprint())?;
+        for folder in ["logs", "www"] {
+            std::fs::create_dir(server.home().join(folder))?;
+        }
+        for (file, size) in [("notes.txt", 1_840), ("deploy.sh", 612), ("backup.tar.gz", 48 << 20)] {
+            std::fs::File::create(server.home().join(file))?.set_len(size)?;
+        }
         let mut document = Document::default();
         document.set("full address", Value::Str(address));
         save(name, Protocol::Ssh(SshSignIn::Password), document)?;

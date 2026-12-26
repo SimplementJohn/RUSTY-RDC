@@ -2,6 +2,7 @@
 //! type of the SSH and terminal libraries in the public API.
 
 mod failure;
+mod files;
 mod keys;
 mod measure;
 mod own;
@@ -11,6 +12,7 @@ mod sign_in;
 mod terminal;
 
 pub use failure::{Failure, FailureKind};
+pub use files::{Entry, FileError, FileErrorKind, Files, Folder, Progress, RemotePath, Stop, Transfer};
 pub use keys::{Held, encode_key};
 pub use measure::{Measure, Traffic};
 pub use own::OwnKeys;
