@@ -336,6 +336,10 @@ fn full_screen_has_a_bar_that_leaves_the_text_alone(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_maximized_window_goes_to_full_screen(cx: &mut TestAppContext) {
+    // There is nothing to fill on a computer without a screen, as those of the Linux checks.
+    if win::monitors::all().is_empty() {
+        return;
+    }
     let bench = bench(cx);
     let sized = |cx: &mut TestAppContext, maximized| {
         bench.handle.view.update(cx, |view, cx| view.sized(maximized, cx));
