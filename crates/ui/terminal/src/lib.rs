@@ -1,6 +1,7 @@
 //! The window of a terminal: text, keyboard, mouse, search, full screen. It stays open when the connection is lost.
 
 mod draw;
+mod ink;
 mod preview;
 mod search;
 mod view;

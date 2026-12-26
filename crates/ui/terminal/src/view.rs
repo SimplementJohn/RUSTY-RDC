@@ -1,6 +1,12 @@
 //! What the window holds, and what the user does with it.
 
-use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc, time::Duration};
+use std::{
+    cell::Cell,
+    ops::Range,
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use gpui_kit::*;
 use ssh::{Button, Event, Failure, Held, Screen, Select, Size, Terminal, encode_key, paste_needs_care};
@@ -14,6 +20,7 @@ use win::monitors::{self, Monitor};
 use crate::{
     DEFAULT_SIZE, Ended, Link, Options,
     draw::{self, Frame, Metrics, PADDING, Rows},
+    ink::Ink,
     preview,
     search::Search,
 };
@@ -39,6 +46,7 @@ pub struct View {
     options: Options,
     screen: Screen,
     rows: Rows,
+    ink: Ink,
     metrics: Option<Metrics>,
     text_size: f32,
     link: Link,
@@ -89,6 +97,7 @@ impl View {
             tiles: 0,
             screen: Screen::default(),
             rows: Rows::default(),
+            ink: Ink::default(),
             metrics: None,
             text_size: options.text_size.clamp(SIZES.0, SIZES.1),
             options,
@@ -370,6 +379,7 @@ impl View {
         if let Some(bytes) = bytes {
             cx.stop_propagation();
             self.stay_lit();
+            self.ink.key(Instant::now());
             self.terminal.input(bytes);
             cx.notify();
         }
@@ -837,7 +847,15 @@ impl Render for View {
         self.rows.update(&self.screen, metrics, window);
         let focused = self.is_connected() && window.is_window_active() && self.focus.is_focused(window);
         self.follow_cursor(focused && !self.covered && self.pasting.is_none(), cx);
-        let frame = self.rows.frame(&self.screen, metrics, focused, self.lit, window);
+        let now = Instant::now();
+        let animated = focused && !self.covered && win::window::has_animations();
+        self.ink.follow(&self.screen, animated, now);
+        if self.ink.is_moving(now) {
+            window.request_animation_frame();
+        }
+        let frame = self
+            .rows
+            .frame(&self.screen, &self.ink, metrics, focused, self.lit, window);
         widgets::keep_all_keys(&self.focus, window, cx);
 
         div()
@@ -895,6 +913,7 @@ impl EntityInputHandler for View {
             // The keys that send control characters came as keys.
             let typed: String = text.chars().filter(|c| !c.is_control()).collect();
             self.stay_lit();
+            self.ink.key(Instant::now());
             self.terminal.input(typed);
         }
         cx.notify();

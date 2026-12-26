@@ -1,10 +1,12 @@
 //! From the cells of the terminal to the screen. A row is shaped again only when it changed.
 
-use std::rc::Rc;
+use std::{rc::Rc, time::Instant};
 
 use gpui_kit::*;
 use ssh::{Color, CursorShape, Palette, Screen, Size, Style};
 use ui_kit::{fonts, theme};
+
+use crate::ink::{Ink, Moving};
 
 /// Around the text.
 pub const PADDING: f32 = 6.;
@@ -103,7 +105,21 @@ impl Rows {
     }
 
     /// Everything one frame needs. `lit`: not the dark half of a blink.
-    pub fn frame(&self, screen: &Screen, metrics: Metrics, focused: bool, lit: bool, window: &Window) -> Frame {
+    pub fn frame(
+        &self,
+        screen: &Screen,
+        ink: &Ink,
+        metrics: Metrics,
+        focused: bool,
+        lit: bool,
+        window: &Window,
+    ) -> Frame {
+        let now = Instant::now();
+        let letters = ink.moving(now).filter_map(|letter| {
+            let row = screen.rows.get(letter.row)?;
+            Some(DrawnLetter::new(&letter, row, metrics, window))
+        });
+        let seen = ink.cursor(now);
         let cursor = screen.cursor.map(|cursor| {
             let under = screen.rows[cursor.row]
                 .spans
@@ -124,6 +140,10 @@ impl Rows {
                 });
             DrawnCursor {
                 at: metrics.place(cursor.row, cursor.column),
+                seen: seen.map_or_else(
+                    || metrics.place(cursor.row, cursor.column),
+                    |(column, row)| point(metrics.cell.width * column, metrics.cell.height * row),
+                ),
                 width: metrics.cell.width * if cursor.wide { 2. } else { 1. },
                 shape: cursor.shape,
                 under,
@@ -135,13 +155,50 @@ impl Rows {
             metrics,
             rows: self.rows.clone(),
             selection: screen.selection.clone(),
+            letters: letters.collect(),
             cursor,
+        }
+    }
+}
+
+/// A letter on its way, over the line that has it already, or no longer.
+struct DrawnLetter {
+    at: Point<Pixels>,
+    line: ShapedLine,
+    /// How far from its place.
+    low: Pixels,
+    /// Hides the one of the line.
+    ground: Option<Rgba>,
+}
+
+impl DrawnLetter {
+    fn new(letter: &Moving, row: &ssh::Row, metrics: Metrics, window: &Window) -> Self {
+        let mut grounds = row.backgrounds.iter();
+        let ground = grounds.find(|(from, to, _)| (*from..*to).contains(&letter.column));
+        let ground = ground.map_or_else(theme::terminal_ground, |(.., color)| rgba_of(*color));
+        let color = rgba_of(letter.style.color);
+        let color = if letter.style.dim { faded(color) } else { color };
+        let color = Rgba {
+            a: color.a * letter.there,
+            ..color
+        };
+        let style = Style {
+            dim: false,
+            ..letter.style
+        };
+        Self {
+            at: metrics.place(letter.row, letter.column),
+            line: shape(&letter.text.to_string(), style, color, metrics, window),
+            low: metrics.cell.height * 0.25 * (1. - letter.there),
+            ground: letter.comes.then_some(ground),
         }
     }
 }
 
 struct DrawnCursor {
     at: Point<Pixels>,
+    /// On its way there.
+    seen: Point<Pixels>,
     width: Pixels,
     shape: CursorShape,
     /// The character, to be read on the cursor.
@@ -154,6 +211,7 @@ pub struct Frame {
     metrics: Metrics,
     rows: Vec<Rc<DrawnRow>>,
     selection: Vec<(usize, usize, usize)>,
+    letters: Vec<DrawnLetter>,
     cursor: Option<DrawnCursor>,
 }
 
@@ -190,6 +248,15 @@ impl Frame {
                 );
             }
         }
+        for letter in &self.letters {
+            let at = origin + letter.at;
+            if let Some(ground) = letter.ground {
+                // Wide characters too.
+                let size = size(letter.line.width().max(cell.width), cell.height);
+                window.paint_quad(fill(Bounds::new(at, size), ground));
+            }
+            paint(&letter.line, at + point(px(0.), letter.low), cell.height, window, cx);
+        }
         if !composed.is_empty() {
             let at = self.cursor(origin).origin;
             let line = shape(composed, PLAIN, theme::terminal_text(), self.metrics, window);
@@ -205,7 +272,7 @@ impl Frame {
 
     fn paint_cursor(&self, cursor: &DrawnCursor, origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
         let height = self.metrics.cell.height;
-        let whole = Bounds::new(origin + cursor.at, size(cursor.width, height));
+        let whole = Bounds::new(origin + cursor.seen, size(cursor.width, height));
         let color = theme::terminal_cursor();
         if !cursor.focused {
             // The keyboard is elsewhere.
@@ -225,7 +292,10 @@ impl Frame {
         };
         window.paint_quad(fill(part, color));
         if let Some(line) = cursor.under.as_ref().filter(|_| cursor.shape == CursorShape::Block) {
-            paint(line, whole.origin, height, window, cx);
+            // The letter stays in its place: the cursor uncovers it as it comes.
+            window.with_content_mask(Some(ContentMask { bounds: whole }), |window| {
+                paint(line, origin + cursor.at, height, window, cx);
+            });
         }
     }
 }
