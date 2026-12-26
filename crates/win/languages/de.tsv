@@ -88,7 +88,7 @@ Choose the &size of your remote desktop. Drag the slider all the way to the righ
 Choose the devices and resources on this computer that you want to use in your remote session.	Wählen Sie die Geräte und Ressourcen auf diesem Computer aus, die Sie in der Remotesitzung verwenden möchten.
 Choose the devices and resources that you want to use in your remote session.	Wählen Sie die Geräte und Ressourcen aus, die Sie in der Remotesitzung verwenden möchten.
 Choose your connection speed to optimize &performance.	Wählen Sie die Verbindungsgeschwindigkeit, um die &Leistung zu optimieren.
-Click for the stats (Alt+S).	Für Statistik klicken (Alt+S).
+Click for the stats ({}).	Für Statistik klicken ({}).
 Close	Schließen
 Close the file	Datei schließen
 Closed: click to connect	Geschlossen: zum Verbinden klicken
@@ -304,6 +304,8 @@ Run “rusty-rdc /?” to see every option.	Mit „rusty-rdc /?“ werden alle O
 Runs Remote Desktop in public mode: no session data is saved on this computer.	Führt den Remotedesktop im öffentlichen Modus aus: Auf diesem Computer werden keine Sitzungsdaten gespeichert.
 SHA-256 fingerprint:	SHA-256-Fingerabdruck:
 SSH agent	SSH-Agent
+SSH delay	SSH-Latenz
+SSH throughput	SSH-Durchsatz
 Sa&ve As...	Speichern &unter...
 Sa&ve the passphrase in Windows	Passphrase in Windows &speichern
 Sa&ve the passphrase in the keyring	Passphrase im Schlüsselbund &speichern
@@ -360,6 +362,7 @@ TCP delay	TCP-Latenz
 TCP throughput	TCP-Durchsatz
 Take this chart off the screen	Dieses Diagramm ausblenden
 Task Manager	Task-Manager
+Terminal	Terminal
 Terminal (SS&H)	Terminal (SS&H)
 The .rdp file to use for the connection.	Die .rdp-Datei, die für die Verbindung verwendet wird.
 The Remote Desktop Gateway server name is blank. Enter a valid server name.	Der Name des Remotedesktopgateway-Servers ist leer. Geben Sie einen gültigen Servernamen ein.
@@ -476,6 +479,7 @@ jitter	Jitter
 kB	kB
 lost	Verlust
 microphone	Mikrofon
+no answer	keine Antwort
 not available	nicht verfügbar
 of	von
 pixels	Pixel

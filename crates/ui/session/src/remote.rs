@@ -10,6 +10,7 @@ use std::{
 use engine::{Desktop, Event, Failure, FailureKind, Pointer, Session};
 use gpui_kit::*;
 use tokio::sync::mpsc;
+use ui_kit::bar;
 use win::monitors::{self, Monitor};
 
 use crate::{
@@ -23,9 +24,6 @@ use crate::{
     switch::Slide,
     view::SessionView,
 };
-
-/// How far below the top of the screen the connection bar comes off, in logical pixels.
-const PULL: i32 = 40;
 
 /// A server that did not take every monitor by then will not. One without the channel for it takes a new connection.
 const MONITORS_PATIENCE: Duration = Duration::from_secs(25);
@@ -395,7 +393,7 @@ impl Remote {
             return false;
         }
         let all = (self.options.all_monitors)();
-        let below = |monitor: &Monitor| mouse.1 - monitor.top > PULL * monitor.scale as i32 / 100;
+        let below = |monitor: &Monitor| mouse.1 - monitor.top > bar::PULL * monitor.scale as i32 / 100;
         if !all.iter().any(|monitor| monitor.contains(mouse) && below(monitor)) {
             return false;
         }

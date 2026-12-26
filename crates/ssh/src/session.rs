@@ -23,7 +23,11 @@ use tokio::{
 };
 use zeroize::Zeroizing;
 
-use crate::{Failure, FailureKind, OwnKeys, Size, Terminal, sign_in};
+use crate::{
+    Failure, FailureKind, Measure, OwnKeys, Size, Terminal,
+    measure::{Counted, Meter, measure},
+    sign_in,
+};
 
 const CONNECTS_IN: Duration = Duration::from_secs(15);
 /// A connection that says nothing for this long is asked whether it is still there, three times.
@@ -104,6 +108,8 @@ pub enum Event {
     Connected,
     /// Not sent again before [`Terminal::read`].
     Changed,
+    /// See [`Session::measure`].
+    Measured(Measure),
     /// Last event. `None`: the shell ended, or the user closed the session.
     Ended(Option<Failure>),
 }
@@ -120,6 +126,7 @@ pub(crate) enum Command {
 /// A running session. Dropping it disconnects.
 pub struct Session {
     stop: watch::Sender<bool>,
+    pace: watch::Sender<Option<Duration>>,
 }
 
 /// One for every session: they mostly wait.
@@ -163,6 +170,7 @@ impl Session {
         let (events, receiver) = mpsc::unbounded_channel();
         let (outgoing, commands) = mpsc::unbounded_channel();
         let (stop, mut stopped) = watch::channel(false);
+        let (pace, paced) = watch::channel(None);
         terminal.attach(outgoing.clone(), events.clone());
         let end = End {
             events: events.clone(),
@@ -175,13 +183,19 @@ impl Session {
             // All of it, for its end to be told.
             let mut end = end;
             let ended = tokio::select! {
-                result = run(request, &terminal, &events, commands) => result,
+                result = run(request, &terminal, &events, commands, paced) => result,
                 // Also when the session is dropped.
                 _ = stopped.wait_for(|stop| *stop) => Ok(()),
             };
             end.failure = ended.err();
         });
-        Ok((Self { stop }, receiver))
+        Ok((Self { stop, pace }, receiver))
+    }
+
+    /// Asks the server for an answer this often once the user is signed in, and sends [`Event::Measured`]. `None`,
+    /// as at the start: never.
+    pub fn measure(&self, every: Option<Duration>) {
+        self.pace.send_replace(every);
     }
 
     pub fn disconnect(&self) {
@@ -307,11 +321,17 @@ async fn run(
     terminal: &Terminal,
     events: &mpsc::UnboundedSender<Event>,
     commands: mpsc::UnboundedReceiver<Command>,
+    pace: watch::Receiver<Option<Duration>>,
 ) -> Result<(), Failure> {
     // Before anything goes out: a file or an agent that is missing says so at once.
     let identity = sign_in::prepare(request.sign_in, &request.host).await?;
     let stream = connect(&request.host, request.port).await?;
     let (stream, _cut) = with_cut(stream).map_err(|error| Failure::new(FailureKind::Unreachable, error.to_string()))?;
+    let meter = Arc::<Meter>::default();
+    let stream = Counted {
+        stream,
+        meter: meter.clone(),
+    };
     let (met, meeting) = watch::channel(Met::No);
     let client = Client {
         events: events.clone(),
@@ -325,7 +345,10 @@ async fn run(
     };
     sign_in::authenticate(&mut handle, &request.username, identity, events).await?;
 
-    let ended = shell(&handle, terminal, events, commands).await;
+    let ended = tokio::select! {
+        ended = shell(&handle, terminal, events, commands) => ended,
+        never = measure(&handle, events, pace, &meter) => match never {},
+    };
     let goodbye = async {
         _ = handle.disconnect(Disconnect::ByApplication, "", "").await;
         // Until it is sent.

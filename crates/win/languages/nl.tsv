@@ -88,7 +88,7 @@ Choose the &size of your remote desktop. Drag the slider all the way to the righ
 Choose the devices and resources on this computer that you want to use in your remote session.	Kies de apparaten en bronnen op deze computer die u in de externe sessie wilt gebruiken.
 Choose the devices and resources that you want to use in your remote session.	Kies de apparaten en bronnen die u in de externe sessie wilt gebruiken.
 Choose your connection speed to optimize &performance.	Kies uw verbindingssnelheid om de &prestaties te optimaliseren.
-Click for the stats (Alt+S).	Klik voor de statistieken (Alt+S).
+Click for the stats ({}).	Klik voor de statistieken ({}).
 Close	Sluiten
 Close the file	Bestand sluiten
 Closed: click to connect	Gesloten: klik om te verbinden
@@ -304,6 +304,8 @@ Run “rusty-rdc /?” to see every option.	Voer “rusty-rdc /?” uit om alle 
 Runs Remote Desktop in public mode: no session data is saved on this computer.	Voert Extern bureaublad uit in openbare modus: er worden geen sessiegegevens op deze computer opgeslagen.
 SHA-256 fingerprint:	SHA-256-vingerafdruk:
 SSH agent	SSH-agent
+SSH delay	SSH-vertraging
+SSH throughput	SSH-doorvoer
 Sa&ve As...	Ops&laan als...
 Sa&ve the passphrase in Windows	Wachtwoordzin in Windows &opslaan
 Sa&ve the passphrase in the keyring	Wachtwoordzin in de sleutelbos &opslaan
@@ -360,6 +362,7 @@ TCP delay	TCP-vertraging
 TCP throughput	TCP-doorvoer
 Take this chart off the screen	Deze grafiek van het scherm halen
 Task Manager	Taakbeheer
+Terminal	Terminal
 Terminal (SS&H)	Terminal (SS&H)
 The .rdp file to use for the connection.	Het .rdp-bestand voor de verbinding.
 The Remote Desktop Gateway server name is blank. Enter a valid server name.	De naam van de Extern-bureaubladgatewayserver is leeg. Voer een geldige servernaam in.
@@ -476,6 +479,7 @@ jitter	jitter
 kB	kB
 lost	verlies
 microphone	microfoon
+no answer	geen antwoord
 not available	niet beschikbaar
 of	van
 pixels	pixels

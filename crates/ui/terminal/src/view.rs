@@ -9,8 +9,9 @@ use std::{
 };
 
 use gpui_kit::*;
-use ssh::{Button, Event, Failure, Held, Screen, Select, Size, Terminal, encode_key, paste_needs_care};
+use ssh::{Button, Event, Failure, Held, Measure, Screen, Select, Size, Terminal, encode_key, paste_needs_care};
 use ui_kit::{
+    bar::Bar,
     i18n::tr,
     theme,
     widgets::{self, Scrolled, scroll_bar, scroll_bar_width},
@@ -23,6 +24,7 @@ use crate::{
     ink::Ink,
     preview,
     search::Search,
+    stats,
 };
 
 /// Of the text.
@@ -43,13 +45,16 @@ pub struct View {
     pub focus: FocusHandle,
     pub search: Option<Search>,
     pub tiles: usize,
-    options: Options,
+    pub options: Options,
     screen: Screen,
     rows: Rows,
     ink: Ink,
     metrics: Option<Metrics>,
     text_size: f32,
-    link: Link,
+    pub link: Link,
+    /// Since it is connected.
+    pub since: Instant,
+    pub reconnections: u32,
     /// Said by the program that runs there.
     program: Option<String>,
     /// Several lines that wait for a yes.
@@ -64,8 +69,17 @@ pub struct View {
     last_cell: Option<(usize, usize)>,
     /// Part of a line that the wheel has not moved yet.
     wheel: f32,
-    covered: bool,
-    fullscreen: bool,
+    pub covered: bool,
+    pub fullscreen: bool,
+    pub bar: Bar,
+    /// Draws again once the bar may go.
+    pub bar_leaves: Option<Task<()>>,
+    pub stats_open: bool,
+    pub history: stats::History,
+    /// The last answer, in milliseconds.
+    pub round_trip: Option<f32>,
+    /// How often the connection is measured now.
+    pub pace: Option<Duration>,
     hint: Option<Task<()>>,
     /// The cursor shows: not the dark half of a blink.
     lit: bool,
@@ -102,6 +116,8 @@ impl View {
             text_size: options.text_size.clamp(SIZES.0, SIZES.1),
             options,
             link: Link::Connected,
+            since: Instant::now(),
+            reconnections: 0,
             program: None,
             pasting: None,
             composed: String::new(),
@@ -112,6 +128,12 @@ impl View {
             wheel: 0.,
             covered: false,
             fullscreen: false,
+            bar: Bar::default(),
+            bar_leaves: None,
+            stats_open: false,
+            history: stats::History::default(),
+            round_trip: None,
+            pace: None,
             hint: None,
             lit: true,
             blink: None,
@@ -171,17 +193,35 @@ impl View {
     pub fn handle(&mut self, event: Event, cx: &mut Context<Self>) {
         match event {
             Event::Changed if self.covered => return,
+            Event::Measured(measure) => return self.measured(measure, cx),
             _ => {}
         }
         cx.notify();
     }
 
+    fn measured(&mut self, measure: Measure, cx: &mut Context<Self>) {
+        // One may still come after the last look.
+        if self.pace.is_some() {
+            self.round_trip = measure.round_trip;
+            self.history.push(measure);
+            cx.notify();
+        }
+    }
+
     pub fn set_link(&mut self, link: Link, cx: &mut Context<Self>) {
+        if matches!((&self.link, &link), (Link::Connecting | Link::Lost(_), Link::Connected)) {
+            self.since = Instant::now();
+            self.reconnections += 1;
+        }
         if !matches!(link, Link::Connected) {
             self.pasting = None;
             self.held = None;
         }
         self.link = link;
+        if !self.is_connected() {
+            self.round_trip = None;
+        }
+        self.follow_pace(cx);
         self.show_title(cx);
         cx.notify();
     }
@@ -192,11 +232,15 @@ impl View {
     }
 
     /// The name of the server comes first: the rest is what the server says of itself.
-    fn show_title(&self, cx: &mut Context<Self>) {
-        let title = match &self.program {
+    pub fn shown_title(&self) -> String {
+        match &self.program {
             Some(program) => format!("{} - {program}", self.options.title),
             None => self.options.title.to_string(),
-        };
+        }
+    }
+
+    fn show_title(&self, cx: &mut Context<Self>) {
+        let title = self.shown_title();
         let Some(window) = self.window else { return };
         cx.defer(move |cx| _ = window.update(cx, |_, window, _| window.set_window_title(&title)));
     }
@@ -208,12 +252,14 @@ impl View {
         if std::mem::replace(&mut self.covered, covered) && !covered {
             cx.notify();
         }
+        self.follow_pace(cx);
     }
 
     /// Takes the full screen of the window it replaces, or its lack of it. The caller moves the window.
     pub fn set_fullscreen(&mut self, fullscreen: bool, cx: &mut Context<Self>) {
         self.fullscreen = fullscreen;
         self.hint = None;
+        self.follow_pace(cx);
         cx.notify();
     }
 
@@ -301,10 +347,15 @@ impl View {
             self.hint = None;
             cx.spawn(async move |_, _| win::window::leave_fullscreen(hwnd)).detach();
         }
+        self.follow_pace(cx);
+        self.tell_arranged(cx);
+        cx.notify();
+    }
+
+    pub fn tell_arranged(&self, cx: &mut Context<Self>) {
         // It reads this window.
         let arranged = self.options.arranged.clone();
         cx.defer(move |cx| arranged(cx));
-        cx.notify();
     }
 
     fn set_text_size(&mut self, wanted: f32, cx: &mut Context<Self>) {
@@ -428,6 +479,7 @@ impl View {
             (true, false, _, "v") | (false, false, true, "insert") => self.paste(cx),
             (true, false, true, "f") => self.open_search(window, cx),
             (true, false, true, "a") => self.terminal.select_all(),
+            (true, false, true, "s") => self.toggle_stats(cx),
             (true, false, _, "0") => self.set_text_size(DEFAULT_SIZE, cx),
             (true, false, _, "+" | "=") => self.set_text_size(self.text_size + 1., cx),
             (true, false, false, "-") => self.set_text_size(self.text_size - 1., cx),
@@ -638,12 +690,19 @@ impl View {
                 window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble {
                         let hovered = area.is_hovered(window);
-                        moved.update(cx, |view, cx| view.mouse_moved(event, hovered, cx));
+                        moved.update(cx, |view, cx| {
+                            if !view.bar_moved(event, window, cx) {
+                                view.mouse_moved(event, hovered, cx);
+                            }
+                        });
                     }
                 });
-                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble {
-                        up.update(cx, |view, _| view.mouse_up(event));
+                        up.update(cx, |view, cx| {
+                            view.bar_released(event.position, window, cx);
+                            view.mouse_up(event);
+                        });
                     }
                 });
                 window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
@@ -831,13 +890,13 @@ impl Render for View {
         let metrics = Metrics::new(self.text_size, window);
         let changed = self.metrics.replace(metrics) != Some(metrics);
         let viewport = window.viewport_size();
-        let room = size(viewport.width - scroll_bar_width(), viewport.height);
+        let room = size(viewport.width - scroll_bar_width(), viewport.height - px(self.top()));
         let wanted: Size = metrics.fit(room);
         // A minimized window has no size, and the lines must not be cut for that.
         if room.width > px(100.) && room.height > px(40.) && (changed || self.terminal.size() != wanted) {
             self.terminal.resize(wanted);
         }
-        self.origin = point(px(PADDING), px(PADDING));
+        self.origin = point(px(PADDING), px(PADDING + self.top()));
         self.terminal.read(&mut self.screen);
         let program = self.terminal.title();
         if self.program != program {
@@ -858,11 +917,11 @@ impl Render for View {
             .frame(&self.screen, &self.ink, metrics, focused, self.lit, window);
         widgets::keep_all_keys(&self.focus, window, cx);
 
-        div()
-            .relative()
-            .size_full()
-            .overflow_hidden()
-            .bg(theme::terminal_ground())
+        let content = div()
+            .absolute()
+            .top(px(self.top()))
+            .bottom_0()
+            .w_full()
             .child(
                 div()
                     .key_context(CONTEXT)
@@ -874,7 +933,15 @@ impl Render for View {
             .child(self.bar(metrics, window, cx))
             .children(self.search_bar(window, cx))
             .children(self.strip(window, cx))
-            .children(self.leave_hint())
+            .children(self.leave_hint());
+        div()
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .bg(theme::terminal_ground())
+            .child(content)
+            .children(self.stats(cx))
+            .children(self.connection_bar(window, cx))
     }
 }
 
