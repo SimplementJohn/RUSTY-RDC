@@ -164,10 +164,6 @@ impl Client {
 
     pub(crate) fn sessions_changed(&mut self, cx: &mut Context<Self>) {
         self.sessions.sort();
-        let several = self.sessions.open.len() > 1;
-        for open in &self.sessions.open {
-            open.handle.set_can_switch(several, cx);
-        }
         self.cover(cx);
         self.show_dock(cx);
     }
@@ -268,12 +264,15 @@ impl Client {
         }
     }
 
-    /// From this session to the next one, or the one before. The last one leads to the first.
-    pub(crate) fn switch_from(&mut self, id: u64, next: bool, cx: &mut Context<Self>) {
-        let count = self.sessions.open.len();
-        if let Some(from) = self.sessions.position(id).filter(|_| count > 1) {
-            let to = if next { from + 1 } else { from + count - 1 } % count;
-            self.switch(Some(from), to, next, cx);
+    /// As a click on this tile of the dock, from 0.
+    pub(crate) fn switch_to_tile(&mut self, tile: usize, cx: &mut Context<Self>) {
+        let Some(id) = self.sessions.order.get(tile).copied() else {
+            return;
+        };
+        if self.sessions.position(id).is_none() {
+            self.connect_member(id, cx);
+        } else if self.sessions.active != Some(id) {
+            self.switch_to(id, cx);
         }
     }
 
@@ -418,6 +417,9 @@ impl Client {
     }
 
     pub(crate) fn show_dock(&self, cx: &mut Context<Self>) {
+        for open in &self.sessions.open {
+            open.handle.set_tiles(self.sessions.order.len(), cx);
+        }
         let Some(dock) = &self.sessions.dock else { return };
         if self.arguments.demo.is_some() {
             return;

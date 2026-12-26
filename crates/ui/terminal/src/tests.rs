@@ -20,14 +20,14 @@ struct Bench {
     terminal: Terminal,
     ended: Rc<Cell<bool>>,
     reconnections: Rc<Cell<u32>>,
-    switched: Rc<RefCell<Vec<bool>>>,
+    switched: Rc<RefCell<Vec<usize>>>,
 }
 
 fn bench(cx: &mut TestAppContext) -> Bench {
     ui_kit::i18n::set_french(false);
     cx.update(gpui_kit::init);
     let terminal = Terminal::new(Size::default());
-    let (ended, reconnections, switched) = <(Rc<Cell<bool>>, Rc<Cell<u32>>, Rc<RefCell<Vec<bool>>>)>::default();
+    let (ended, reconnections, switched) = <(Rc<Cell<bool>>, Rc<Cell<u32>>, Rc<RefCell<Vec<usize>>>)>::default();
     let handle = cx.update(|cx| {
         let options = Options {
             title: "srv-demo.example".into(),
@@ -35,7 +35,7 @@ fn bench(cx: &mut TestAppContext) -> Bench {
             set_text_size: Rc::new(|_, _| {}),
             switch: Rc::new({
                 let switched = switched.clone();
-                move |next, _| switched.borrow_mut().push(next)
+                move |tile, _| switched.borrow_mut().push(tile)
             }),
             arranged: Rc::new(|_| {}),
             show: None,
@@ -243,11 +243,11 @@ fn the_search_shows_an_old_line(cx: &mut TestAppContext) {
 fn the_window_closes_once_and_tells(cx: &mut TestAppContext) {
     let bench = bench(cx);
     let mut window = main_window(cx);
-    window.simulate_keystrokes("ctrl-alt-right");
+    window.simulate_keystrokes("alt-2");
     assert!(bench.switched.borrow().is_empty(), "there is no other session");
-    cx.update(|cx| bench.handle.set_can_switch(true, cx));
-    window.simulate_keystrokes("ctrl-alt-right ctrl-alt-left");
-    assert_eq!(*bench.switched.borrow(), [true, false]);
+    cx.update(|cx| bench.handle.set_tiles(2, cx));
+    window.simulate_keystrokes("alt-2 alt-1 alt-3");
+    assert_eq!(*bench.switched.borrow(), [1, 0]);
     cx.update(|cx| bench.handle.close(cx));
     cx.run_until_parked();
     assert!(bench.ended.get() && cx.windows().is_empty());

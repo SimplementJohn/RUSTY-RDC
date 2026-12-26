@@ -27,6 +27,8 @@ pub struct SessionView {
     bar: Option<Bar>,
     bar_leaves: Option<Task<()>>,
     was_reconnecting: bool,
+    /// The user moves a pinned chart.
+    pin: Option<pins::Drag>,
 }
 
 impl SessionView {
@@ -90,6 +92,7 @@ impl SessionView {
             bar: has_bar.then(Bar::default),
             bar_leaves: None,
             was_reconnecting: false,
+            pin: None,
         };
         view.remote_changed(cx);
         view
@@ -111,8 +114,16 @@ impl SessionView {
             self.input.activated();
         }
         self.was_reconnecting = reconnecting;
-        self.input.set_can_switch(self.remote.read(cx).can_switch);
+        self.input.set_tiles(self.remote.read(cx).tiles);
         cx.notify();
+    }
+
+    /// It stays where it is.
+    fn drop_pin(&mut self, cx: &mut Context<Self>) {
+        if self.pin.take().is_some() {
+            self.remote
+                .update(cx, |remote, cx| remote.set_pins(remote.options.pins, cx));
+        }
     }
 
     fn mouse_moved(&mut self, event: &MouseMoveEvent, free: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -132,6 +143,16 @@ impl SessionView {
             }
             // The release went to another program.
             bar.release();
+        }
+        if let Some(drag) = self.pin {
+            if event.pressed_button == Some(MouseButton::Left) {
+                let size = window.viewport_size();
+                return self.remote.update(cx, |remote, cx| {
+                    let pins = drag.moved(event.position, remote.options.pins, size);
+                    remote.move_pins(pins, cx);
+                });
+            }
+            self.drop_pin(cx);
         }
         let (x, y) = physical(event.position, window);
         if self.input.mouse_move(x, y, free) {
@@ -215,6 +236,7 @@ impl SessionView {
                     if phase == DispatchPhase::Bubble {
                         let (x, y) = physical(event.position, window);
                         _ = released.update(cx, |view, cx| {
+                            view.drop_pin(cx);
                             if let Some(bar) = view.bar.as_mut().filter(|bar| bar.is_grabbed()) {
                                 bar.release();
                                 view.remote.update(cx, |remote, cx| {
@@ -312,9 +334,21 @@ impl SessionView {
     }
 
     /// In the main window too.
-    fn pinned(&self, cx: &App) -> Option<impl IntoElement + use<>> {
-        let (history, pins) = self.remote.read(cx).pinned().filter(|_| self.index == 0)?;
-        pins::draw(&history.borrow(), pins)
+    fn pinned(&self, window: &Window, cx: &mut Context<Self>) -> Vec<impl IntoElement + use<>> {
+        let remote = self.remote.read(cx);
+        let Some((history, pins)) = remote.pinned().filter(|_| self.index == 0) else {
+            return Vec::new();
+        };
+        let this = cx.weak_entity();
+        let grab: pins::Grab = Rc::new(move |graph, mouse, window, cx| {
+            _ = this.update(cx, |view, cx| {
+                let pins = view.remote.read(cx).options.pins;
+                view.pin = pins::Drag::start(graph, mouse, pins, window.viewport_size());
+            });
+        });
+        // Fixed once the panel is closed.
+        let grab = remote.is_stats_open().then_some(&grab);
+        pins::draw(&history.borrow(), pins, window.viewport_size(), grab)
     }
 
     /// Above the last picture, while the connection is lost.
@@ -425,8 +459,9 @@ impl Render for SessionView {
             .bg(theme::surround())
             .child(self.picture(placement, client, window, cx))
             .children(self.reconnecting(window, cx))
-            .children(self.pinned(cx))
             .children(self.stats(window, cx))
+            // Above the panel: they can be moved away from it.
+            .children(self.pinned(window, cx))
             .children(self.connection_bar(window, cx))
     }
 }

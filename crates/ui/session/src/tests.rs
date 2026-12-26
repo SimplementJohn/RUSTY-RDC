@@ -287,6 +287,35 @@ fn a_pinned_chart_goes_on_measuring_without_the_panel(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_pinned_chart_is_dragged_only_while_the_panel_is_open(cx: &mut TestAppContext) {
+    let (handle, _) = start(Vec::new(), cx);
+    let remote = handle.remote.clone();
+    remote.update(cx, |remote, cx| {
+        remote.toggle_stats(cx);
+        remote.set_pins(crate::Pins::read("lost@0,0"), cx);
+    });
+    cx.run_until_parked();
+    let pins = |cx: &mut TestAppContext| remote.read_with(cx, |remote, _| remote.pinned().unwrap().1.write());
+    let mut window = VisualTestContext::from_window(cx.windows()[0], cx);
+    let drag = |window: &mut VisualTestContext, from: (f32, f32), to: (f32, f32)| {
+        let [from, to] = [from, to].map(|(x, y)| point(px(x), px(y)));
+        window.simulate_mouse_down(from, gpui_kit::MouseButton::Left, Modifiers::default());
+        window.simulate_mouse_move(to, gpui_kit::MouseButton::Left, Modifiers::default());
+        window.simulate_mouse_up(to, gpui_kit::MouseButton::Left, Modifiers::default());
+        // Nothing is held any more.
+        window.simulate_mouse_move(point(px(300.), px(300.)), None, Modifiers::default());
+    };
+    drag(&mut window, (20., 10.), (120., 110.));
+    let moved = pins(cx);
+    assert!(moved.starts_with("lost@") && !moved.contains("@0,0"), "{moved}");
+
+    remote.update(cx, |remote, cx| remote.toggle_stats(cx));
+    cx.run_until_parked();
+    drag(&mut window, (120., 110.), (300., 200.));
+    assert_eq!(pins(cx), moved, "fixed once the panel is closed");
+}
+
+#[gpui_kit::test]
 fn every_window_gets_the_new_title(cx: &mut TestAppContext) {
     let (handle, _ends) = start(monitors(2), cx);
     cx.update(|cx| handle.set_title("srv-demo.example - Escritorio remoto".into(), cx));

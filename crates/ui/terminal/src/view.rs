@@ -35,7 +35,7 @@ pub struct View {
     pub terminal: Terminal,
     pub focus: FocusHandle,
     pub search: Option<Search>,
-    pub can_switch: bool,
+    pub tiles: usize,
     options: Options,
     screen: Screen,
     rows: Rows,
@@ -86,7 +86,7 @@ impl View {
             terminal,
             focus: cx.focus_handle(),
             search: None,
-            can_switch: false,
+            tiles: 0,
             screen: Screen::default(),
             rows: Rows::default(),
             metrics: None,
@@ -385,6 +385,13 @@ impl View {
         let Modifiers {
             control, alt, shift, ..
         } = keystroke.modifiers;
+        if (control, alt, shift) == (false, true, false)
+            && let Some(tile) = digit(&keystroke.key).filter(|tile| self.tiles > 1 && *tile < self.tiles)
+        {
+            let switch = self.options.switch.clone();
+            cx.defer(move |cx| switch(tile, cx));
+            return true;
+        }
         let page = i32::try_from(self.screen.rows.len()).unwrap_or(1).max(2) - 1;
         match (control, alt, shift, keystroke.key.as_str()) {
             (true, false, false, "c") => return self.copy(cx),
@@ -396,10 +403,6 @@ impl View {
             (true, false, _, "+" | "=") => self.set_text_size(self.text_size + 1., cx),
             (true, false, false, "-") => self.set_text_size(self.text_size - 1., cx),
             (false, false, false, "f11") | (false, true, false, "enter") => self.toggle_fullscreen(cx),
-            (true, true, false, "left" | "right") if self.can_switch => {
-                let (switch, next) = (self.options.switch.clone(), keystroke.key == "right");
-                cx.defer(move |cx| switch(next, cx));
-            }
             (false, false, true, "pageup") if !self.screen.is_alternate() => self.terminal.scroll(page),
             (false, false, true, "pagedown") if !self.screen.is_alternate() => self.terminal.scroll(-page),
             (false, false, true, "home") if !self.screen.is_alternate() => self.terminal.scroll_to(usize::MAX >> 40),
@@ -749,6 +752,22 @@ fn lost(failure: &Failure) -> String {
     } else {
         format!("{text} {}", failure.detail)
     }
+}
+
+/// Which key of the row above the letters, from 0 for 1. GPUI names a key by what it types, and on a French keyboard
+/// that is `&` or `é`: then the key itself tells.
+fn digit(key: &str) -> Option<usize> {
+    const DIGIT_1: u16 = 0x31;
+    const RIGHT_ALT: u16 = 0xa5;
+    if let Ok(digit @ 1..=9) = key.parse::<usize>() {
+        return Some(digit - 1);
+    }
+    let types = key.chars().count() == 1 && !key.chars().all(|c| c.is_ascii_alphanumeric());
+    // The right one types characters.
+    if !types || win::keyboard::is_held(RIGHT_ALT) {
+        return None;
+    }
+    (0..9).find(|tile| win::keyboard::is_held(DIGIT_1 + *tile as u16))
 }
 
 fn held(modifiers: Modifiers) -> Held {

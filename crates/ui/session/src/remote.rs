@@ -47,8 +47,8 @@ pub struct Remote {
     pub slide: Option<Slide>,
     /// Behind another session: nobody sees it.
     pub covered: bool,
-    /// There are other sessions.
-    pub can_switch: bool,
+    /// How many the dock has.
+    pub tiles: usize,
     bandwidth: Option<u32>,
     reconnections: u32,
     started: Instant,
@@ -109,7 +109,7 @@ impl Remote {
             round_trip: None,
             slide: None,
             covered: false,
-            can_switch: false,
+            tiles: 0,
             bandwidth: None,
             reconnections: 0,
             started: Instant::now(),
@@ -128,10 +128,10 @@ impl Remote {
                     let ran = this.update(cx, |remote, cx| match toggle {
                         Toggle::Fullscreen => remote.toggle_fullscreen(cx),
                         Toggle::Stats => remote.toggle_stats(cx),
-                        Toggle::Switch(next) => {
+                        Toggle::Switch(tile) => {
                             // It reads this session.
                             let switch = remote.options.switch.clone();
-                            cx.defer(move |cx| switch(next, cx));
+                            cx.defer(move |cx| switch(tile, cx));
                         }
                         // As mstsc does.
                         Toggle::Maximized if !remote.fullscreen => remote.toggle_fullscreen(cx),
@@ -580,6 +580,16 @@ impl Remote {
         self.options.pins = pins;
         (self.options.set_pins.clone())(pins, cx);
         self.measure(cx);
+    }
+
+    /// While the mouse moves one. [`Remote::set_pins`] saves it afterwards.
+    pub fn move_pins(&mut self, pins: Pins, cx: &mut Context<Self>) {
+        self.options.pins = pins;
+        cx.notify();
+    }
+
+    pub fn is_stats_open(&self) -> bool {
+        self.stats_open
     }
 
     pub fn set_udp(&mut self, on: bool, cx: &mut Context<Self>) {

@@ -88,7 +88,7 @@ Choose the &size of your remote desktop. Drag the slider all the way to the righ
 Choose the devices and resources on this computer that you want to use in your remote session.	Kies de apparaten en bronnen op deze computer die u in de externe sessie wilt gebruiken.
 Choose the devices and resources that you want to use in your remote session.	Kies de apparaten en bronnen die u in de externe sessie wilt gebruiken.
 Choose your connection speed to optimize &performance.	Kies uw verbindingssnelheid om de &prestaties te optimaliseren.
-Click for the stats (Ctrl+Alt+S).	Klik voor de statistieken (Ctrl+Alt+S).
+Click for the stats (Alt+S).	Klik voor de statistieken (Alt+S).
 Close	Sluiten
 Close the file	Bestand sluiten
 Closed: click to connect	Gesloten: klik om te verbinden
@@ -140,6 +140,7 @@ Dock at the edge of the screen	Dock aan de rand van het scherm
 Dock in the window	Dock in het venster
 Download...	Downloaden...
 Downloading version {}...	Versie {} downloaden...
+Drag the pinned charts where you want them. They stay there once this panel is closed.	Sleep de vastgemaakte grafieken naar de gewenste plaats. Ze blijven daar als dit paneel is gesloten.
 Dri&ves	&Stations
 Drive	Station
 Drives that I plug in la&ter	Stations die ik &later aansluit
@@ -253,7 +254,6 @@ Pictures	Afbeeldingen
 Pictures (*.png, *.jpg, *.ico)	Afbeeldingen (*.png, *.jpg, *.ico)
 Pictures shown	Getoonde beelden
 Pin the bar	Balk vastmaken
-Place of the pinned charts	Plaats van de grafieken
 Play on &remote computer	Op &externe computer afspelen
 Port:	Poort:
 Prin&ters	&Printers
