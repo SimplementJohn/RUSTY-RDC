@@ -35,6 +35,8 @@ const RIPPLE: Duration = Duration::from_millis(2400);
 const BETWEEN_RIPPLES: Duration = Duration::from_secs(8);
 /// A press that moves further is a drag.
 const DRAG: f32 = 4.;
+/// From the dock: further, a tile that is dragged goes to the sessions, not to another place in the dock.
+const AWAY: f32 = 24.;
 
 /// An open session.
 #[derive(Clone)]
@@ -49,6 +51,8 @@ pub struct Item {
     pub connected: bool,
     /// A terminal: nothing in its menu is for Windows.
     pub ssh: bool,
+    /// Whether it shares the screen with others. `None` when it cannot.
+    pub split: Option<bool>,
 }
 
 /// A saved server.
@@ -83,6 +87,14 @@ pub enum DockEvent {
     Activate(u64),
     Minimize(u64),
     Close(u64),
+    /// Shares the screen with the one that is shown.
+    Split(u64),
+    /// Leaves the others, without a disconnection.
+    Unsplit(u64),
+    /// It is dragged out of the dock: [`overlay::mouse`] tells where. `false`: back over the dock.
+    Carry(u64, bool),
+    /// The user let it go there.
+    Drop(u64),
     Remote(u64, Remote),
     /// Every session, in the new order.
     Reorder(Vec<u64>),
@@ -114,7 +126,14 @@ enum Button {
 
 enum Drag {
     /// `at`: where in the tile. `top`: of the tile, inside the dock.
-    Tile { id: u64, at: f32, top: f32, moved: bool },
+    /// `away`: from the dock, over the sessions.
+    Tile {
+        id: u64,
+        at: f32,
+        top: f32,
+        moved: bool,
+        away: bool,
+    },
     /// Where in the window, in physical pixels.
     Dock { at: (i32, i32), moved: bool },
 }
@@ -329,8 +348,10 @@ impl Dock {
         if visible {
             return self.show(cx);
         }
-        if matches!(self.drag.take(), Some(Drag::Dock { .. })) {
-            self.put(cx);
+        match self.drag.take() {
+            Some(Drag::Dock { .. }) => self.put(cx),
+            Some(Drag::Tile { id, away: true, .. }) => cx.emit(DockEvent::Carry(id, false)),
+            _ => {}
         }
         self.set_panel(None, cx);
         self.out = Motion::at_rest(0.);
@@ -605,7 +626,23 @@ impl Dock {
             return self.released(cx);
         }
         match drag {
-            Drag::Tile { at, top, moved, .. } => {
+            Drag::Tile {
+                id,
+                at,
+                top,
+                moved,
+                away,
+            } => {
+                let id = *id;
+                let can_leave = self.items.iter().any(|item| item.id == id && item.split.is_some());
+                let dock = geometry.dock();
+                let across = event.position.x.as_f32() - (dock.left + DOCK / 2.);
+                let leaves = can_leave && across.abs() > DOCK / 2. + AWAY;
+                *moved |= leaves;
+                if leaves || *away {
+                    cx.emit(DockEvent::Carry(id, leaves));
+                }
+                *away = leaves;
                 let wanted = event.position.y.as_f32() - geometry.dock().top - *at;
                 *moved |= (wanted - *top).abs() > DRAG;
                 if *moved {
@@ -629,6 +666,10 @@ impl Dock {
 
     fn released(&mut self, cx: &mut Context<Self>) {
         match self.drag.take() {
+            Some(Drag::Tile { id, away: true, .. }) => {
+                self.follow_active(false);
+                cx.emit(DockEvent::Drop(id));
+            }
             Some(Drag::Tile { id, moved: false, .. }) => {
                 self.set_panel(None, cx);
                 cx.emit(DockEvent::Activate(id));
@@ -746,7 +787,11 @@ impl Dock {
         let side = geometry.tile();
         let dragged = match self.drag {
             Some(Drag::Tile {
-                id, top, moved: true, ..
+                id,
+                top,
+                moved: true,
+                away: false,
+                ..
             }) => Some((id, top, geometry.index_at(top))),
             _ => None,
         };
@@ -775,7 +820,7 @@ impl Dock {
                 .border_2()
                 .border_color(theme::dock())
                 .bg(theme::session_dot(item.connected));
-            let menu = Menu::of(item);
+            let (menu, split) = (Menu::of(item), item.split);
             let tile = div()
                 .id(("session", id as usize))
                 .absolute()
@@ -795,13 +840,14 @@ impl Dock {
                             at: event.position.y.as_f32() - top_now,
                             top,
                             moved: false,
+                            away: false,
                         });
                     }),
                 )
                 .on_mouse_down(
                     MouseButton::Right,
                     cx.listener(move |this, _, _, cx| {
-                        this.set_panel(Some(Panel::Menu { id, menu }), cx);
+                        this.set_panel(Some(Panel::Menu { id, menu, split }), cx);
                     }),
                 )
                 .into_any_element();

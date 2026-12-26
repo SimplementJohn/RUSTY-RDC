@@ -27,7 +27,7 @@ pub(crate) struct Place {
 }
 
 impl Place {
-    fn of(hwnd: isize) -> Option<Self> {
+    pub fn of(hwnd: isize) -> Option<Self> {
         let mut look = window::look(hwnd)?;
         let filled = look.fullscreen;
         let monitor = filled.and_then(|(left, top, ..)| {
@@ -43,6 +43,11 @@ impl Place {
             monitor,
             old: hwnd,
         })
+    }
+
+    /// From a task.
+    pub fn show_instead_of(self, hwnd: isize, old: isize) {
+        window::replace(hwnd, self.look, old);
     }
 
     pub fn show(self) -> Rc<dyn Fn(isize)> {
@@ -70,7 +75,20 @@ impl Client {
 
     /// Another session is on the screen in its place.
     pub(crate) fn is_hidden(&self, open: &Open, cx: &App) -> bool {
-        !self.sessions.separate && self.sessions.shown != Some(open.id) && !open.handle.spans(cx)
+        if self.sessions.separate || open.handle.spans(cx) {
+            return false;
+        }
+        let shares = self.is_side_shown() && self.is_part(open.id, cx);
+        !shares && self.sessions.shown != Some(open.id)
+    }
+
+    /// The window of all: of one session, or around several.
+    fn on_screen(&self, cx: &App) -> Option<isize> {
+        if self.is_side_shown() {
+            return self.side_window(cx);
+        }
+        let shown = self.shown().filter(|open| !open.handle.spans(cx));
+        shown.map(|open| open.handle.hwnd())
     }
 
     fn shown(&self) -> Option<&Open> {
@@ -80,8 +98,7 @@ impl Client {
 
     /// Before the window closes or another one takes its place. A minimized one keeps the last place it had.
     pub(crate) fn remember_place(&mut self, cx: &App) {
-        let shown = self.shown().filter(|open| !open.handle.spans(cx));
-        if let Some(place) = shown.and_then(|open| Place::of(open.handle.hwnd())) {
+        if let Some(place) = self.on_screen(cx).and_then(Place::of) {
             self.sessions.place = Some(place);
         }
     }
@@ -92,7 +109,7 @@ impl Client {
             return None;
         }
         self.remember_place(cx);
-        let old = self.shown()?.handle.hwnd();
+        let old = self.on_screen(cx)?;
         self.sessions.place.map(|place| Place { old, ..place })
     }
 
@@ -105,13 +122,16 @@ impl Client {
         from_below: bool,
         cx: &mut Context<Self>,
     ) {
+        if self.is_part(id, cx) {
+            return self.bring_part(id, cx);
+        }
         let keeps_window = self.sessions.separate || handle.spans(cx) || self.sessions.shown == Some(id);
         if keeps_window {
             return handle.activate(other, from_below, foreground::bring, cx);
         }
         self.remember_place(cx);
-        let old = self.shown().map_or(0, |open| open.handle.hwnd());
-        self.sessions.shown = Some(id);
+        let old = self.on_screen(cx).unwrap_or_default();
+        self.show_alone(id);
         let Some(place) = self.sessions.place else {
             let show = move |hwnd| {
                 window::set_visible(hwnd, true);
@@ -132,7 +152,7 @@ impl Client {
         if sessions.open.is_empty() {
             sessions.place = None;
         }
-        if sessions.separate || sessions.shown.is_some() {
+        if sessions.separate || sessions.shown.is_some() || self.is_side_shown() {
             return;
         }
         let after = index..self.sessions.open.len();
@@ -165,17 +185,37 @@ impl Client {
         let Some(open) = open.filter(|open| !open.handle.spans(cx)) else {
             return;
         };
-        self.sessions.shown = Some(open.id);
+        let id = open.id;
+        if self.is_part(id, cx) {
+            self.sessions.shown = None;
+            if let Some(side) = &mut self.sessions.side {
+                side.shown = true;
+            }
+        } else {
+            self.show_alone(id);
+        }
         self.hide_others(cx);
     }
 
-    fn hide_others(&self, cx: &mut Context<Self>) {
+    /// Those that share the screen come back together later.
+    pub(crate) fn show_alone(&mut self, id: u64) {
+        self.sessions.shown = Some(id);
+        if let Some(side) = &mut self.sessions.side {
+            side.shown = false;
+        }
+    }
+
+    /// Those that share a window hide with it.
+    fn hidden_windows(&self, cx: &App) -> Vec<isize> {
         let open = self.sessions.open.iter();
-        let hidden: Vec<_> = open
-            .filter(|open| self.is_hidden(open, cx))
-            .map(|open| open.handle.hwnd())
-            .filter(|hwnd| *hwnd != 0)
-            .collect();
+        let hidden = open.filter(|open| self.is_hidden(open, cx) && !self.is_part(open.id, cx));
+        let around = self.side_window(cx).filter(|_| !self.is_side_shown());
+        let hidden = hidden.map(|open| open.handle.hwnd()).chain(around);
+        hidden.filter(|hwnd| *hwnd != 0).collect()
+    }
+
+    fn hide_others(&self, cx: &mut Context<Self>) {
+        let hidden = self.hidden_windows(cx);
         // Windows calls GPUI back in these.
         cx.spawn(async move |_, _| {
             for hwnd in hidden {
@@ -191,12 +231,7 @@ impl Client {
             return;
         }
         if on {
-            let open = self.sessions.open.iter();
-            let hidden: Vec<_> = open
-                .filter(|open| self.is_hidden(open, cx))
-                .map(|open| open.handle.hwnd())
-                .filter(|hwnd| *hwnd != 0)
-                .collect();
+            let hidden = self.hidden_windows(cx);
             cx.spawn(async move |_, _| {
                 for (hwnd, steps) in hidden.into_iter().zip(1..) {
                     window::show_beside(hwnd, steps);
@@ -204,14 +239,21 @@ impl Client {
             })
             .detach();
             self.sessions.separate = true;
+            if let Some(side) = &mut self.sessions.side {
+                side.shown = true;
+            }
             self.sessions.shown = None;
         } else {
             self.sessions.separate = false;
             self.settle(self.sessions.active, cx);
-            if self.sessions.shown.is_none() {
+            if self.sessions.shown.is_none() && !self.sessions.active.is_some_and(|id| self.is_part(id, cx)) {
                 // None was in front, or one over several monitors.
-                let alone = |open: &&Open| !open.handle.spans(cx);
-                self.sessions.shown = self.sessions.open.iter().find(alone).map(|open| open.id);
+                let alone = |open: &&Open| !open.handle.spans(cx) && !self.is_part(open.id, cx);
+                let next = self.sessions.open.iter().find(alone).map(|open| open.id);
+                match next {
+                    Some(next) if !self.is_side_shown() => self.show_alone(next),
+                    _ => {}
+                }
                 self.hide_others(cx);
             }
             self.remember_place(cx);
@@ -225,7 +267,7 @@ impl Client {
         if self.sessions.outside {
             return None;
         }
-        let hwnd = self.with_dock(cx)?.handle.hwnd();
+        let hwnd = self.frame_of(self.with_dock(cx)?, cx);
         let (left, top, width, height) = window::client_bounds(hwnd)?;
         Some(Monitor {
             left,
@@ -239,10 +281,10 @@ impl Client {
 
     /// Any window of this program.
     pub(crate) fn window_moved(&mut self, hwnd: isize, cx: &mut Context<Self>) {
-        if self.shown().is_some_and(|open| open.handle.hwnd() == hwnd) {
+        if self.on_screen(cx) == Some(hwnd) {
             self.remember_place(cx);
         }
-        if self.with_dock(cx).is_none_or(|open| open.handle.hwnd() != hwnd) {
+        if self.with_dock(cx).is_none_or(|open| self.frame_of(open, cx) != hwnd) {
             return;
         }
         if let (Some(over), Some(dock)) = (self.inside_of_active(cx), self.sessions.dock.clone()) {

@@ -22,6 +22,7 @@ pub(crate) enum Panel {
     Menu {
         id: u64,
         menu: Menu,
+        split: Option<bool>,
     },
     /// The saved servers, and any other computer.
     Servers,
@@ -54,7 +55,8 @@ impl Menu {
     }
 
     /// A symbol, a text, and what a click asks for.
-    fn lines(self) -> Vec<Line> {
+    /// `split`: see [`Item::split`].
+    pub fn lines(self, split: Option<bool>) -> Vec<Line> {
         if self == Self::Closed {
             return vec![
                 ("\u{e7b5}", tr("Connexion", "Connect"), DockEvent::Activate),
@@ -70,6 +72,14 @@ impl Menu {
             ("\u{e921}", tr("Réduire", "Minimize"), DockEvent::Minimize),
             ("\u{e8bb}", tr("Déconnecter", "Disconnect"), DockEvent::Close),
         ];
+        match split {
+            Some(false) => lines.insert(1, ("\u{e89f}", tr("Écran partagé", "Split screen"), DockEvent::Split)),
+            Some(true) => {
+                let text = tr("Retirer de l’écran partagé", "Remove from the split screen");
+                lines.insert(1, ("\u{e89f}", text, DockEvent::Unsplit));
+            }
+            None => {}
+        }
         match self {
             Self::Closed | Self::Lost => {}
             Self::Windows => lines.extend::<[Line; 6]>([
@@ -158,7 +168,7 @@ impl Panel {
     pub fn height(&self, servers: usize) -> f32 {
         match self {
             Self::Preview { picture, .. } => 2. * PAD + 38. + picture.as_ref().map_or(0., |_| PICTURE.1 + 6.),
-            Self::Menu { menu, .. } => 2. * PAD + menu.lines().len() as f32 * ROW,
+            Self::Menu { menu, split, .. } => 2. * PAD + menu.lines(*split).len() as f32 * ROW,
             Self::Servers => 2. * PAD + (servers.min(MOST) + 1) as f32 * ROW,
             Self::Hint(_) => 32.,
         }
@@ -229,9 +239,9 @@ impl Dock {
                 });
                 vec![div().child(texts).children(picture).into_any_element()]
             }
-            Panel::Menu { id, menu } => {
+            Panel::Menu { id, menu, split } => {
                 let id = *id;
-                let lines = menu.lines().into_iter().enumerate();
+                let lines = menu.lines(*split).into_iter().enumerate();
                 lines
                     .map(|(place, (code, text, event))| {
                         row(("action", place), glyph(code), text)

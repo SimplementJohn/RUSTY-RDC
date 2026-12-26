@@ -25,6 +25,7 @@ launcher.workspace = true
 log.workspace = true
 rdpfile.workspace = true
 session.workspace = true
+split.workspace = true
 ssh.workspace = true
 terminal.workspace = true
 tokio.workspace = true

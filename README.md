@@ -154,7 +154,7 @@ Open as many sessions as you like: they share **one window**. A small orange **w
 
 Two buttons of the dock change that, and are remembered:
 
-- **Separate windows** gives each session a window of its own, for example to see two side by side
+- **Separate windows** gives each session a window of its own
 - **Dock at the edge of the screen** takes the dock out of the window. It then stays at the edge of the main screen, also over other programs, until the last session is closed
 
 - Drag a tile to change the order, right-click to minimize or disconnect
@@ -163,6 +163,21 @@ Two buttons of the dock change that, and are remembered:
 - Drag the dock by its handle to the left or right edge, or pin it to keep it open. It stays on the window of the session while you work in another program
 - **+** opens a saved server or any other computer without leaving the session
 - `Alt+1` to `Alt+9` go to that tile from the keyboard, and connect if it is not open yet. With one tile only, the keys are for the remote computer. The right `Alt` always is
+
+#### Several at once: the split screen
+
+<p align="center">
+  <img src="docs/images/split-screen.png" alt="A remote desktop and a terminal in one window, and a third session that is dragged into it"><br>
+  <sub>A remote desktop and a terminal share the window. The orange zone shows where the third one will land. <i>RUSTY-RDC 0.17.0, Windows 11.</i></sub>
+</p>
+
+On Windows, up to **four** sessions share the window, remote desktops and terminals together:
+
+- Right-click a tile of the dock, then **Split screen**: it opens beside the session you see, half and half
+- Or drag a tile out of the dock onto the window: an edge gives it half, a **corner** a quarter, the middle of a session its place
+- Drag the line between two sessions to change their sizes. A double-click makes them equal again
+- Drag the title of a session to move it, or drop it on the round **bin** to take it out. It stays connected, in the dock
+- They move, minimize and go to full screen together
 
 ### Several servers in one file
 
@@ -364,6 +379,7 @@ flowchart TD
         session["session"]
         terminal["terminal"]
         dock["dock"]
+        split["split"]
         uikit["ui-kit"]
     end
     engine["engine: one RDP session"]
@@ -381,6 +397,7 @@ flowchart TD
     terminal --> uikit
     terminal --> ssh
     dock --> uikit
+    split --> uikit
     ui --> engine
     ui --> rdpfile
     ui --> win
@@ -405,6 +422,7 @@ The engine writes the remote picture into a framebuffer cut in tiles. The sessio
 | `crates/ui/session` | The remote desktop window, connection bar, stats, full screen |
 | `crates/ui/terminal` | The window of an SSH server |
 | `crates/ui/dock` | The dock at the edge of the screen |
+| `crates/ui/split` | Several sessions side by side |
 | `crates/ui/ui-kit` | Theme and widgets |
 | `crates/engine` | One session over IronRDP: configuration, events, certificates, reconnection |
 | `crates/ssh` | One SSH session over russh, and the screen of its terminal, with the engine of Alacritty |

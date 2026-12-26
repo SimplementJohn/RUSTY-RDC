@@ -49,6 +49,7 @@ pub fn sessions(cards: &[Card]) -> Vec<Item> {
             open: id != 5,
             connected: id != 3 && id != 5,
             ssh: card.server.protocol.is_ssh(),
+            split: Some(false),
         })
         .collect()
 }

@@ -14,7 +14,7 @@ use launcher::{Card, Tab, UpdateState};
 use rdpfile::{Document, Logo, Protocol, Server, Settings};
 use tokio::sync::mpsc;
 use ui_kit::{i18n::tr, tile::Face};
-use win::{foreground, overlay, single_instance::Receiver};
+use win::{foreground, overlay, single_instance::Receiver, window};
 
 use crate::{
     arguments::Arguments,
@@ -24,6 +24,7 @@ use crate::{
     handle::Handle,
     hover::{Hover, Under},
     shared::{INSIDE, Place as Shared},
+    side::Side,
     texts,
 };
 
@@ -70,6 +71,10 @@ pub(crate) struct Sessions {
     pub outside: bool,
     /// The one that has the window of all.
     pub shown: Option<u64>,
+    /// Those that share the screen. Never on it together with [`Self::shown`], unless each has its own window.
+    pub side: Option<Side>,
+    /// Shows where a session lands that the mouse holds. From the first time on.
+    pub target: Option<Entity<split::Target>>,
     /// Where that window is, or was last.
     pub place: Option<Shared>,
     /// Messages about sessions that failed. The program waits for them.
@@ -151,7 +156,7 @@ impl Client {
         self.open_dock(cx);
         self.sessions.active = Some(open.id);
         if !self.sessions.separate && !open.handle.spans(cx) {
-            self.sessions.shown = Some(open.id);
+            self.show_alone(open.id);
         }
         self.sessions.open.push(open);
         self.sessions_changed(cx);
@@ -184,7 +189,10 @@ impl Client {
         if self.sessions.shown == Some(id) {
             self.sessions.shown = None;
         }
-        self.show_neighbour(index, cx);
+        // The others stay on the screen.
+        if !self.part_ended(id, cx) {
+            self.show_neighbour(index, cx);
+        }
         self.sessions_changed(cx);
         if self.sessions.open.is_empty() {
             if self.has_launcher() {
@@ -291,6 +299,10 @@ impl Client {
         find(sessions.hover.session())
             .or_else(active)
             .or_else(|| find(sessions.shown))
+            .or_else(|| {
+                let side = sessions.side.as_ref().filter(|side| side.shown)?;
+                find(side.view.read(cx).layout().ids().first().copied())
+            })
     }
 
     /// Another window came to the front, of this program or of another one.
@@ -304,7 +316,10 @@ impl Client {
         if let Some(open) = open.find(|open| open.handle.windows(cx).contains(&front)) {
             self.sessions.active = Some(open.id);
             foreground::follow(open.handle.hwnd());
+        } else if self.side_window(cx) == Some(front) {
+            self.pass_keyboard(cx);
         }
+        self.light_side(cx);
         self.look_for_mouse(cx);
         self.remember_place(cx);
         self.cover(cx);
@@ -321,7 +336,8 @@ impl Client {
             .map(|open| (open.id, open.handle.windows(cx)))
             .collect();
         // At the edge of the screen it is always there.
-        if self.sessions.outside || windows.iter().any(|(_, windows)| windows.contains(&front)) {
+        let is_front = windows.iter().any(|(_, windows)| windows.contains(&front));
+        if self.sessions.outside || is_front || self.side_window(cx) == Some(front) {
             return self.sessions.hover.stop();
         }
         let dock = self.sessions.dock.as_ref().map(|dock| dock.read(cx));
@@ -441,6 +457,7 @@ impl Client {
                     open: true,
                     connected: open.connected,
                     ssh: open.handle.is_ssh(),
+                    split: self.split_state(open, cx),
                 });
             }
             let member = self.sessions.member(*id)?;
@@ -452,6 +469,7 @@ impl Client {
                 open: false,
                 connected: false,
                 ssh: member.server.protocol.is_ssh(),
+                split: None,
             })
         };
         let items = self.sessions.order.iter().filter_map(item).collect();
@@ -465,7 +483,7 @@ impl Client {
         let over = self.inside_of_active(cx);
         let front = foreground::window();
         let mut open = self.sessions.open.iter();
-        let is_front = open.any(|open| open.handle.windows(cx).contains(&front));
+        let is_front = open.any(|open| open.handle.windows(cx).contains(&front)) || self.side_window(cx) == Some(front);
         let visible = if self.sessions.open.is_empty() {
             Some(false)
         } else if self.sessions.outside {
@@ -475,13 +493,26 @@ impl Client {
             Some(true)
         } else {
             // It stays in a window that can be seen, but would be in the way of a film in full screen.
-            let in_window = |open: &Open| open.handle.only_monitor(cx).is_none() && !open.handle.spans(cx);
+            let in_window = |open: &Open| {
+                let side = self.sessions.side.as_ref().filter(|_| self.is_part(open.id, cx));
+                let filled = side.is_some_and(|side| side.view.read(cx).is_fullscreen());
+                !filled && open.handle.only_monitor(cx).is_none() && !open.handle.spans(cx)
+            };
             let stays = overlay::CAN_BE_COVERED && over.is_some() && with_dock.is_some_and(in_window);
             // 0 between two windows: nothing changes for that.
             (front != 0).then_some(is_front || stays)
         };
         let lies_on = with_dock.filter(|_| !is_front && !self.sessions.outside);
-        let lies_on = lies_on.map(|open| open.handle.hwnd());
+        // Of those in one window, the one that was used last is above the others.
+        let above = |open: &Open| {
+            let last = self
+                .sessions
+                .active
+                .filter(|id| self.is_part(open.id, cx) && self.is_part(*id, cx));
+            let last = last.and_then(|id| self.sessions.position(id));
+            last.map_or(open.handle.hwnd(), |index| self.sessions.open[index].handle.hwnd())
+        };
+        let lies_on = lies_on.map(above);
         let (separate, inside) = (self.sessions.separate, !self.sessions.outside);
         dock.update(cx, |dock, cx| {
             dock.set_sessions(items, active, cx);
@@ -535,7 +566,12 @@ impl Client {
         if self.arguments.demo.is_some() {
             return match event {
                 DockEvent::Activate(id) => self.fill_demo_dock(*id, cx),
-                DockEvent::Reorder(_) | DockEvent::Placed(_) | DockEvent::Separate(_) | DockEvent::Inside(_) => {}
+                DockEvent::Carry(..)
+                | DockEvent::Drop(_)
+                | DockEvent::Reorder(_)
+                | DockEvent::Placed(_)
+                | DockEvent::Separate(_)
+                | DockEvent::Inside(_) => {}
                 _ => self.tell(texts::demo(), cx),
             };
         }
@@ -546,6 +582,14 @@ impl Client {
         match event {
             DockEvent::Activate(id) if self.sessions.position(*id).is_none() => self.connect_member(*id, cx),
             DockEvent::Activate(id) => self.switch_to(*id, cx),
+            DockEvent::Minimize(_) if !self.sessions.separate && self.is_side_shown() => {
+                let side = self.side_window(cx);
+                cx.spawn(async move |_, _| side.map(window::minimize)).detach();
+            }
+            DockEvent::Minimize(id) if self.sessions.separate && self.is_part(*id, cx) => {
+                let side = self.side_window(cx);
+                cx.spawn(async move |_, _| side.map(window::minimize)).detach();
+            }
             DockEvent::Minimize(id) => {
                 // They share one window.
                 let hidden = self.sessions.position(*id).map(|index| &self.sessions.open[index]);
@@ -556,6 +600,10 @@ impl Client {
             DockEvent::Close(id) if self.sessions.position(*id).is_none() => self.leave_group(*id, cx),
             // Its end comes back here.
             DockEvent::Close(id) => _ = handle(id).map(|handle| cx.defer(move |cx| handle.close(cx))),
+            DockEvent::Split(id) => self.split_with(*id, cx),
+            DockEvent::Unsplit(id) => self.unsplit(*id, cx),
+            DockEvent::Carry(id, on) => self.carry(*id, *on, cx),
+            DockEvent::Drop(id) => self.drop_carried(*id, cx),
             DockEvent::Remote(id, action) => self.ask_remote(*id, *action, cx),
             DockEvent::Reorder(ids) => {
                 self.sessions.order.clone_from(ids);

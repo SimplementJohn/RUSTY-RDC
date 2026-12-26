@@ -21,16 +21,17 @@ use windows::{
             HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
             Input::KeyboardAndMouse::{EnableWindow, GetKeyState, ReleaseCapture, VK_LBUTTON},
             WindowsAndMessaging::{
-                CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_WNDPROC, GetCaretBlinkTime,
-                GetClientRect, GetPropW, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, HTCAPTION, HWND_BOTTOM,
-                ICON_BIG, ICON_SMALL, IsIconic, IsZoomed, PostMessageW, RemovePropW, SC_MOVE, SM_CXICON, SM_CXSMICON,
-                SM_CYCAPTION, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
-                SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-                SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SendMessageW, SetForegroundWindow,
-                SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, SystemParametersInfoW,
-                WINDOWPLACEMENT, WM_DPICHANGED, WM_NCCALCSIZE, WM_NCDESTROY, WM_SETICON, WM_SYSCOMMAND, WNDPROC,
-                WS_CAPTION, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE,
-                WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME, WS_VISIBLE,
+                CallWindowProcW, DefWindowProcW, GWL_EXSTYLE, GWL_STYLE, GWLP_HWNDPARENT, GWLP_WNDPROC,
+                GetCaretBlinkTime, GetClientRect, GetPropW, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect,
+                HTCAPTION, HWND_BOTTOM, ICON_BIG, ICON_SMALL, IsIconic, IsZoomed, PostMessageW, RemovePropW, SC_MOVE,
+                SM_CXICON, SM_CXSMICON, SM_CYCAPTION, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_MINIMIZE, SW_RESTORE,
+                SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+                SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+                SendMessageW, SetForegroundWindow, SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos,
+                ShowWindow, SystemParametersInfoW, WINDOWPLACEMENT, WM_DPICHANGED, WM_NCCALCSIZE, WM_NCDESTROY,
+                WM_SETICON, WM_SYSCOMMAND, WNDPROC, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME,
+                WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME,
+                WS_VISIBLE,
             },
         },
     },
@@ -206,6 +207,39 @@ pub fn enter_fullscreen(hwnd: isize, bounds: (i32, i32, u32, u32)) {
         _ = RemovePropW(hwnd, NON_RUDE);
     }
     move_to(hwnd, bounds);
+}
+
+/// Borderless where it is, and owned by another window, with which it shares the button of the taskbar: see
+/// [`crate::group`].
+pub(crate) fn become_part(hwnd: isize, owner: isize) {
+    let Some(rect) = window_rect(handle(hwnd)) else { return };
+    let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
+    enter_fullscreen(hwnd, (rect.left, rect.top, width as u32, height as u32));
+    // SAFETY: both windows belong to this thread. It fails harmlessly on an invalid one.
+    unsafe {
+        SetWindowLongPtrW(handle(hwnd), GWLP_HWNDPARENT, owner);
+        let style = GetWindowLongPtrW(handle(hwnd), GWL_EXSTYLE);
+        SetWindowLongPtrW(handle(hwnd), GWL_EXSTYLE, style & !(WS_EX_APPWINDOW.0 as isize));
+    }
+}
+
+pub(crate) fn stop_being_part(hwnd: isize) {
+    // SAFETY: fails harmlessly on an invalid window.
+    unsafe { SetWindowLongPtrW(handle(hwnd), GWLP_HWNDPARENT, 0) };
+    leave_fullscreen(hwnd);
+}
+
+/// Where the host is about to put it: a change of scale on the way must not move it elsewhere.
+pub(crate) fn set_part_bounds(hwnd: isize, (left, top, width, height): (i32, i32, i32, i32)) {
+    if let Some(state) = fullscreen_state(hwnd) {
+        let bounds = RECT {
+            left,
+            top,
+            right: left + width,
+            bottom: top + height,
+        };
+        set_fullscreen_state(hwnd, Some(Fullscreen { bounds, ..state }));
+    }
 }
 
 /// Restores what [`enter_fullscreen`] replaced. A window that was maximized gets its normal size: maximizing it is what
@@ -602,6 +636,11 @@ pub fn client_bounds(hwnd: isize) -> Option<(i32, i32, u32, u32)> {
 pub fn caret_blinks() -> bool {
     // SAFETY: a plain query. It says `INFINITE` for a caret that stays.
     unsafe { GetCaretBlinkTime() != u32::MAX }
+}
+
+pub fn minimize(hwnd: isize) {
+    // SAFETY: fails harmlessly on an invalid window.
+    _ = unsafe { ShowWindow(handle(hwnd), SW_MINIMIZE) };
 }
 
 /// Shows a window in front, or hides it from the screen and the taskbar.

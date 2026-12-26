@@ -45,6 +45,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Credentials, certificate, audio, resources, gateway and error windows | `crates/ui/dialogs` |
 | Remote picture, mouse, connection bar, full screen, monitors | `crates/ui/session` |
 | The dock beside the sessions | `crates/ui/dock` |
+| Several sessions side by side: places, titles, what a drag shows | `crates/ui/split`; what it does to the sessions in `crates/app/src/side.rs` |
 | Which sessions are open, later starts of the program | `crates/app/src/sessions.rs` |
 | Colours, fonts, buttons, lists, sliders | `crates/ui/ui-kit` |
 | Connecting, reconnecting, certificates, what goes to IronRDP | `crates/engine` |
@@ -66,7 +67,7 @@ A new option of an `.rdp` file usually touches `rdpfile` (key and type), `launch
 | Layer | Crates | May use |
 |---|---|---|
 | Program | `app` | everything below, not `test-server` in the shipped program |
-| Windows | `launcher`, `dialogs`, `session`, `terminal`, `dock` | `ui-kit` and the base |
+| Windows | `launcher`, `dialogs`, `session`, `terminal`, `dock`, `split` | `ui-kit` and the base |
 | Widgets | `ui-kit` | `win` |
 | Base | `engine`, `rdpfile`, `credentials`, `ssh`, `updater`, `win` | `engine` uses `rdpfile` and `credentials`; the others use none of ours |
 | Tests | `test-server` | a dev-dependency only |
