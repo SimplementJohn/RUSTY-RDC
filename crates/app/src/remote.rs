@@ -9,11 +9,11 @@ use crate::{
     texts,
 };
 
-/// Windows asks the remote user before it writes there. 15 stands for 60 pictures a second:
+/// As administrator: Windows asks the remote user before it writes there. 15 stands for 60 pictures a second:
 /// <https://learn.microsoft.com/troubleshoot/windows-server/remote/frame-rate-limited-to-30-fps>
 const SMOOTH: &str = concat!(
-    r#"powershell Start-Process reg 'add \"HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\""#,
-    " /v DWMFRAMEINTERVAL /t REG_DWORD /d 15 /f' -Verb RunAs"
+    r#"reg add "HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations""#,
+    " /v DWMFRAMEINTERVAL /t REG_DWORD /d 15 /f"
 );
 
 /// Without `/f`, nor a delay, which stands for it: a program with unsaved work can hold it back.
@@ -77,7 +77,7 @@ impl Client {
             Remote::TaskManager => handle.task_manager(cx),
             Remote::CtrlAltDel => handle.ctrl_alt_del(cx),
             Remote::Lock => handle.run(LOCK, cx),
-            Remote::Smooth => handle.run(SMOOTH, cx),
+            Remote::Smooth => handle.run_as_administrator(SMOOTH, cx),
             Remote::Restart => handle.run(RESTART, cx),
             Remote::ShutDown => handle.run(SHUT_DOWN, cx),
         }
