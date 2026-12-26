@@ -183,8 +183,8 @@ Two buttons of the dock change that, and are remembered:
 #### Several at once: the split screen
 
 <p align="center">
-  <img src="docs/images/split-screen.png" alt="A remote desktop and a terminal in one window, and a third session that is dragged into it"><br>
-  <sub>A remote desktop and a terminal share the window. The orange zone shows where the third one will land. <i>RUSTY-RDC 0.17.0, Windows 11.</i></sub>
+  <img src="docs/images/split-screen.png" alt="A remote desktop and a terminal side by side in one window"><br>
+  <sub>A remote desktop and a terminal share the window. The lighter title is the session in front. <i>RUSTY-RDC 0.17.1, Windows 11.</i></sub>
 </p>
 
 On Windows, up to **four** sessions share the window, remote desktops and terminals together:

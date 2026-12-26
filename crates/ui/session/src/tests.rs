@@ -4,11 +4,11 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use engine::{Desktop, Event, Failure, FailureKind, Request, Session, SignIn};
-use gpui_kit::{Modifiers, SharedString, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{Context, Modifiers, SharedString, TestAppContext, VisualTestContext, point, px};
 use rdpfile::{Document, Settings};
 use win::monitors::Monitor;
 
-use crate::{Options, SessionHandle, open};
+use crate::{Options, SessionHandle, open, placement::Placement, remote::Remote};
 
 type Ends = Rc<RefCell<Vec<Option<FailureKind>>>>;
 
@@ -143,6 +143,28 @@ fn a_button_uses_every_monitor_and_back(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(places(&handle, cx), [0]);
     assert!(ends.borrow().is_empty());
+}
+
+/// The server needs a moment to change its desktop: meanwhile the window must not show every monitor in one.
+#[gpui_kit::test]
+fn one_monitor_never_shows_the_others(cx: &mut TestAppContext) {
+    let leave: [fn(&mut Remote, &mut Context<Remote>); 2] = [Remote::toggle_all_monitors, Remote::toggle_fullscreen];
+    for leave in leave {
+        let (handle, _ends) = start(monitors(3), cx);
+        cx.update(|cx| handle.remote.update(cx, leave));
+        cx.run_until_parked();
+        handle.remote.update(cx, |remote, _| {
+            remote.picture.set_size((2400, 600));
+            let before = remote.placement(0, (400, 300));
+            assert_eq!((before.origin, before.scale), ((0., 0.), 0.5));
+            assert_eq!(before.to_remote(399., 299.), (798, 598));
+
+            remote.picture.set_size((800, 600));
+            assert_eq!(remote.placement(0, (800, 600)), Placement::unscaled((800, 600), (0, 0)));
+        });
+        cx.update(|cx| handle.handle(Event::Ended(None), cx));
+        cx.run_until_parked();
+    }
 }
 
 #[gpui_kit::test]

@@ -63,6 +63,10 @@ pub struct Remote {
     main_hwnd: Rc<Cell<isize>>,
     /// Physical size and scale last asked for.
     pub(crate) asked: Option<(u32, u32, u32)>,
+    /// The monitors it used before, the first is the one that stays. The server shows them all until it follows.
+    left: Vec<Monitor>,
+    /// The next size matters even to a server that has to be connected to again for it.
+    insist: bool,
     /// The windows have their first place.
     placed: bool,
     ended: Option<Ended>,
@@ -120,6 +124,8 @@ impl Remote {
             windows: Vec::new(),
             main_hwnd,
             asked: None,
+            left: Vec::new(),
+            insist: false,
             placed: false,
             ended: Some(ended),
             _opening: None,
@@ -341,7 +347,7 @@ impl Remote {
             monitor = self.current_monitor().unwrap_or(monitor);
         }
         self.windows[0].monitor = Some(monitor);
-        self.options.monitors = vec![monitor];
+        self.left = std::mem::replace(&mut self.options.monitors, vec![monitor]);
         self._opening = None;
         self.placed = true;
         let side = |length: u32| u16::try_from(length).unwrap_or(u16::MAX);
@@ -376,10 +382,12 @@ impl Remote {
     fn become_window(&mut self, cx: &mut Context<Self>) {
         self.fullscreen = false;
         if self.spans() {
+            self.left = self.options.monitors.clone();
             self.options.monitors.truncate(1);
             self.close_others(cx);
             // Whatever was asked for before, the desktop is another one now.
             self.asked = None;
+            self.insist = true;
         }
     }
 
@@ -643,7 +651,12 @@ impl Remote {
         if self.asked != asked {
             self.asked = asked;
             let side = |length: u32| u16::try_from(length).unwrap_or(u16::MAX);
-            self.session.resize(side(client.0), side(client.1), scale);
+            let (width, height) = (side(client.0), side(client.1));
+            if std::mem::take(&mut self.insist) {
+                self.session.set_desktop(Desktop::Single { width, height, scale });
+            } else {
+                self.session.resize(width, height, scale);
+            }
         }
     }
 
@@ -658,6 +671,8 @@ impl Remote {
         let desktop = self.picture.size();
         if self.spans() {
             Placement::on_monitor(desktop, &self.options.monitors, window)
+        } else if self.left.len() > 1 && extent(&self.left) == desktop {
+            Placement::of_first(&self.left, client)
         } else if self.fills(client) {
             Placement::unscaled(desktop, (0, 0))
         } else {
