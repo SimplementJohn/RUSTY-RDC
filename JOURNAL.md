@@ -4,8 +4,8 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 
 ## Où on en est
 
-- **Version publiée** : 0.18.1.
-- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes. La demande partira avec la 0.19.0 (HyperGlass, nouveau README), à publier.
+- **Version publiée** : 0.19.0.
+- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes. La demande partira avec la 0.19.0 (HyperGlass, nouveau README).
 - **Étapes** :
   1. [x] Mode module dans le programme, et les zips dans la CI
   2. [x] Une version publiée qui contient ces zips
@@ -29,6 +29,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 - README refait en anglais, toutes les images reprises (style Rusty avec Mica, HyperGlass, Original).
 - Pas encore essayé : l'aspect de Rusty Files dans un RUSTY-RDC installé normalement (seulement un test automatique).
 - Faille de `zbus` 5 sous Linux (RUSTSEC-2026-0724) : un message piégé coupait la connexion à D-Bus. Pas de version 5 réparée, donc copie réparée dans `vendor/zbus`, avec un test de bout en bout. À retirer quand GPUI passera à une version réparée.
+- Version 0.19.0 publiée.
 - Ce journal commence.
 
 ## 2026-12-26
