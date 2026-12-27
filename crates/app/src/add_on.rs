@@ -1,5 +1,6 @@
 //! The program as an add-on of Rusty Files, which installs it, updates it and removes it: its rules are in
-//! `docs/addons.md` there, our side is in `docs/decisions/0024`. It looks like Rusty Files, also when that changes.
+//! `docs/addons.md` there, our side is in `docs/decisions/0024`. It looks like Rusty Files, also when that changes. A program
+//! of our own beside Rusty Files can have that look too: `docs/decisions/0025`.
 
 use std::{
     path::{Path, PathBuf},
@@ -27,6 +28,8 @@ const ID: &str = "rusty-rdc";
 const LOOK: &str = "RUSTYFILES_LOOK";
 /// The preference: `own` when the user prefers one of our styles.
 const STYLE: &str = "add-on style";
+/// The same for a program that is not the add-on. The two share their preferences.
+const STYLE_BESIDE: &str = "rusty files look";
 const EVERY: Duration = Duration::from_secs(1);
 
 /// The file with the look of Rusty Files. `None`: this program is not an add-on.
@@ -38,6 +41,23 @@ fn look_file() -> Option<&'static Path> {
         Some(named.filter(|path| path.is_absolute()).unwrap_or(beside))
     });
     file.as_deref()
+}
+
+/// Where a Rusty Files on this computer writes its look, for a program that is not its add-on.
+fn look_beside() -> Option<&'static Path> {
+    static FILE: OnceLock<Option<PathBuf>> = OnceLock::new();
+    let file = FILE.get_or_init(|| {
+        let folder = std::env::var_os("LOCALAPPDATA").map(PathBuf::from)?;
+        look_of(&folder)
+    });
+    file.as_deref()
+}
+
+/// Nothing when Rusty Files is gone: its look may stay behind.
+fn look_of(local: &Path) -> Option<PathBuf> {
+    let is_there = local.join("rustyfiles/current/rustyfiles.exe").is_file();
+    let look = local.join("rustyfiles-addons/look.json");
+    (is_there && look.is_file()).then_some(look)
 }
 
 pub fn is_running() -> bool {
@@ -179,40 +199,56 @@ fn read(file: &Path) -> Option<Look> {
 
 fn apply(look: Look) {
     host::set(look.look);
-    if let Some(language) = look.language {
+    // Beside Rusty Files we stay with the language of Windows.
+    if let Some(language) = look.language.filter(|_| is_running()) {
         i18n::follow(language);
     }
 }
 
-/// Before the first window. Nothing when this is not an add-on.
+/// Before the first window. Without a `store`, only for the add-on: made-up data must not have the look of this computer.
 pub fn start(store: Option<&Store>) {
-    let Some(file) = look_file() else {
+    let Some(file) = look_file().or_else(|| store.and_then(|_| look_beside())) else {
         return;
     };
-    let own = store.and_then(|store| store.preference(STYLE));
-    host::follow(own.as_deref() != Some("own"));
+    host::follow(store.is_none_or(is_wanted));
     match read(file) {
         Some(look) => apply(look),
         None => log::warn!("the look of Rusty Files cannot be read"),
     }
 }
 
+/// Who never chose a style gets that of Rusty Files.
+fn is_wanted(store: &Store) -> bool {
+    if is_running() {
+        return store.preference(STYLE).as_deref() != Some("own");
+    }
+    match store.preference(STYLE_BESIDE) {
+        Some(choice) => choice != "own",
+        None => store.preference("style").is_none(),
+    }
+}
+
 pub fn save_style(store: &Store) -> std::io::Result<()> {
-    store.set_preference(STYLE, if host::is_followed() { "rusty files" } else { "own" })
+    let name = if is_running() { STYLE } else { STYLE_BESIDE };
+    store.set_preference(name, if host::is_followed() { "rusty files" } else { "own" })
 }
 
 impl Client {
-    /// The file is small and changes when the user changes the look: its time is enough to see it.
+    /// The file is small and changes when the user changes the look: its time is enough to see it. Also looks after the glass,
+    /// which may stop later.
     pub(crate) fn follow_rusty_files(&self, cx: &mut Context<Self>) {
-        let Some(file) = look_file() else {
+        // Set before the first window: see `start`.
+        let file = host::is_present().then(|| look_file().or_else(look_beside)).flatten();
+        if cfg!(not(windows)) && file.is_none() {
             return;
-        };
+        }
         cx.spawn(async move |this, cx| {
             let mut seen: Option<SystemTime> = None;
             loop {
                 let changed = cx
                     .background_executor()
                     .spawn(async move {
+                        let file = file?;
                         let time = std::fs::metadata(file).and_then(|data| data.modified()).ok();
                         // The first time also: it may have changed since the start.
                         (time != seen).then(|| (time, read(file)))
@@ -303,6 +339,29 @@ mod tests {
         assert_eq!(line("--theme --lang").arguments, [""; 0]);
         // Ours stay, also those with a mistake that the user must see.
         assert_eq!(line("--demo:github /wrong").arguments, ["--demo:github", "/wrong"]);
+    }
+
+    #[test]
+    fn beside_rusty_files_its_look_is_for_who_chose_no_style() {
+        let folder = tempfile::tempdir().unwrap();
+        assert_eq!(look_of(folder.path()), None);
+        std::fs::create_dir_all(folder.path().join("rustyfiles-addons")).unwrap();
+        let look = folder.path().join("rustyfiles-addons/look.json");
+        std::fs::write(&look, "{}").unwrap();
+        // The look alone stays behind when Rusty Files is removed.
+        assert_eq!(look_of(folder.path()), None);
+        std::fs::create_dir_all(folder.path().join("rustyfiles/current")).unwrap();
+        std::fs::write(folder.path().join("rustyfiles/current/rustyfiles.exe"), "").unwrap();
+        assert_eq!(look_of(folder.path()), Some(look));
+
+        let store = Store::new(folder.path().join("ours"), None);
+        assert!(is_wanted(&store));
+        store.set_preference("style", "rusty").unwrap();
+        assert!(!is_wanted(&store));
+        store.set_preference(STYLE_BESIDE, "rusty files").unwrap();
+        assert!(is_wanted(&store));
+        store.set_preference(STYLE_BESIDE, "own").unwrap();
+        assert!(!is_wanted(&store));
     }
 
     #[test]

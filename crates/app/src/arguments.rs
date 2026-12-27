@@ -3,7 +3,10 @@
 use std::path::PathBuf;
 
 use launcher::Tab;
-use ui_kit::{i18n::Language, theme::Style};
+use ui_kit::{
+    i18n::Language,
+    theme::{Material, Style},
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Arguments {
@@ -28,6 +31,8 @@ pub struct Arguments {
     pub dark_at_first: Option<bool>,
     /// `/style:`, for this run only unless the user changes the look.
     pub style: Option<Style>,
+    /// `/material:`, of the Rusty style, for this run as well.
+    pub material: Option<Material>,
     /// Made-up data. With the tab to open on, for screenshots.
     pub demo: Option<Option<Tab>>,
     /// From the settings of Windows, for an installed program.
@@ -80,6 +85,9 @@ impl Arguments {
                 ("style", Some("original")) => parsed.style = Some(Style::Original),
                 // The Mica style of the versions before 0.10 is a material of this one.
                 ("style", Some("rusty" | "mica")) => parsed.style = Some(Style::Rusty),
+                ("material", Some(name)) => {
+                    parsed.material = Some(crate::updates::material_named(name).ok_or_else(unknown)?);
+                }
                 ("demo", Some("stats")) => {
                     parsed.demo = Some(None);
                     parsed.demo_stats = true;
@@ -178,6 +186,7 @@ mod tests {
         assert!(parsed.edit);
         assert_eq!(parsed.file, Some("office.rdp".into()));
         assert!(parse("office.rdp /span").unwrap().all_monitors);
+        assert_eq!(parse("/material:glass").unwrap().material, Some(Material::Glass));
     }
 
     #[cfg(not(windows))]
@@ -203,6 +212,7 @@ mod tests {
             "/lang:xx",
             "a.rdp b.rdp",
             "/demo:other",
+            "/material:jelly",
         ] {
             assert!(matches!(parse(line), Err(BadArgument::Unknown(_))), "{line}");
         }

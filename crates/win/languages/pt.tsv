@@ -6,6 +6,7 @@
 &Copy fingerprint	&Copiar impressão
 &Desktop composition	&Composição da área
 &Do not record	Nã&o gravar
+&Done	&Concluído
 &Don’t ask me again for connections to this computer	Não &perguntar novamente sobre conexões a este computador
 &Download...	&Baixar...
 &Font smoothing	&Suavização de fontes
@@ -25,6 +26,7 @@
 &Ports	&Portas
 &Remember me	&Lembrar-me
 &Remember this user	&Lembrar este utilizador
+&Reset to defaults	&Restaurar padrões
 &Restart now	R&einiciar agora
 &Save	&Salvar
 &Save the password in Windows	Sal&var a senha no Windows
@@ -75,6 +77,7 @@ Backup at 10 pm	Backup às 22h
 Because of a protocol error, this session will be disconnected. Please try connecting to the remote computer again.	Devido a um erro de protocolo, esta sessão será desconectada. Tente se conectar ao computador remoto novamente.
 Bro&wse...	Pro&curar...
 C&lipboard	Área de &transf.
+Color saturation:	Saturação de cor:
 C&onnect	C&onectar
 Can shorten the hitches when packets get lost (Wi-Fi, VPN). Untick it if the connection is unstable. Counts from the next connection on.	Pode reduzir os travamentos quando pacotes são perdidos (Wi-Fi, VPN). Desmarque se a conexão estiver instável. Vale a partir da próxima conexão.
 Cancel	Cancelar
@@ -153,6 +156,7 @@ Drop to send to your home folder	Solte para enviar para a sua pasta pessoal
 Drop to send to {}	Solte para enviar para {}
 Duplicate	Duplicar
 Duration	Duração
+Edge refraction:	Refração das bordas:
 Edit...	Editar...
 Enter the computer in the General tab first.	Informe primeiro o computador na guia Geral.
 Enter the name of the remote computer.	Digite o nome do computador remoto.
@@ -171,6 +175,7 @@ Folders become tags. Passwords are not taken, and drives, ports and the micropho
 Follow the log	Acompanhar o log
 From my servers...	Dos meus servidores...
 Front desk	Recepção
+Frost:	Fosco:
 Full Screen	Tela inteira
 GB	GB
 Gateway:	Gateway:
@@ -189,6 +194,8 @@ High Color (16 bit)	High Color (16 bits)
 High-speed broadband (2 Mbps - 10 Mbps)	Banda larga rápida (2 Mbps - 10 Mbps)
 Highest Quality (32 bit)	Qualidade máxima (32 bits)
 Home folder	Pasta pessoal
+HyperGlass does not work here. Acrylic replaces it.	O HyperGlass não funciona aqui. O acrílico o substitui.
+HyperGlass:	HyperGlass:
 If server &authentication fails:	Se a au&tenticação do servidor falhar:
 Import ({})	Importar ({})
 Import servers	Importar servidores
@@ -381,6 +388,7 @@ Starts when the file opens	Inicia ao abrir o arquivo
 Stats for nerds	Dados para nerds
 Style of the interface for this run.	Estilo da interface para esta execução.
 Style:	Estilo:
+Surface wash:	Camada da superfície:
 System information	Informações do sistema
 TB	TB
 TCP delay	Atraso TCP
@@ -447,6 +455,7 @@ This server, with its look (.rrdp)	Este servidor, com sua aparência (.rrdp)
 This session uses several monitors. Bring it back to one for the split screen.	Esta sessão utiliza vários monitores. Reduza-a a um para o ecrã dividido.
 This system takes care of the program. To remove it: sudo apt remove rusty-rdc	O sistema gerencia este programa. Para removê-lo: sudo apt remove rusty-rdc
 Tick the computers to put in the file. The passwords are never in it.	Marque os computadores a incluir no arquivo. As senhas nunca são incluídas.
+Tint:	Matiz:
 Transfer cancelled.	Transferência cancelada.
 Transport	Transporte
 True Color (24 bit)	True Color (24 bits)

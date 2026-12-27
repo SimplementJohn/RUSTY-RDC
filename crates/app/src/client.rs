@@ -609,7 +609,7 @@ impl Client {
                     log::warn!("the look is not saved: {error}");
                 }
                 // From the look of Rusty Files to one of ours, or back: the theme may change too.
-                if self.updates.is_add_on {
+                if ui_kit::host::is_present() {
                     ui_kit::host::changed(cx);
                 }
             }

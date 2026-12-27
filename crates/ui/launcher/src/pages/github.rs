@@ -21,7 +21,6 @@ const MATERIALS: [Material; 5] = [
     Material::MicaAlt,
     Material::Acrylic,
     Material::Solid,
-    // Only shown with the look of Rusty Files.
     Material::Glass,
 ];
 
@@ -29,6 +28,11 @@ impl Launcher {
     pub(crate) fn github_page(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let name = format!("RUSTY-RDC {}", self.updates.version);
         let picture = div().absolute().left(x(10)).top(y(16)).child(logo(32., window));
+        if self.glass_open && has_glass() {
+            return page()
+                .children(self.glass_settings(window, cx))
+                .children(self.appearance_group(window, cx));
+        }
         page()
             .child(group((2, 4, 250, 58), tr("À propos", "About")))
             .child(picture)
@@ -161,15 +165,13 @@ impl Launcher {
             window,
             cx,
         );
-        let mut materials: Vec<SharedString> = vec![
+        let materials: Vec<SharedString> = vec![
             "Mica".into(),
             "Mica Alt".into(),
             tr("Acrylique", "Acrylic").into(),
             tr("Solide", "Solid").into(),
+            "HyperGlass".into(),
         ];
-        if current.material == Material::Glass {
-            materials.push("HyperGlass".into());
-        }
         let material = dropdown(
             "material",
             materials,
@@ -178,7 +180,10 @@ impl Launcher {
                 .position(|known| *known == current.material)
                 .unwrap_or(0),
             has_material,
-            Self::change_look(cx, |look, index| look.material = MATERIALS[index]),
+            Self::change_look(cx, |look, index| {
+                look.material = MATERIALS[index];
+                host::try_glass_again();
+            }),
             window,
             cx,
         );
@@ -197,12 +202,22 @@ impl Launcher {
         let percent = format!("{} %", current.opacity);
         if theme::is_rusty() {
             let percent = text(percent, color(has_opacity)).into_any_element();
-            return setting_rows([
-                (tr("Style :", "Style:"), true, style, None),
-                (tr("Langue :", "Language:"), true, language, None),
-                (tr("Matière :", "Material:"), has_material, material, None),
-                (tr("Opacité :", "Opacity:"), has_opacity, opacity, Some(percent)),
-            ]);
+            let last = if current.material == Material::Glass {
+                self.glass_row(has_material, window, cx)
+            } else {
+                (tr("Opacité :", "Opacity:"), has_opacity, opacity, Some(percent))
+            };
+            return setting_rows(
+                120,
+                75,
+                tr("Apparence", "Appearance"),
+                [
+                    (tr("Style :", "Style:"), true, style, None),
+                    (tr("Langue :", "Language:"), true, language, None),
+                    (tr("Matière :", "Material:"), has_material, material, None),
+                    last,
+                ],
+            );
         }
         vec![
             group((2, 120, 250, 70), tr("Apparence", "Appearance")),
@@ -219,6 +234,85 @@ impl Launcher {
             place((54, 167, 150, 19), opacity),
             place((210, 171, 35, 8), text(percent, color(has_opacity))),
         ]
+    }
+
+    /// In place of the opacity, which the glass does not have.
+    fn glass_row(&self, enabled: bool, window: &mut Window, cx: &mut Context<Self>) -> Row {
+        if !host::glass_works() {
+            let says = tr(
+                "HyperGlass ne marche pas ici. L’acrylique le remplace.",
+                "HyperGlass does not work here. Acrylic replaces it.",
+            );
+            return (says, false, Empty.into_any_element(), None);
+        }
+        let this = cx.entity();
+        let toggle: Handler<()> = Rc::new(move |(), _, cx| {
+            this.update(cx, |this, cx| {
+                this.glass_open = !this.glass_open;
+                cx.notify();
+            });
+        });
+        let name = if self.glass_open {
+            tr("&Terminé", "&Done")
+        } else {
+            tr("Para&mètres...", "&Settings...")
+        };
+        let control = button("glass", name, false, enabled, toggle, window, cx);
+        (tr("HyperGlass :", "HyperGlass:"), enabled, control, None)
+    }
+
+    /// The sliders of Rusty Files, with its names and in its order.
+    fn glass_settings(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
+        let values = theme::appearance().glass_values();
+        let mut row = |index: usize, id: &'static str, name: &'static str, change: fn(&mut Appearance, usize)| -> Row {
+            let value = values[index];
+            let control = slider(id, 100, value.into(), true, Self::change_look(cx, change), window, cx);
+            let percent = text(format!("{value} %"), theme::text()).into_any_element();
+            (name, true, control, Some(percent))
+        };
+        let rows = [
+            row(0, "frost", tr("Givre :", "Frost:"), |look, value| {
+                look.glass.frost = value as u8;
+            }),
+            row(1, "tint", tr("Teinte :", "Tint:"), |look, value| {
+                look.glass.tint = value as u8;
+            }),
+            row(
+                2,
+                "refraction",
+                tr("Réfraction des bords :", "Edge refraction:"),
+                |look, value| look.glass.refraction = value as u8,
+            ),
+            row(
+                3,
+                "saturation",
+                tr("Saturation des couleurs :", "Color saturation:"),
+                |look, value| look.glass.saturation = value as u8,
+            ),
+            row(
+                4,
+                "surface",
+                tr("Voile de surface :", "Surface wash:"),
+                |look, value| look.surface = value as u8,
+            ),
+        ];
+        let reset = button(
+            "glass-reset",
+            tr("&Valeurs par défaut", "&Reset to defaults"),
+            false,
+            values != Appearance::DEFAULT.glass_values(),
+            {
+                let change = Self::change_look(cx, |look, _| {
+                    look.set_glass_values(Appearance::DEFAULT.glass_values());
+                });
+                Rc::new(move |(), window, cx| change(0, window, cx))
+            },
+            window,
+            cx,
+        );
+        let mut card = setting_rows(4, 112, "HyperGlass", rows);
+        card.push(place((137, 99, 110, 14), reset));
+        card
     }
 
     fn change_look(cx: &Context<Self>, change: fn(&mut Appearance, usize)) -> Handler<usize> {
@@ -354,9 +448,17 @@ impl Launcher {
     }
 }
 
-/// The Appearance card of the Rusty style, as the settings of Rusty Files: a line for each, its control at the right end.
-/// Each has its name, whether it can be changed, the control, and what stands before it.
-fn setting_rows(rows: [(&'static str, bool, AnyElement, Option<AnyElement>); 4]) -> Vec<Div> {
+/// Its name, whether it can be changed, the control, and what stands before it.
+type Row = (&'static str, bool, AnyElement, Option<AnyElement>);
+
+/// The sliders of HyperGlass are for our own style: with the look of Rusty Files, they are in its settings.
+fn has_glass() -> bool {
+    let look = theme::appearance();
+    look.style == Style::Rusty && look.material == Material::Glass && host::glass_works() && !host::is_followed()
+}
+
+/// A card of the Rusty style, as the settings of Rusty Files: a line for each, its control at the right end.
+fn setting_rows<const N: usize>(top: i32, height: i32, title: &str, rows: [Row; N]) -> Vec<Div> {
     const TITLE: f32 = 15.;
     const ROW: f32 = 26.;
     let (left, right) = (x(8), x(8));
@@ -385,10 +487,9 @@ fn setting_rows(rows: [(&'static str, bool, AnyElement, Option<AnyElement>); 4])
                         .child(control),
                 )
         });
-    let card = group((2, 120, 250, 75), tr("Apparence", "Appearance"));
     vec![
-        card,
-        place((2, 120, 250, 75), div().relative().size_full().children(lines)),
+        group((2, top, 250, height), title),
+        place((2, top, 250, height), div().relative().size_full().children(lines)),
     ]
 }
 

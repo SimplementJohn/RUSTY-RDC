@@ -6,6 +6,7 @@
 &Copy fingerprint	&Vingerafdruk kopiëren
 &Desktop composition	Bureaublad&samenstelling
 &Do not record	Niet &opnemen
+&Done	&Gereed
 &Don’t ask me again for connections to this computer	Niet meer v&ragen bij verbindingen met deze computer
 &Download...	&Downloaden...
 &Font smoothing	&Lettertypen afvlakken
@@ -25,6 +26,7 @@
 &Ports	&Poorten
 &Remember me	Mijn gegevens &onthouden
 &Remember this user	&Deze gebruiker onthouden
+&Reset to defaults	Standaard he&rstellen
 &Restart now	Nu her&starten
 &Save	Op&slaan
 &Save the password in Windows	Wachtwoord op&slaan in Windows
@@ -75,6 +77,7 @@ Backup at 10 pm	Back-up om 22.00 uur
 Because of a protocol error, this session will be disconnected. Please try connecting to the remote computer again.	Vanwege een protocolfout wordt deze sessie verbroken. Probeer opnieuw verbinding te maken met de externe computer.
 Bro&wse...	Bla&deren...
 C&lipboard	&Klembord
+Color saturation:	Kleurverzadiging:
 C&onnect	&Verbinden
 Can shorten the hitches when packets get lost (Wi-Fi, VPN). Untick it if the connection is unstable. Counts from the next connection on.	Kan haperingen verminderen wanneer pakketten verloren gaan (wifi, VPN). Schakel dit uit als de verbinding instabiel is. Geldt vanaf de volgende verbinding.
 Cancel	Annuleren
@@ -153,6 +156,7 @@ Drop to send to your home folder	Loslaten om naar uw persoonlijke map te verzend
 Drop to send to {}	Loslaten om te verzenden naar {}
 Duplicate	Dupliceren
 Duration	Duur
+Edge refraction:	Randbreking:
 Edit...	Bewerken...
 Enter the computer in the General tab first.	Voer eerst de computer in op het tabblad Algemeen.
 Enter the name of the remote computer.	Voer de naam van de externe computer in.
@@ -171,6 +175,7 @@ Folders become tags. Passwords are not taken, and drives, ports and the micropho
 Follow the log	Logboek volgen
 From my servers...	Uit mijn servers...
 Front desk	Receptie
+Frost:	Matheid:
 Full Screen	Volledig scherm
 GB	GB
 Gateway:	Gateway:
@@ -189,6 +194,8 @@ High Color (16 bit)	Hoge kleuren (16-bits)
 High-speed broadband (2 Mbps - 10 Mbps)	Snel breedband (2 Mbps - 10 Mbps)
 Highest Quality (32 bit)	Hoogste kwaliteit (32-bits)
 Home folder	Persoonlijke map
+HyperGlass does not work here. Acrylic replaces it.	HyperGlass werkt hier niet. Acryl vervangt het.
+HyperGlass:	HyperGlass:
 If server &authentication fails:	Als server&verificatie mislukt:
 Import ({})	Importeren ({})
 Import servers	Servers importeren
@@ -381,6 +388,7 @@ Starts when the file opens	Start bij het openen van het bestand
 Stats for nerds	Nerdstatistieken
 Style of the interface for this run.	Stijl van de interface voor deze keer.
 Style:	Stijl:
+Surface wash:	Oppervlaktelaag:
 System information	Systeeminformatie
 TB	TB
 TCP delay	TCP-vertraging
@@ -447,6 +455,7 @@ This server, with its look (.rrdp)	Deze server, met zijn uiterlijk (.rrdp)
 This session uses several monitors. Bring it back to one for the split screen.	Deze sessie gebruikt meerdere monitoren. Breng haar terug naar één voor het gesplitste scherm.
 This system takes care of the program. To remove it: sudo apt remove rusty-rdc	Het systeem beheert dit programma. Verwijderen: sudo apt remove rusty-rdc
 Tick the computers to put in the file. The passwords are never in it.	Vink de computers voor het bestand aan. De wachtwoorden staan er nooit in.
+Tint:	Tint:
 Transfer cancelled.	Overdracht geannuleerd.
 Transport	Transport
 True Color (24 bit)	Ware kleuren (24-bits)

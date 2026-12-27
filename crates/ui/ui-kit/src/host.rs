@@ -1,4 +1,4 @@
-//! The look of Rusty Files, for the program as its add-on: it is the Rusty style with the colours, the font, the text size
+//! The look of Rusty Files, for its add-on and for who has both programs: it is the Rusty style with the colours, the font, the text size
 //! and the material that the user chose there. `app` reads them, `theme` draws with them.
 
 use std::cell::{Cell, RefCell};
@@ -88,6 +88,15 @@ pub fn observe(window: &mut Window, cx: &mut App, then: impl Fn(&mut Window, &mu
 /// The windows get acrylic instead, as in Rusty Files.
 pub fn give_up_glass() {
     GLASS_WORKS.set(false);
+}
+
+/// When the user chooses HyperGlass again: a monitor or a driver may be back.
+pub fn try_glass_again() {
+    GLASS_WORKS.set(true);
+}
+
+pub fn glass_works() -> bool {
+    GLASS_WORKS.get()
 }
 
 /// `None` when the look is not followed.
