@@ -5,13 +5,14 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 ## Où on en est
 
 - **Version publiée** : 0.19.0.
-- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes. Demande envoyée avec la 0.19.0 : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870), leurs deux demandes sont faites, ils lisent le code avant de décider.
+- **RUSTY-RDC est dans la liste de Rusty Files** depuis le 2026-12-27, version 0.19.0, « expérimental » : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870).
 - **Étapes** :
   1. [x] Mode module dans le programme, et les zips dans la CI
   2. [x] Une version publiée qui contient ces zips
   3. [x] Installer, ouvrir et retirer depuis Rusty Files, avec une liste locale
   4. [x] Montrer la demande d'ajout à John, puis l'envoyer à `gelenmedya/rustyfiles`
-  5. [ ] Acceptée. Ensuite, une demande là-bas à chaque nouvelle version
+  5. [x] Acceptée
+  6. [ ] La clé `RUSTY_FILES_FORK_KEY`, pour que `rusty-files.yml` prépare la demande de chaque nouvelle version
 - **Ensuite** : la feuille de route, `ROADMAP.md` (0.9 : quels serveurs répondent).
 - **À savoir** : peu de choses ont été essayées avec de vrais serveurs Windows. Voir « Status: early » dans le README.
 
@@ -34,6 +35,8 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 - Demande d'ajout envoyée à Rusty Files : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870).
 - Première réponse : intéressé, il lira le code de la 0.19.0. Il demande un résultat VirusTotal du zip x64, et « rustyfiles » en minuscules dans nos textes. Les deux sont faits et envoyés : 0 alerte sur 54.
 - Une fenêtre de Rusty Files avec une liste locale ressemble à la vraie : RUSTY-RDC y était visible, puis plus. Il n'a jamais été dans la liste officielle avant la demande.
+- Mises à jour chez Rusty Files préparées par la CI : après chaque version, `rusty-files.yml` vérifie les zips, change notre entrée sur notre fork et ouvre une issue ici avec la demande déjà remplie. John coche ce qu'il a essayé et l'envoie. Script essayé avec les vrais fichiers de la 0.19.0 ; le workflow entier, pas encore : il lui faut la clé `RUSTY_FILES_FORK_KEY` et une version plus récente que la 0.19.0.
+- Demande [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870) acceptée à 18 h 11. Il a lu les parties sensibles du code (mots de passe, réseau, certificats, SSH, mises à jour), pas tout, et n'a pas essayé de connexion.
 - Ce journal commence.
 
 ## 2026-12-26

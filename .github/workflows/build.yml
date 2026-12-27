@@ -219,3 +219,18 @@ jobs:
           body_path: ${{ runner.temp }}/notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
+
+  # A job of its own: if it fails, the release is out all the same.
+  rusty-files:
+    name: Tell Rusty Files
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start rusty-files.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run rusty-files.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$GITHUB_REF_NAME"
