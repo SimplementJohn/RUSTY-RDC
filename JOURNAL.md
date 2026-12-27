@@ -4,7 +4,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 
 ## Où on en est
 
-- **Version publiée** : 0.18.0.
+- **Version publiée** : 0.18.1.
 - **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes.
 - **Étapes** :
   1. [x] Mode module dans le programme, et les zips dans la CI
@@ -23,7 +23,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 - Dépôt public contrôlé avant la publication (fichiers, historique, images, PR, versions) : aucune donnée personnelle trouvée.
 - Version 0.18.0 publiée : la première avec les zips du module.
 - Dans une copie de test de Rusty Files, avec une liste locale : la fiche s'affiche, Installer et Supprimer marchent. Un RUSTY-RDC installé à côté n'est pas touché.
-- Style Rusty plus proche de Rusty Files : la carte Apparence a une ligne par réglage, les listes et les curseurs ont la même forme. Les styles Original ne changent pas. Prévu pour la 0.18.1.
+- Style Rusty plus proche de Rusty Files : la carte Apparence a une ligne par réglage, les listes et les curseurs ont la même forme. Les styles Original ne changent pas. Publié dans la version 0.18.1.
 - Ce journal commence.
 
 ## 2026-12-26
