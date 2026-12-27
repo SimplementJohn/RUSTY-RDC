@@ -4,10 +4,10 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 
 ## Où on en est
 
-- **Version publiée** : 0.17.1.
+- **Version publiée** : 0.17.1. La 0.18.0 est en cours de publication.
 - **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes.
 - **Étapes** :
-  1. [ ] Mode module dans le programme, et les zips dans la CI
+  1. [x] Mode module dans le programme, et les zips dans la CI
   2. [ ] Une version publiée qui contient ces zips
   3. [ ] Installer, ouvrir et retirer depuis Rusty Files, avec une liste locale
   4. [ ] Montrer la demande d'ajout à John, puis l'envoyer à `gelenmedya/rustyfiles`
@@ -20,6 +20,8 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 - `vendor/gpui_renderer_d3d11` : copie du moteur de rendu de GPUI, une ligne changée, pour laisser la place à HyperGlass.
 - Essayé sur Windows 11, dans un faux dossier de modules : thèmes sombre, clair et noir, HyperGlass, Mica, texte à 125 %, langue, le tout changé pendant que le programme tourne ; `--uninstall`. Tous les tests passent.
 - Pas encore essayé : Install, Open et Remove depuis Rusty Files, Windows 10, un PC ARM.
+- Dépôt public contrôlé avant la publication (fichiers, historique, images, PR, versions) : aucune donnée personnelle trouvée.
+- Version 0.18.0 préparée : la première avec les zips du module.
 - Ce journal commence.
 
 ## 2026-12-26
