@@ -22,7 +22,7 @@ date: 2026-12-27
 ## Consequences
 
 - Each release has two more files, `rusty-rdc-<version>-addon-x64.zip` and `-arm64.zip`. Their names say what they are for: everybody else takes the `.exe`.
-- Rusty Files pins a version. Each new one needs a pull request there.
+- Rusty Files pins a version. Each new one needs a pull request there. `rusty-files.yml` prepares it after each release and opens an issue here with a link; a person says what they tried and sends it. It holds no token that could open the request itself: such a token could also write to this repository.
 - Settings and saved servers are those of a RUSTY-RDC that is installed too. When that one runs already, "Open" in Rusty Files brings it to the front, with its own look.
 - Without an installation, `.rrdp` files do not open with a double-click.
 - An update of GPUI has to bring the change of the renderer along.
