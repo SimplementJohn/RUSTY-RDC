@@ -10,7 +10,7 @@ use gpui_kit::{
     App, Background, Pixels, Rgba, Window, WindowAppearance, WindowBackgroundAppearance, linear_color_stop,
     linear_gradient, px, rgb, rgba,
 };
-use win::window::Backdrop;
+use win::{glass::Glass, window::Backdrop};
 
 use crate::{fonts, host};
 
@@ -102,6 +102,10 @@ pub struct Appearance {
     pub material: Material,
     /// Percent. How much of the material the surfaces of the Rusty style hide.
     pub opacity: u8,
+    /// With [`Material::Glass`].
+    pub glass: Glass,
+    /// With [`Material::Glass`], in percent: how much of it the surfaces hide.
+    pub surface: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,7 +125,7 @@ pub enum Material {
     MicaAlt,
     Acrylic,
     Solid,
-    /// HyperGlass, only with the look of Rusty Files.
+    /// HyperGlass, the glass of Rusty Files.
     Glass,
 }
 
@@ -130,7 +134,35 @@ impl Appearance {
         style: Style::Rewind,
         material: Material::Mica,
         opacity: 50,
+        glass: Glass {
+            frost: 50,
+            tint: 50,
+            refraction: 50,
+            saturation: 50,
+        },
+        surface: 50,
     };
+
+    /// Those of the sliders, in the order of the GitHub tab.
+    pub fn glass_values(&self) -> [u8; 5] {
+        let Glass {
+            frost,
+            tint,
+            refraction,
+            saturation,
+        } = self.glass;
+        [frost, tint, refraction, saturation, self.surface]
+    }
+
+    pub fn set_glass_values(&mut self, [frost, tint, refraction, saturation, surface]: [u8; 5]) {
+        self.glass = Glass {
+            frost,
+            tint,
+            refraction,
+            saturation,
+        };
+        self.surface = surface;
+    }
 }
 
 thread_local! {
@@ -185,10 +217,14 @@ pub fn init(cx: &mut App) {
 /// Gives the window the chosen material. The ground of the view lets it through.
 pub fn dress(window: &mut Window) {
     let hwnd = win::window::hwnd(window);
-    let glass = (appearance().material == Material::Glass)
-        .then(|| host::with(|look| look.glass))
-        .flatten();
-    if let Some(glass) = glass {
+    let look = appearance();
+    if look.style == Style::Rusty && look.material == Material::Glass && host::glass_works() {
+        let glass = host::with(|look| look.glass).unwrap_or(look.glass);
+        if HAS_BACKDROP.get() && win::glass::is_attached(hwnd, is_dark()) {
+            // Only its values changed: dressing the window anew would blink under a slider.
+            win::glass::set_look(glass);
+            return window.refresh();
+        }
         // A material of Windows would lie between the glass and the picture.
         win::window::set_backdrop(hwnd, None, is_dark());
         if win::glass::attach(hwnd, is_dark(), glass) {
@@ -227,21 +263,37 @@ pub(crate) fn solid_ground() -> Rgba {
 /// As the windows of Rusty Files: the colour of the content over that of the window.
 fn host_ground() -> Option<Rgba> {
     host::with(|look| {
-        let color = host::over(look.colors.content, look.colors.window);
+        let (window, content) = (look.colors.window, look.colors.content);
         if !HAS_BACKDROP.get() {
-            return host::over(color, solid_ground());
+            return host::over(host::over(content, window), solid_ground());
         }
-        // 50 is their usual value. Without any colour, the text would be over the screen itself.
-        let strength = if appearance().material == Material::Glass {
-            f32::from(look.surface) / 50.
-        } else {
-            1.
-        };
-        Rgba {
-            a: (color.a * strength).clamp(0.3, 1.),
-            ..color
+        if appearance().material == Material::Glass {
+            return over_glass(window, content, look.surface);
         }
+        host::over(content, window)
     })
+}
+
+/// What Rusty Files lays over its glass, `surface` in percent: its two colours, each with the strength it has there.
+fn over_glass(window: Rgba, content: Rgba, surface: u8) -> Rgba {
+    let (usual, most) = if is_dark() {
+        ((0.18, 0.22), (0.40, 0.45))
+    } else {
+        ((0.20, 0.35), (0.30, 0.50))
+    };
+    let share = f32::from(surface.min(100)) / 50.;
+    let strength = |usual: f32, most: f32| {
+        if share <= 1. {
+            usual * share
+        } else {
+            usual + (most - usual) * (share - 1.)
+        }
+    };
+    let with = |color: Rgba, a: f32| Rgba { a, ..color };
+    host::over(
+        with(content, strength(usual.1, most.1)),
+        with(window, strength(usual.0, most.0)),
+    )
 }
 
 /// The bottom layer of a Rusty window: nearly hides the material at 100 %, and always enough of it to read the text.
@@ -249,7 +301,16 @@ fn ground() -> Rgba {
     if let Some(ground) = host_ground() {
         return ground;
     }
-    let Appearance { material, opacity, .. } = appearance();
+    let Appearance {
+        material,
+        opacity,
+        surface,
+        ..
+    } = appearance();
+    if material == Material::Glass && HAS_BACKDROP.get() && host::glass_works() {
+        let content = rgb(if is_dark() { 0x141414 } else { 0xffffff });
+        return over_glass(solid_ground(), content, surface);
+    }
     let alpha = match material {
         _ if !HAS_BACKDROP.get() => 1.,
         Material::Solid => 1.,
@@ -764,6 +825,24 @@ mod tests {
 
         host::follow(false);
         assert_eq!((appearance(), font()), (Appearance::DEFAULT, CLASSIC_FONT));
+    }
+
+    /// The numbers of Rusty Files, in its `glass_washes`.
+    #[test]
+    fn the_glass_is_covered_as_in_rusty_files() {
+        set_dark(true);
+        let (window, content) = (rgb(0x202020), rgb(0x141414));
+        let covers = |surface| over_glass(window, content, surface).a;
+        assert_eq!(covers(0), 0.);
+        assert!((covers(50) - (1. - 0.82 * 0.78)).abs() < 0.001);
+        assert!((covers(100) - (1. - 0.6 * 0.55)).abs() < 0.001);
+        assert_eq!(covers(200), covers(100));
+        let mut look = Appearance::DEFAULT;
+        look.set_glass_values([1, 2, 3, 4, 5]);
+        assert_eq!(
+            (look.glass_values(), look.glass.frost, look.surface),
+            ([1, 2, 3, 4, 5], 1, 5)
+        );
     }
 
     #[test]

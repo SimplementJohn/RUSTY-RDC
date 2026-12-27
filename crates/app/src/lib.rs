@@ -100,11 +100,13 @@ fn run_with(arguments: Result<Arguments, BadArgument>, store: Option<Store>, sta
     }
     let saved = store.as_ref().and_then(updates::saved_language);
     i18n::choose(arguments.language.or(saved));
-    if let Some(style) = arguments.style {
+    if arguments.style.is_some() || arguments.material.is_some() {
         host::follow(false);
+        let look = theme::appearance();
         theme::set_appearance(theme::Appearance {
-            style,
-            ..theme::appearance()
+            style: arguments.style.unwrap_or(look.style),
+            material: arguments.material.unwrap_or(look.material),
+            ..look
         });
     }
 

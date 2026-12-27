@@ -41,12 +41,29 @@ const STYLES: [(&str, Style); 6] = [
     ("classic", Style::Original),
     ("modern", Style::Rusty),
 ];
-const MATERIALS: [(&str, Material); 4] = [
+const MATERIALS: [(&str, Material); 5] = [
     ("mica", Material::Mica),
     ("mica-alt", Material::MicaAlt),
     ("acrylic", Material::Acrylic),
     ("solid", Material::Solid),
+    ("glass", Material::Glass),
 ];
+/// Its five sliders, as numbers in the order of the GitHub tab.
+const GLASS: &str = "glass";
+
+pub fn material_named(name: &str) -> Option<Material> {
+    MATERIALS
+        .iter()
+        .find_map(|(key, value)| (*key == name).then_some(*value))
+}
+
+fn glass_from(text: &str) -> Option<[u8; 5]> {
+    let numbers: Vec<u8> = text
+        .split(' ')
+        .map(|number| number.parse().ok())
+        .collect::<Option<_>>()?;
+    Some(<[u8; 5]>::try_from(numbers).ok()?.map(|percent| percent.min(100)))
+}
 
 pub fn version() -> &'static str {
     env!("RUSTY_RDC_VERSION")
@@ -65,12 +82,21 @@ pub fn saved_appearance(store: &Store) -> Appearance {
         let name = name?;
         known.iter().find_map(|(key, value)| (*key == name).then_some(*value))
     }
+    let glass = store.preference(GLASS).and_then(|glass| glass_from(&glass));
     let opacity = store.preference("opacity").and_then(|opacity| opacity.parse().ok());
-    Appearance {
+    let mut look = Appearance {
         style: named(&STYLES, store.preference("style")).unwrap_or(Appearance::DEFAULT.style),
-        material: named(&MATERIALS, store.preference("material")).unwrap_or(Appearance::DEFAULT.material),
+        material: store
+            .preference("material")
+            .and_then(|name| material_named(&name))
+            .unwrap_or(Appearance::DEFAULT.material),
         opacity: opacity.unwrap_or(Appearance::DEFAULT.opacity).min(100),
+        ..Appearance::DEFAULT
+    };
+    if let Some(glass) = glass {
+        look.set_glass_values(glass);
     }
+    look
 }
 
 pub fn save_appearance(store: &Store, appearance: Appearance) -> std::io::Result<()> {
@@ -82,6 +108,10 @@ pub fn save_appearance(store: &Store, appearance: Appearance) -> std::io::Result
     }
     store.set_preference("style", name(&STYLES, &appearance.style))?;
     store.set_preference("material", name(&MATERIALS, &appearance.material))?;
+    store.set_preference(
+        GLASS,
+        &appearance.glass_values().map(|value| value.to_string()).join(" "),
+    )?;
     store.set_preference("opacity", &appearance.opacity.to_string())
 }
 
@@ -151,7 +181,7 @@ impl Client {
     }
 
     pub(crate) fn save_look(&self, store: &Store, appearance: Appearance) -> std::io::Result<()> {
-        if self.updates.is_add_on {
+        if host::is_present() {
             add_on::save_style(store)?;
             // That of Rusty Files is not ours to keep.
             if host::is_followed() {
@@ -399,6 +429,8 @@ mod tests {
                     style,
                     material,
                     opacity: 35,
+                    surface: 7,
+                    ..Appearance::DEFAULT
                 };
                 save_appearance(&store, appearance).unwrap();
                 assert_eq!(saved_appearance(&store), appearance);
@@ -412,6 +444,13 @@ mod tests {
             store.set_preference("style", old).unwrap();
             assert_eq!(saved_appearance(&store).style, style);
         }
+        for wrong in ["", "1 2 3 4", "1 2 3 4 x", "1 2 3 4 5 6", "-1 2 3 4 5"] {
+            store.set_preference("glass", wrong).unwrap();
+            assert_eq!(saved_appearance(&store).glass_values(), [50; 5], "{wrong}");
+        }
+        store.set_preference("glass", "0 20 40 60 200").unwrap();
+        assert_eq!(saved_appearance(&store).glass_values(), [0, 20, 40, 60, 100]);
+        store.set_preference("glass", "50 50 50 50 50").unwrap();
         store.set_preference("material", "wood").unwrap();
         store.set_preference("opacity", "900").unwrap();
         let read = saved_appearance(&store);

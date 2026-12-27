@@ -3,7 +3,7 @@
 //! dock open at the edge of the screen, where it does not need the focus.
 
 use credentials::Kind;
-use rdpfile::{DisplaySize, Document, Protocol, Server, Settings, SshSignIn, Store, Value};
+use rdpfile::{DisplaySize, Document, Logo, Protocol, Server, Settings, SshSignIn, Store, Value};
 use test_server::{
     PASSWORD, TestServer, USERNAME,
     ssh::{Accepts, SshServer},
@@ -18,20 +18,22 @@ fn main() -> anyhow::Result<()> {
         store.set_preference("dock", "left 0.500 pinned")?;
     }
     let mut ids = Vec::new();
-    let mut save = |name: &str, protocol: Protocol, mut document: Document| -> anyhow::Result<()> {
-        document.set("username", Value::Str(USERNAME.into()));
-        let mut server = Server::new(document);
-        (server.name, server.protocol) = (name.into(), protocol);
-        store.save_server(&server)?;
-        credentials::save(Kind::Saved, &server.id, USERNAME, PASSWORD)?;
-        ids.push(server.id);
-        Ok(())
-    };
+    let mut save =
+        |name: &str, color: u8, logo: &str, protocol: Protocol, mut document: Document| -> anyhow::Result<()> {
+            document.set("username", Value::Str(USERNAME.into()));
+            let mut server = Server::new(document);
+            (server.name, server.protocol) = (name.into(), protocol);
+            (server.color, server.logo) = (color, Logo::Drawn(logo.into()));
+            store.save_server(&server)?;
+            credentials::save(Kind::Saved, &server.id, USERNAME, PASSWORD)?;
+            ids.push(server.id);
+            Ok(())
+        };
     let servers = [
         SshServer::start(Accepts::Password, None)?,
         SshServer::start(Accepts::Password, None)?,
     ];
-    for (server, name) in servers.iter().zip(["Shell 1", "Shell 2"]) {
+    for (server, (name, color)) in servers.iter().zip([("Web site", 1), ("Monitoring", 4)]) {
         let address = server.address().to_string();
         store.set_host_key(&address, server.fingerprint())?;
         for folder in ["logs", "www"] {
@@ -42,7 +44,7 @@ fn main() -> anyhow::Result<()> {
         }
         let mut document = Document::default();
         document.set("full address", Value::Str(address));
-        save(name, Protocol::Ssh(SshSignIn::Password), document)?;
+        save(name, color, "terminal", Protocol::Ssh(SshSignIn::Password), document)?;
     }
     let desktop = TestServer::start(1024, 768, 10)?;
     let settings = Settings {
@@ -59,7 +61,7 @@ fn main() -> anyhow::Result<()> {
     };
     let mut document = Document::default();
     settings.apply_to(&mut document);
-    save("Desktop", Protocol::Rdp, document)?;
+    save("Front desk", 3, "monitor", Protocol::Rdp, document)?;
     app::run(app::Arguments::parse(std::env::args().skip(1)), Some(store));
     for id in ids {
         credentials::delete(Kind::Saved, &id)?;

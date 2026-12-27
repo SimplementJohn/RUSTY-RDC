@@ -191,6 +191,8 @@ pub struct Launcher {
     postponed: Option<SharedString>,
     /// The window has room for the strip.
     has_strip: bool,
+    /// The sliders of HyperGlass are in the GitHub tab, in place of its first cards.
+    glass_open: bool,
 }
 
 impl EventEmitter<LauncherEvent> for Launcher {}
@@ -272,6 +274,7 @@ impl Launcher {
             offer: None,
             postponed: None,
             has_strip: false,
+            glass_open: false,
         };
         this.sync_fields(cx);
         this.address.update(cx, TextField::select_all);
@@ -321,6 +324,7 @@ impl Launcher {
 
     fn select_tab(&mut self, tab: Option<Tab>, window: &mut Window, cx: &mut Context<Self>) {
         let resize = tab.is_some() != self.tab.is_some();
+        self.glass_open = false;
         self.tab = tab;
         self.menu = None;
         cx.notify();

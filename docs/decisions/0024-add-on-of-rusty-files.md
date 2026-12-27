@@ -14,7 +14,7 @@ date: 2026-12-27
 - The same program is the add-on. It knows it from its place, `<add-ons>\rusty-rdc\<version>\rusty-rdc.exe` beside `installed.json`, and not from the variable `RUSTYFILES_LOOK` alone, which the programs started by an add-on inherit.
 - As an add-on it looks for no update and cannot install itself: Rusty Files does both. The GitHub tab says so.
 - As an add-on it writes nothing outside of its folder but its settings and the sign-ins the user saves, as everywhere else. `--uninstall` then ends at once. It never touches a RUSTY-RDC that is installed beside it.
-- "Rusty Files" is a fourth look, there only and the default there: the Rusty style with the colours, font, text size and material of `look.json`. The file is looked at once a second. The user can choose another style, and another language than the one of Rusty Files.
+- "Rusty Files" is a fourth look, there only (since ADR 0025 also beside an installed Rusty Files) and the default there: the Rusty style with the colours, font, text size and material of `look.json`. The file is looked at once a second. The user can choose another style, and another language than the one of Rusty Files.
 - HyperGlass is the crate `rf-glass` of Rusty Files, at a pinned commit. It is the only dependency that does not come from crates.io. Where it does not work, the windows get acrylic.
 - HyperGlass draws below the picture of a window, a place that GPUI takes for itself. `vendor/gpui_renderer_d3d11` is GPUI's renderer with that one line changed.
 - The dock, the connection bar and the sessions look as in every style.
