@@ -11435,6 +11435,7 @@ name = "win"
 version = "0.18.1"
 dependencies = [
  "ashpd 0.13.13",
+ "futures-lite",
  "libc",
  "log",
  "raw-window-handle",
@@ -11443,6 +11444,7 @@ dependencies = [
  "tokio",
  "windows 0.62.2",
  "x11rb",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -12346,8 +12348,6 @@ dependencies = [
 [[package]]
 name = "zbus"
 version = "5.19.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5db4be7c075cb421e4b7ee645541604239bd243ba7c357511f4ff3a74b555907"
 dependencies = [
  "async-broadcast",
  "async-executor",
