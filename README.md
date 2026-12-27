@@ -334,7 +334,7 @@ French and English use the words of `mstsc`. The six others were translated with
 
 <p align="center">
   <img src="docs/images/github-tab.png" alt="The GitHub tab" width="380"><br>
-  <sub><b>Figure 16.</b> The GitHub tab while an update arrives. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub><b>Figure 16.</b> The GitHub tab while an update arrives. <i>RUSTY-RDC 0.18.1, Windows 11.</i></sub>
 </p>
 
 </details>

@@ -119,7 +119,7 @@ pub fn dropdown(
         .child(
             div()
                 .absolute()
-                .left(theme::dp(3.))
+                .left(theme::dp(if theme::is_rusty() { 8. } else { 3. }))
                 .right(theme::dp(20.))
                 .h(theme::line_height())
                 .overflow_hidden()
