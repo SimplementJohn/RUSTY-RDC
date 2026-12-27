@@ -5,7 +5,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 ## Où on en est
 
 - **Version publiée** : 0.19.0.
-- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes. Demande envoyée avec la 0.19.0 : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870), il reste à répondre à leurs deux demandes (VirusTotal, nom en minuscules).
+- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes. Demande envoyée avec la 0.19.0 : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870), leurs deux demandes sont faites, ils lisent le code avant de décider.
 - **Étapes** :
   1. [x] Mode module dans le programme, et les zips dans la CI
   2. [x] Une version publiée qui contient ces zips
@@ -32,7 +32,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 - Faille de `zbus` 5 sous Linux (RUSTSEC-2026-0724) : un message piégé coupait la connexion à D-Bus. Pas de version 5 réparée, donc copie réparée dans `vendor/zbus`, avec un test de bout en bout. À retirer quand GPUI passera à une version réparée.
 - Version 0.19.0 publiée. Mise à jour vers elle et « Ouvrir » essayés dans la copie de test de Rusty Files : ça marche.
 - Demande d'ajout envoyée à Rusty Files : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870).
-- Première réponse : intéressé, il lira le code de la 0.19.0. Il demande un résultat VirusTotal du zip x64, et « rustyfiles » en minuscules dans nos textes. Reste à faire.
+- Première réponse : intéressé, il lira le code de la 0.19.0. Il demande un résultat VirusTotal du zip x64, et « rustyfiles » en minuscules dans nos textes. Les deux sont faits et envoyés : 0 alerte sur 54.
 - Une fenêtre de Rusty Files avec une liste locale ressemble à la vraie : RUSTY-RDC y était visible, puis plus. Il n'a jamais été dans la liste officielle avant la demande.
 - Ce journal commence.
 
