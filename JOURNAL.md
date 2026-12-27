@@ -5,7 +5,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 ## Où on en est
 
 - **Version publiée** : 0.18.1.
-- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes.
+- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes. La demande partira avec la 0.19.0 (HyperGlass, nouveau README), à publier.
 - **Étapes** :
   1. [x] Mode module dans le programme, et les zips dans la CI
   2. [x] Une version publiée qui contient ces zips
@@ -24,6 +24,10 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 - Version 0.18.0 publiée : la première avec les zips du module.
 - Dans une copie de test de Rusty Files, avec une liste locale : la fiche s'affiche, Installer et Supprimer marchent. Un RUSTY-RDC installé à côté n'est pas touché.
 - Style Rusty plus proche de Rusty Files : la carte Apparence a une ligne par réglage, les listes et les curseurs ont la même forme. Les styles Original ne changent pas. Publié dans la version 0.18.1.
+- Mise à jour de 0.18.0 vers 0.18.1 depuis la copie de test de Rusty Files : marche.
+- HyperGlass dans le style Rusty pour tout le monde, avec les cinq réglages de Rusty Files. RUSTY-RDC installé à côté de Rusty Files peut prendre son aspect, par défaut si aucun style n'a été choisi. Voir `docs/decisions/0025`.
+- README refait en anglais, toutes les images reprises (style Rusty avec Mica, HyperGlass, Original).
+- Pas encore essayé : l'aspect de Rusty Files dans un RUSTY-RDC installé normalement (seulement un test automatique).
 - Ce journal commence.
 
 ## 2026-12-26

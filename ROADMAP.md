@@ -80,13 +80,13 @@ Released as an early version. The open boxes are written and wait for a check ag
 ## 1.0: lists to share
 
 - [x] An add-on for Rusty Files, with its look
+- [x] HyperGlass for the Rusty style
 - [ ] In the add-on list of Rusty Files
 - [ ] A list on a network share, read only
 - [ ] Remembering a file you trust
 
 ## Later
 
-- A glass material for the Rusty style
 - Web account sign-in (Entra ID). It needs a registered application
 - `/shadow` and `/control`
 - A signed `.exe`

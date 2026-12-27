@@ -15,27 +15,27 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Steam%20Deck-3b3b3b)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 
-[What's new](#whats-new-in-0110) · [Install](#install) · [Features](#features) · [Languages](#eight-languages) · [How it works](#how-it-works) · [Problems](#when-something-goes-wrong) · [Limitations](#limitations) · [Roadmap](ROADMAP.md)
+[What's new](#whats-new) · [Install](#install) · [Features](#features) · [Appearance](#appearance) · [Languages](#eight-languages) · [How it works](#how-it-works) · [Problems](#when-something-goes-wrong) · [Limitations](#limitations) · [Roadmap](ROADMAP.md)
 
-<a href="https://github.com/SimplementJohn/RUSTY-RDC/releases/latest"><img src="docs/images/hero.png" alt="The launcher, its Local Resources tab, and a session with the Stats for nerds panel" width="900"></a><br>
-<sub><b>Figure 1.</b> The launcher, its Local Resources tab, and a session with the Stats for nerds panel. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+<a href="https://github.com/SimplementJohn/RUSTY-RDC/releases/latest"><img src="docs/images/hero.png" alt="The saved servers, a session with the Stats for nerds panel, and the HyperGlass sliders" width="900"></a><br>
+<sub>The saved servers with Mica, a session with the Stats for nerds panel, and the settings of HyperGlass. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 
 </div>
 
 > [!NOTE]
-> Unofficial project, not affiliated with Microsoft. Windows and Remote Desktop Connection are products of Microsoft. Every picture here shows made-up data, and its caption names the version of RUSTY-RDC it was taken from.
+> Unofficial project, not affiliated with Microsoft. Windows and Remote Desktop Connection are products of Microsoft. Every picture here shows made-up data, and its caption names the version of RUSTY-RDC it was taken from. Unless it says otherwise, it shows the Rusty style with Mica.
 
 > [!WARNING]
 > **Status: early.** First sessions with real Windows computers opened, on one and on three monitors. Everything else is tested against its own small RDP server, **not yet against real Windows hosts**: sound, drives, printers, gateway, remote restart... SSH terminals were tried with OpenSSH on one computer, not yet with servers in daily use. Keep `mstsc` at hand, and do not rely on RUSTY-RDC for important work yet.
 
-## What's new in 0.12.0
+## What's new
 
-| | |
+| Version | |
 |---|---|
-| **One window** | Every session, remote desktop or terminal, opens in the same window. A click in the [dock](#every-session-one-dock) replaces one with another, in the same place and at the same size |
-| **Separate windows** | A button of the dock gives each session a window of its own again |
-| **The dock in the window** | It is at the edge of the session in front and follows it. Another button puts it at the edge of the screen, where it now stays over other programs |
-| **A cursor that blinks** | A terminal shows that it waits for text |
+| **0.19** | [HyperGlass](#hyperglass), the glass of Rusty Files, with its five sliders. On a computer with Rusty Files, RUSTY-RDC can take [its look](#the-look-of-rusty-files) |
+| **0.18** | An [add-on of Rusty Files](#install). The Rusty style has a line for each setting, new lists and new sliders |
+| **0.17** | Up to four sessions [side by side](#several-at-once-the-split-screen), and [files over SSH](#files-of-an-ssh-server) |
+| **0.12** | [One window](#every-session-one-dock) for every session, with the dock at its edge |
 
 Tunnels over SSH are not there yet: see the [roadmap](ROADMAP.md). Every version is described in the [releases](https://github.com/SimplementJohn/RUSTY-RDC/releases).
 
@@ -49,12 +49,7 @@ Everything is in the [latest release](https://github.com/SimplementJohn/RUSTY-RD
 | Ubuntu 22.04, Debian 12 and newer | `linux-x64.deb` |
 | [Steam Deck](#steam-deck), other Linux systems | `linux-x64.AppImage` |
 
-The `addon` files are for [Rusty Files](https://github.com/gelenmedya/rustyfiles), which installs RUSTY-RDC as an add-on: it then has the look of Rusty Files, and gets its updates from there.
-
-<p align="center">
-  <img src="docs/images/rusty-files.png" alt="The Servers tab with the dark and the light look of Rusty Files"><br>
-  <sub>With the look of Rusty Files, dark and light, with made-up data. <i>RUSTY-RDC 0.18.0, Windows 11.</i></sub>
-</p>
+The `addon` files are for [Rusty Files](https://github.com/gelenmedya/rustyfiles), which can install RUSTY-RDC as an add-on: it then has [the look of Rusty Files](#the-look-of-rusty-files), and gets its updates from there. RUSTY-RDC is not in its add-on list yet.
 
 ### Windows
 
@@ -64,7 +59,7 @@ To keep it, press **Install...** in the GitHub tab. It needs no administrator ri
 
 <p align="center">
   <img src="docs/images/file-icon.png" alt="The icon of a saved connection, in its sizes" width="420"><br>
-  <sub><b>Figure 2.</b> The icon of a saved connection, in its sizes. <i>RUSTY-RDC 0.3.0, Windows 11.</i></sub>
+  <sub>The icon of a saved connection, in its sizes.</sub>
 </p>
 
 - `.rrdp` files open with RUSTY-RDC at once. They hold one computer, as `.rdp` files do (choose the type in "Save As"), or a group of them.
@@ -90,7 +85,7 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 
 <p align="center">
   <img src="docs/images/linux.png" alt="RUSTY-RDC on Linux"><br>
-  <sub><b>Figure 3.</b> The Servers and General tabs on Linux. The look has changed since: see <a href="#three-styles">Three styles</a>. <i>RUSTY-RDC 0.8.0, Ubuntu.</i></sub>
+  <sub>The Servers and GitHub tabs on Linux, in the Rusty style. There are no materials there. <i>RUSTY-RDC 0.19.0, Ubuntu.</i></sub>
 </p>
 
 ## Features
@@ -103,13 +98,14 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 | **Files** | `.rdp` as `mstsc`, or [`.rrdp`](#several-servers-in-one-file) with several servers in one |
 | **Remote PC** | Task Manager, lock, restart, shut down, 60 pictures a second |
 | **Stats** | [Ping, losses, throughput](#stats-for-nerds), in a panel or pinned to the screen |
-| **At home** | [Eight languages](#eight-languages), three styles, light and dark, updates by itself |
+| **Appearance** | [Mica, HyperGlass or the look of `mstsc`](#appearance), light and dark |
+| **At home** | [Eight languages](#eight-languages), updates by itself |
 
 ### Your servers, one click away
 
 <p align="center">
   <img src="docs/images/servers.png" alt="The saved servers, and the window to edit an SSH server"><br>
-  <sub><b>Figure 4.</b> The saved servers, and the window to edit an SSH server. <i>RUSTY-RDC 0.11.0, Windows 11.</i></sub>
+  <sub>The saved servers, and the window to edit an SSH server. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 Save each computer with a **name, a colour, a logo or a picture of your own**, and its sign-in. A click connects. Type to search, drag to sort, right-click for the rest. The password goes to the Windows Credential Manager, or the keyring of your Linux desktop, the settings to an `.rdp` file that `mstsc` can open.
@@ -118,7 +114,7 @@ Right-click a server and choose **Save as a file...** to take it with you, or **
 
 <p align="center">
   <img src="docs/images/format.png" alt="The choice between the two kinds of file"><br>
-  <sub><b>Figure 5.</b> The choice between the two kinds of file. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub>The choice between the two kinds of file. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 | | `.rrdp` | `.rdp` |
@@ -133,7 +129,7 @@ Right-click a server and choose **Save as a file...** to take it with you, or **
 
 <p align="center">
   <img src="docs/images/terminal.png" alt="The terminal of an SSH server"><br>
-  <sub><b>Figure 6.</b> The terminal of an SSH server. <i>RUSTY-RDC 0.11.0, Windows 11.</i></sub>
+  <sub>The terminal of an SSH server. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 Add a server, choose **Terminal (SSH)**, and it gets the `>_` logo and port 22. A click opens its terminal, in a window of its own. `vim`, `htop` and `tmux` have their colours and the mouse. If you have a key already, in `~/.ssh` or in an agent, it is tried before a password is asked for.
@@ -155,7 +151,7 @@ The first connection shows the fingerprint of the server, and you decide. If it 
 
 <p align="center">
   <img src="docs/images/files.png" alt="The files of the server beside its terminal"><br>
-  <sub>The files of the server beside its terminal. <i>RUSTY-RDC 0.17.0, Windows 11.</i></sub>
+  <sub>The files of the server beside its terminal. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 **Drop files or folders on the terminal**: they go to the server, over the same connection (SFTP), without a second sign-in. `Ctrl+Shift+E`, **Files** in the menu of the dock or the folder in the full screen bar open the panel:
@@ -169,8 +165,8 @@ The first connection shows the fingerprint of the server, and you decide. If it 
 ### Every session, one dock
 
 <p align="center">
-  <img src="docs/images/dock.png" alt="The dock at the edge of the screen"><br>
-  <sub><b>Figure 7.</b> From left to right: the wave at rest, the dock, the menu of a session, and the servers behind "+". <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <img src="docs/images/dock.png" alt="The dock, the menus of its sessions and its list of servers"><br>
+  <sub>The dock, the menu of a remote desktop, the menu of an SSH server, and the servers behind "+". <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 Open as many sessions as you like: they share **one window**. A small orange **wave** at its edge shows where the **dock** hides: bring the mouse there and it slides out. A click goes to another session, remote desktop or terminal, in the same place and at the same size. In full screen one picture pushes the other away.
@@ -190,8 +186,8 @@ Two buttons of the dock change that, and are remembered:
 #### Several at once: the split screen
 
 <p align="center">
-  <img src="docs/images/split-screen.png" alt="A remote desktop and a terminal side by side in one window"><br>
-  <sub>A remote desktop and a terminal share the window. The lighter title is the session in front. <i>RUSTY-RDC 0.17.1, Windows 11.</i></sub>
+  <img src="docs/images/split-screen.png" alt="A terminal and a remote desktop side by side in one window"><br>
+  <sub>A terminal and a remote desktop share the window. The remote desktop is the test picture of our own server. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 On Windows, up to **four** sessions share the window, remote desktops and terminals together:
@@ -206,7 +202,7 @@ On Windows, up to **four** sessions share the window, remote desktops and termin
 
 <p align="center">
   <img src="docs/images/group.png" alt="The window that makes a group" width="480"><br>
-  <sub><b>Figure 8.</b> The window that makes a group. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub>The window that makes a group. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 **Make a group...** in the Servers tab puts several computers in one `.rrdp` file. Tick them, sort them, and give each a colour and a logo before you save. A double-click on the file shows the list, connects to all of them and fills the dock. A session you closed stays there in grey: a click connects again. Passwords are never in the file.
@@ -215,44 +211,76 @@ To change a `.rrdp` file later, right-click it and choose **Configure with RUSTY
 
 <p align="center">
   <img src="docs/images/file.png" alt="A file open in the Servers tab" width="420"><br>
-  <sub><b>Figure 9.</b> A file open in the Servers tab. The switches choose what starts with it. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub>A file open in the Servers tab. The switches choose what starts with it. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 ### Bring your list
 
 <p align="center">
   <img src="docs/images/import.png" alt="The window that shows what an import found" width="560"><br>
-  <sub><b>Figure 10.</b> What an import found, before anything is saved. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub>What an import found, before anything is saved. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 **Import...** in the Servers tab reads the lists of **RDCMan** and **mRemoteNG** (`.rdg`, `confCons.xml`, `.csv`) and as many `.rdp` files as you select. You see every computer before anything is saved. Folders become **tags**: a click on one shows its servers. Add a note, or mark your favourites to keep them first. Passwords are never read: each server asks once.
 
-### Three styles
+### Appearance
 
 <p align="center">
-  <img src="docs/images/styles.png" alt="The three styles"><br>
-  <sub><b>Figure 11.</b> Original (Rewind), Original (Windows) and Rusty, with the dark theme. <i>RUSTY-RDC 0.16.0, Windows 11.</i></sub>
+  <img src="docs/images/styles.png" alt="The Display tab three times: Mica, HyperGlass and Original"><br>
+  <sub>The same tab with Mica, HyperGlass and the Original (Rewind) style. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
-| | Original (Rewind), the default | Original (Windows) | Rusty |
+**Appearance** in the GitHub tab changes the look at once, without a restart:
+
+| | Original (Rewind) | Original (Windows) | Rusty |
 |---|---|---|---|
 | Look | That of `mstsc` | That of `mstsc` | The layout you know, larger, with rounded cards |
 | Colours | Those of `mstsc` | Those of `mstsc` | The accent colour of your Windows |
-| Behind the window | A plain colour | A plain colour | Mica, Mica Alt or acrylic, with the opacity you choose, or a plain colour |
+| Behind the window | A plain colour | A plain colour | Mica, Mica Alt, acrylic, HyperGlass or a plain colour |
 | Icons | Our own | Those of your Windows | Our own |
 
-All follow the light or dark theme of Windows and have the same dock and connection bar. **Appearance** in the GitHub tab changes the style at once. If you used the Mica style of an earlier version, you now have Rusty with Mica.
+Original (Rewind) is the default. All follow the light or dark theme of Windows and have the same dock and connection bar.
+
+<p align="center">
+  <img src="docs/images/appearance.png" alt="The GitHub tab with Mica, and with the sliders of HyperGlass"><br>
+  <sub>The GitHub tab with Mica, and with the sliders of HyperGlass. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
+</p>
+
+With **Mica**, Mica Alt and acrylic, one slider sets the opacity.
+
+#### HyperGlass
+
+HyperGlass is the engine of [Rusty Files](https://github.com/gelenmedya/rustyfiles) (`rf-glass`): it bends and blurs what lies behind the window, on the graphics card. Choose it in **Material**, then press **Settings...**:
+
+| Slider | What it does |
+|---|---|
+| Frost | How much the glass blurs what is behind it |
+| Tint | How much of the colour of the theme is in the glass |
+| Edge refraction | How much the edges bend the picture |
+| Color saturation | How strong the colours behind the window stay |
+| Surface wash | How opaque the cards on the glass are |
+
+**Reset to defaults** puts them back. Where HyperGlass cannot run, the window gets acrylic and the GitHub tab says so.
+
+#### The look of Rusty Files
+
+<p align="center">
+  <img src="docs/images/rusty-files.png" alt="The Servers tab with a dark, a light and a HyperGlass look of Rusty Files"><br>
+  <sub>Three looks taken from Rusty Files. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
+</p>
+
+If Rusty Files is on your computer, a fourth style appears, **Rusty Files**. It takes its theme, accent colour, font, size of the text and material, HyperGlass and its values included, and follows them while both run. It is the default there, unless you chose a style before. As an add-on, RUSTY-RDC also takes its language.
 
 <p align="center">
   <img src="docs/images/icons.png" alt="Our own icons"><br>
-  <sub><b>Figure 12.</b> Our own icons. <i>RUSTY-RDC 0.2.0, Windows 11.</i></sub>
+  <sub>Our own icons.</sub>
 </p>
 
 ### Stats for nerds
 
 <table align="right"><tr><td align="center">
   <img src="docs/images/stats-panel.png" alt="The Stats for nerds panel" width="300"><br>
-  <sub><b>Figure 13.</b> The Stats for nerds panel.<br><i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub>The Stats for nerds panel.<br><i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </td></tr></table>
 
 Press `Alt+S` in a remote desktop, or click the signal icon of the connection bar.
@@ -273,14 +301,14 @@ Nothing is measured while the panel is closed and no chart is pinned. A computer
 
 <p align="center">
   <img src="docs/images/stats.png" alt="Three pinned charts, two of them moved, and the panel"><br>
-  <sub><b>Figure 14.</b> Three pinned charts, two of them moved, and the panel. <i>RUSTY-RDC 0.13.0, Windows 11.</i></sub>
+  <sub>Three pinned charts, two of them moved, and the panel. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 ### One bar, every monitor
 
 <p align="center">
   <img src="docs/images/connection-bar.png" alt="The connection bar of full screen"><br>
-  <sub><b>Figure 15.</b> The connection bar at the top of a full-screen session. <i>RUSTY-RDC 0.10.0, Windows 11.</i></sub>
+  <sub>The connection bar at the top of a full-screen session. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 The grey bar hangs from the top of the screen, with a curve on each side. Drag it along the edge, or onto another monitor: the session follows. The button beside the pin puts the running session on **all your monitors**, and back to one. Pulled down into a window, the session goes back to one monitor and takes the size of the window.
@@ -334,7 +362,7 @@ French and English use the words of `mstsc`. The six others were translated with
 
 <p align="center">
   <img src="docs/images/github-tab.png" alt="The GitHub tab" width="380"><br>
-  <sub><b>Figure 16.</b> The GitHub tab while an update arrives. <i>RUSTY-RDC 0.18.1, Windows 11.</i></sub>
+  <sub>The GitHub tab while an update arrives. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
 </p>
 
 </details>
@@ -363,6 +391,7 @@ rusty-rdc [file.rdp] [/v:server[:port]] [options]
 | `/lang:<code>` | Language for this run: `de`, `en`, `es`, `fr`, `it`, `nl`, `pl` or `pt` |
 | `/theme:light`, `/theme:dark` | Theme, instead of the one of Windows |
 | `/style:rewind`, `/style:original`, `/style:rusty` | Style for this run |
+| `/material:<name>` | Material of the Rusty style for this run: `mica`, `mica-alt`, `acrylic`, `glass` or `solid` |
 | `--demo[:<tab>]` | Made-up data, no connection. `--demo:stats` shows the panel, `--demo:terminal` a terminal, `--demo:update` a new version, `--demo:download` one on its way |
 | `/edit <file.rdp>` | Open the file in the launcher |
 | `/l` | List the monitors |
@@ -475,9 +504,9 @@ The reasons behind the main choices are in [docs/decisions](docs/decisions/READM
 - **Web account sign-in (Entra ID) does not work.** It needs an application registered in Entra. The option is shown and saved, and connecting with it says so.
 - SSH has no tunnels yet. Its files cannot be renamed, deleted or dragged out of the panel, and a transfer that stops starts again from the beginning. Servers that only know old methods, such as `ssh-rsa` with SHA-1, are refused. An SSH server cannot be saved as an `.rdp` file: `mstsc` knows no SSH.
 - `/shadow` and `/control` are not supported. They answer with a message.
-- Mica and acrylic need Windows 11 22H2 or newer. Before that, the windows have a plain colour.
+- Mica and acrylic need Windows 11 22H2 or newer. Before that, the windows have a plain colour. HyperGlass was tried on Windows 11 only, and the title bar stays opaque over it.
 - UDP and H.264 are on, but no test covers a whole session with them yet: the test server has neither. A session that fails while UDP is on goes on over TCP by itself.
-- On Linux there are no smart cards, ports, WebAuthn, H.264 or Mica, and the settings of `mstsc` are not imported. Without a keyring no password is saved. Under Wayland it runs through XWayland.
+- On Linux there are no smart cards, ports, WebAuthn, H.264, Mica or HyperGlass, and the settings of `mstsc` are not imported. Without a keyring no password is saved. Under Wayland it runs through XWayland.
 - On Linux without a graphics card, as in a virtual machine, Ubuntu 22.04 shows black windows: its Mesa has a flaw. Use a newer system there.
 - No macOS.
 - The `mstsc` icons of the Original (Windows) style are read from your own Windows. If they are not there, RUSTY-RDC draws its own.
