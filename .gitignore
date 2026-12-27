@@ -1,5 +1,6 @@
 /target
 /img/
+/insta/
 *.rdp
 !crates/rdpfile/tests/fixtures/*.rdp
 Thumbs.db
