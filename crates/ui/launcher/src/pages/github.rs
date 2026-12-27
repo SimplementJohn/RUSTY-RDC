@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use gpui_kit::*;
 use ui_kit::{
+    host,
     i18n::{self, Language, decimal, tr},
     icon::logo,
     theme::{self, Appearance, Material, Style},
@@ -15,7 +16,14 @@ use crate::{
 };
 
 const STYLES: [Style; 3] = [Style::Rewind, Style::Original, Style::Rusty];
-const MATERIALS: [Material; 4] = [Material::Mica, Material::MicaAlt, Material::Acrylic, Material::Solid];
+const MATERIALS: [Material; 5] = [
+    Material::Mica,
+    Material::MicaAlt,
+    Material::Acrylic,
+    Material::Solid,
+    // Only shown with the look of Rusty Files.
+    Material::Glass,
+];
 
 impl Launcher {
     pub(crate) fn github_page(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -49,51 +57,89 @@ impl Launcher {
                     cx,
                 ),
             ))
-            .child(place((165, 11, 80, 14), self.install_button(window, cx)))
+            .children((!self.updates.is_add_on).then(|| place((165, 11, 80, 14), self.install_button(window, cx))))
             .child(group((2, 65, 250, 52), tr("Mises à jour", "Updates")))
-            .child(place(
-                (10, 77, 235, 9),
-                checkbox(
-                    "automatic-updates",
-                    tr(
-                        "Installer &automatiquement les mises à jour depuis GitHub",
-                        "Install updates from GitHub &automatically",
-                    ),
-                    self.updates.automatic,
-                    true,
-                    {
-                        let this = cx.entity();
-                        Rc::new(move |on, _, cx| {
-                            this.update(cx, |_, cx| cx.emit(LauncherEvent::AutomaticUpdates(on)));
-                        })
-                    },
-                    window,
-                    cx,
-                ),
-            ))
-            .children(self.update_progress(window, cx))
-            .child(place((150, 95, 95, 14), self.update_button(window, cx)))
+            .children(self.updates_group(window, cx))
             .children(self.appearance_group(window, cx))
+    }
+
+    fn updates_group(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
+        if self.updates.is_add_on {
+            let says = tr(
+                "Rusty Files installe les mises à jour de ce module, dans Paramètres > Modules complémentaires.",
+                "Rusty Files installs the updates of this add-on, in Settings > Add-ons.",
+            );
+            return vec![place((10, 80, 235, 24), text(says, theme::text()))];
+        }
+        let automatic = place(
+            (10, 77, 235, 9),
+            checkbox(
+                "automatic-updates",
+                tr(
+                    "Installer &automatiquement les mises à jour depuis GitHub",
+                    "Install updates from GitHub &automatically",
+                ),
+                self.updates.automatic,
+                true,
+                {
+                    let this = cx.entity();
+                    Rc::new(move |on, _, cx| {
+                        this.update(cx, |_, cx| cx.emit(LauncherEvent::AutomaticUpdates(on)));
+                    })
+                },
+                window,
+                cx,
+            ),
+        );
+        let button = place((150, 95, 95, 14), self.update_button(window, cx));
+        let progress = self.update_progress(window, cx);
+        [automatic, button].into_iter().chain(progress).collect()
     }
 
     fn appearance_group(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
         let current = theme::appearance();
         // Only Windows draws something behind a window.
-        let has_material = cfg!(windows) && current.style == Style::Rusty;
+        let has_material = cfg!(windows) && current.style == Style::Rusty && !host::is_followed();
+        // The look of Rusty Files comes first where there is one.
+        let own_styles = usize::from(host::is_present());
+        let mut styles: Vec<SharedString> =
+            vec!["Original (Rewind)".into(), "Original (Windows)".into(), "Rusty".into()];
+        if host::is_present() {
+            styles.insert(0, "Rusty Files".into());
+        }
+        let current_style = STYLES.iter().position(|known| *known == current.style).unwrap_or(0);
         let style = dropdown(
             "style",
-            vec!["Original (Rewind)".into(), "Original (Windows)".into(), "Rusty".into()],
-            STYLES.iter().position(|known| *known == current.style).unwrap_or(0),
+            styles,
+            if host::is_followed() {
+                0
+            } else {
+                current_style + own_styles
+            },
             true,
-            Self::change_look(cx, |look, index| look.style = STYLES[index]),
+            Self::change_look(cx, |look, index| {
+                let own = index.checked_sub(usize::from(host::is_present()));
+                host::follow(own.is_none());
+                // What the user had before, without the material of Rusty Files.
+                *look = theme::appearance();
+                if let Some(own) = own {
+                    look.style = STYLES[own];
+                }
+            }),
             window,
             cx,
         );
         let mut languages: Vec<SharedString> = vec![
             format!(
                 "{} ({})",
-                if cfg!(windows) { "Windows" } else { "Linux" },
-                i18n::of_windows().name()
+                if self.updates.is_add_on {
+                    "Rusty Files"
+                } else if cfg!(windows) {
+                    "Windows"
+                } else {
+                    "Linux"
+                },
+                i18n::followed().name()
             )
             .into(),
         ];
@@ -115,14 +161,18 @@ impl Launcher {
             window,
             cx,
         );
+        let mut materials: Vec<SharedString> = vec![
+            "Mica".into(),
+            "Mica Alt".into(),
+            tr("Acrylique", "Acrylic").into(),
+            tr("Solide", "Solid").into(),
+        ];
+        if current.material == Material::Glass {
+            materials.push("HyperGlass".into());
+        }
         let material = dropdown(
             "material",
-            vec![
-                "Mica".into(),
-                "Mica Alt".into(),
-                tr("Acrylique", "Acrylic").into(),
-                tr("Solide", "Solid").into(),
-            ],
+            materials,
             MATERIALS
                 .iter()
                 .position(|known| *known == current.material)

@@ -3,6 +3,7 @@ pub mod dialogs;
 pub mod drives;
 pub mod events;
 pub mod foreground;
+pub mod glass;
 pub mod group;
 pub mod icons;
 pub mod install;

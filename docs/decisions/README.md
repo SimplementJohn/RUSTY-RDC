@@ -37,3 +37,4 @@ Write one when a future contributor would otherwise have to guess. Skip it for a
 | [0021](0021-one-window-for-every-session.md) | One window for every session, with the dock in it |
 | [0022](0022-split-screen.md) | Several sessions side by side in one window |
 | [0023](0023-files-over-ssh.md) | The files of an SSH server |
+| [0024](0024-add-on-of-rusty-files.md) | An add-on of Rusty Files |

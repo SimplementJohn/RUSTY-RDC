@@ -18,7 +18,7 @@ The windows of RUSTY-RDC look like those of `mstsc`. Some users also want a look
 - The dock and the connection bar lie over a remote desktop, not beside windows of Windows: they look the same in every style.
 - One set of views draws them all. `ui-kit/src/theme.rs` holds every difference in colour and size.
 - The window of a session never gets a material: only the remote picture matters there.
-- Nothing is copied from Rusty Files. Its glass effect is not included: it is an engine of its own, larger than all of our interface.
+- Nothing is copied from Rusty Files. Its glass effect is not included: it is an engine of its own, larger than all of our interface. (The add-on of Rusty Files has it since ADR 0024.)
 
 ## Consequences
 

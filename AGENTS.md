@@ -53,12 +53,14 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | The window of a terminal | `crates/ui/terminal` |
 | Tiles and dirty regions | `crates/engine/src/frame.rs` |
 | Keys of `.rdp` files, their defaults | `crates/rdpfile`: file format in `document.rs`, typed settings in `settings.rs` |
+| The add-on of Rusty Files | `crates/app/src/add_on.rs` reads its look, `crates/ui/ui-kit/src/host.rs` gives it to the theme, `crates/win/src/glass.rs` draws the glass |
 | Saved sign-ins | `crates/credentials` |
 | Finding, checking and installing updates | `crates/updater` |
 | Languages, keyboard, monitors, icons, registry, file dialogs | `crates/win`; for Linux `crates/win/src/linux`, with the same functions |
 | Menu entry, kinds of files and packages of Linux | `packaging/linux` |
 | The server the tests connect to | `crates/test-server` |
 | Workflows, release, PR gate | `.github` |
+| Changed copies of libraries | `vendor`, each with a `CHANGES-RUSTY-RDC.md` |
 
 A new option of an `.rdp` file usually touches `rdpfile` (key and type), `launcher` or `dialogs` (control) and `engine` (effect).
 

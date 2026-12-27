@@ -1,5 +1,6 @@
 //! The program: it opens the windows and connects the launcher, the dialogs, the engine and the session.
 
+mod add_on;
 mod arguments;
 mod client;
 mod connection;
@@ -26,7 +27,7 @@ mod watchdog;
 use gpui_kit::*;
 use rdpfile::Store;
 use tokio::sync::mpsc;
-use ui_kit::{i18n, theme};
+use ui_kit::{host, i18n, theme};
 use win::single_instance::{self, Start};
 
 pub use arguments::{Arguments, BadArgument};
@@ -39,7 +40,24 @@ const PROGRAM: &str = "RustyRDC.SingleInstance";
 
 /// The program of the user. When it runs already, this start only tells it what to do.
 pub fn start(line: Vec<String>) {
-    let arguments = Arguments::parse(line.iter().cloned());
+    let mut line = line;
+    let mut dark = None;
+    if add_on::is_running() {
+        let read = add_on::Line::read(line);
+        read.apply();
+        dark = read.is_dark();
+        line = read.arguments;
+    }
+    let mut arguments = Arguments::parse(line.iter().cloned());
+    if let Ok(arguments) = &mut arguments {
+        // Rusty Files asks for this before it removes the folder. As an add-on we change nothing outside of it, and the
+        // question of an installed RUSTY-RDC would be about that one.
+        if add_on::is_running() && arguments.uninstall {
+            return;
+        }
+        // Without the file of the look, or before it.
+        arguments.dark_at_first = dark;
+    }
     let mut starts = None;
     if arguments.as_ref().is_ok_and(|arguments| !arguments.stands_alone()) {
         let folder = std::env::current_dir().unwrap_or_default();
@@ -67,16 +85,23 @@ fn run_with(arguments: Result<Arguments, BadArgument>, store: Option<Store>, sta
         Ok(arguments) => (arguments, None),
         Err(problem) => (Arguments::default(), Some(problem)),
     };
-    theme::force_dark(arguments.dark);
+    add_on::start(None);
+    theme::force_dark(
+        arguments
+            .dark
+            .or(arguments.dark_at_first.filter(|_| !host::is_present())),
+    );
     // Made-up data must stay free of the user's own.
     let store = store.filter(|_| arguments.demo.is_none());
     if let Some(store) = &store {
         log_file::start(store.folder());
         theme::set_appearance(updates::saved_appearance(store));
+        add_on::start(Some(store));
     }
     let saved = store.as_ref().and_then(updates::saved_language);
     i18n::choose(arguments.language.or(saved));
     if let Some(style) = arguments.style {
+        host::follow(false);
         theme::set_appearance(theme::Appearance {
             style,
             ..theme::appearance()

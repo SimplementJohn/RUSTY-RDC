@@ -14,6 +14,8 @@ pub mod drives;
 #[cfg(windows)]
 pub mod foreground;
 #[cfg(windows)]
+pub mod glass;
+#[cfg(windows)]
 pub mod group;
 #[cfg(windows)]
 pub mod icons;

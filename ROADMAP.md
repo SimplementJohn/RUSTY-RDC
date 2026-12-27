@@ -79,6 +79,8 @@ Released as an early version. The open boxes are written and wait for a check ag
 
 ## 1.0: lists to share
 
+- [x] An add-on for Rusty Files, with its look
+- [ ] In the add-on list of Rusty Files
 - [ ] A list on a network share, read only
 - [ ] Remembering a file you trust
 

@@ -1,4 +1,4 @@
-# Builds rusty-rdc.exe for x64 and ARM64, and the .deb and the AppImage for Linux. A `v*` tag also publishes a GitHub release; a tag with `-`
+# Builds rusty-rdc.exe for x64 and ARM64, alone and as the zip of the Rusty Files add-on, and the .deb and the AppImage for Linux. A `v*` tag also publishes a GitHub release; a tag with `-`
 # (v0.2.0-rc.1) is a pre-release. A manual run on a branch only builds. nightly.yml starts it on a nightly tag.
 # Tests live in test.yml.
 name: Build
@@ -163,6 +163,14 @@ jobs:
           rustup toolchain install --no-self-update
           python3 .github/scripts/third_party_licenses.py "release/rusty-rdc-$version-THIRD_PARTY_LICENSES.txt"
           cp NOTICE "release/rusty-rdc-$version-NOTICE.txt"
+          # The add-on of Rusty Files: the program at the top, with the name of the add-on (docs/decisions/0024).
+          for arch in x64 arm64; do
+            folder="$RUNNER_TEMP/addon-$arch"
+            mkdir "$folder"
+            cp "dist/rusty-rdc-windows-$arch/rusty-rdc.exe" LICENSE NOTICE "$folder"
+            cp "release/rusty-rdc-$version-THIRD_PARTY_LICENSES.txt" "$folder/THIRD_PARTY_LICENSES.txt"
+            (cd "$folder" && zip -9 -X "$GITHUB_WORKSPACE/release/rusty-rdc-$version-addon-$arch.zip" ./*)
+          done
 
       # The app installs an update only with this signature. It covers the version, the architecture and the bytes:
       # same line as `message` in crates/updater/src/signature.rs.

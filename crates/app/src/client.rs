@@ -13,6 +13,7 @@ use ui_kit::i18n::tr;
 use win::{monitors::Monitor, single_instance::Receiver};
 
 use crate::{
+    add_on,
     arguments::{Arguments, BadArgument},
     connection::Flags,
     demo, desktop,
@@ -106,6 +107,7 @@ impl Client {
             if let Some(starts) = starts {
                 client.follow_starts(starts, cx);
             }
+            client.follow_rusty_files(cx);
             client.open_first_window(problem, cx);
             client.forget_first_line();
         });
@@ -117,7 +119,8 @@ impl Client {
         Self {
             updates: Updates {
                 version: updates::version_and_architecture().into(),
-                automatic: store.as_ref().is_none_or(updates::are_automatic),
+                automatic: !add_on::is_running() && store.as_ref().is_none_or(updates::are_automatic),
+                is_add_on: add_on::is_running(),
                 donations: updater::DONATION_URL.is_some(),
                 installed: arguments.demo.is_none() && install::is_installed(),
                 ..Updates::default()
@@ -196,7 +199,7 @@ impl Client {
         if self.arguments.uninstall {
             return self.ask_to_uninstall(cx);
         }
-        if self.arguments.demo.is_none() {
+        if self.arguments.demo.is_none() && !self.updates.is_add_on {
             self.refresh_installation(cx);
             // What an update left behind. The old program may still be closing: then the next start does it.
             if let Ok(program) = crate::install::program() {
@@ -602,12 +605,12 @@ impl Client {
             LauncherEvent::AddressChanged(address) if !demo => self.address_changed(address, cx),
             LauncherEvent::AddressChanged(_) => {}
             LauncherEvent::AppearanceChanged(appearance) => {
-                if let Some(Err(error)) = self
-                    .store
-                    .as_ref()
-                    .map(|store| updates::save_appearance(store, *appearance))
-                {
+                if let Some(Err(error)) = self.store.as_ref().map(|store| self.save_look(store, *appearance)) {
                     log::warn!("the look is not saved: {error}");
+                }
+                // From the look of Rusty Files to one of ours, or back: the theme may change too.
+                if self.updates.is_add_on {
+                    ui_kit::host::changed(cx);
                 }
             }
             LauncherEvent::AddServer => self.add_server(cx),

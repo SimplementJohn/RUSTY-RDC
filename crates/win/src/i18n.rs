@@ -100,6 +100,7 @@ type Texts = HashMap<String, String>;
 /// What the user chose, as a place in [`KNOWN`]. Otherwise the language of Windows.
 static CHOSEN: AtomicU8 = AtomicU8::new(FOLLOWS_WINDOWS);
 const FOLLOWS_WINDOWS: u8 = u8::MAX;
+static HOST: AtomicU8 = AtomicU8::new(FOLLOWS_WINDOWS);
 
 impl Language {
     pub fn all() -> impl Iterator<Item = Self> {
@@ -170,6 +171,17 @@ fn of_system() -> Language {
         .unwrap_or(Language::English)
 }
 
+/// The language of Rusty Files, for its add-on: in place of the one of Windows.
+pub fn follow(language: Language) {
+    HOST.store(language as u8, Ordering::Relaxed);
+}
+
+/// What the texts follow while the user has chosen nothing.
+pub fn followed() -> Language {
+    let host = KNOWN.get(usize::from(HOST.load(Ordering::Relaxed)));
+    host.map_or_else(of_windows, |about| about.language)
+}
+
 /// `None` follows Windows.
 pub fn chosen() -> Option<Language> {
     let chosen = CHOSEN.load(Ordering::Relaxed);
@@ -185,7 +197,7 @@ pub fn choose(language: Option<Language>) {
 }
 
 pub fn language() -> Language {
-    chosen().unwrap_or_else(of_windows)
+    chosen().unwrap_or_else(followed)
 }
 
 pub fn tr(french: &'static str, english: &'static str) -> &'static str {

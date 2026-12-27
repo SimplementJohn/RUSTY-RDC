@@ -4,6 +4,7 @@
 pub mod bar;
 pub mod charts;
 pub mod fonts;
+pub mod host;
 pub mod i18n;
 pub mod icon;
 mod keys;

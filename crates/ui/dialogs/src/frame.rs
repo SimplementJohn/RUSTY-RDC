@@ -179,6 +179,7 @@ pub fn open<T: 'static, V: Render>(
                     });
                     theme::follow_windows(window, cx);
                     theme::dress(window);
+                    ui_kit::host::observe(window, cx, |window, _| theme::dress(window));
                     let focus = cx.focus_handle();
                     focus.focus(window, cx);
                     let cancel = answer.cancel();

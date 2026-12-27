@@ -481,6 +481,20 @@ pub fn set_backdrop(hwnd: isize, backdrop: Option<Backdrop>, dark: bool) -> bool
     }
 }
 
+/// The title bar, dark or light whatever Windows is.
+pub fn set_dark_title(hwnd: isize, dark: bool) {
+    let dark = BOOL::from(dark);
+    // SAFETY: the value has the size given with it; an invalid window makes the call fail.
+    _ = unsafe {
+        DwmSetWindowAttribute(
+            handle(hwnd),
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            (&raw const dark).cast(),
+            size_of::<BOOL>() as u32,
+        )
+    };
+}
+
 /// Puts a window in the middle of its monitor.
 pub fn center(hwnd: isize) {
     let (Some(rect), Some(monitor)) = (window_rect(handle(hwnd)), crate::monitors::of_window(hwnd)) else {

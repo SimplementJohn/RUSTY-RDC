@@ -279,6 +279,7 @@ Prompts you for your credentials when you connect.	Solicita sus credenciales al 
 R&econnect if the connection is dropped	Vo&lver a conectar si se interrumpe la conexión
 RD Gateway Server Settings	Configuración del servidor de puerta de enlace de RD
 RDP files (*.rdp)	Archivos RDP (*.rdp)
+Rusty Files installs the updates of this add-on, in Settings > Add-ons.	Rusty Files instala las actualizaciones de este complemento, en Configuración > Complementos.
 RUSTY-RDC cannot sign in with a web account yet. Clear this option in the Advanced tab.	RUSTY-RDC todavía no puede iniciar sesión con una cuenta web. Desactive esta opción en la pestaña Avanzado.
 RUSTY-RDC does not support this option: {}	RUSTY-RDC no admite esta opción: {}
 RUSTY-RDC does not support this setting: {}	RUSTY-RDC no admite este ajuste: {}
