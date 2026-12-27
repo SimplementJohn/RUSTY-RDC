@@ -5,12 +5,13 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 ## Où on en est
 
 - **Version publiée** : 0.19.0.
-- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes. La demande partira avec la 0.19.0 (HyperGlass, nouveau README).
+- **En cours** : devenir un module complémentaire de Rusty Files, comme inalterm ou RustyNotes. Demande envoyée avec la 0.19.0 : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870), en attente de leur réponse.
 - **Étapes** :
   1. [x] Mode module dans le programme, et les zips dans la CI
   2. [x] Une version publiée qui contient ces zips
-  3. [ ] Installer, ouvrir et retirer depuis Rusty Files, avec une liste locale (reste : ouvrir)
-  4. [ ] Montrer la demande d'ajout à John, puis l'envoyer à `gelenmedya/rustyfiles`
+  3. [x] Installer, ouvrir et retirer depuis Rusty Files, avec une liste locale
+  4. [x] Montrer la demande d'ajout à John, puis l'envoyer à `gelenmedya/rustyfiles`
+  5. [ ] Acceptée. Ensuite, une demande là-bas à chaque nouvelle version
 - **Ensuite** : la feuille de route, `ROADMAP.md` (0.9 : quels serveurs répondent).
 - **À savoir** : peu de choses ont été essayées avec de vrais serveurs Windows. Voir « Status: early » dans le README.
 
@@ -19,7 +20,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 - Règles de la liste de Rusty Files lues, écarts trouvés, mode module écrit : aspect de Rusty Files suivi en direct (HyperGlass compris), pas de mise à jour ni d'installation par le programme lui-même, `--uninstall` sans effet de bord. Voir `docs/decisions/0024`.
 - `vendor/gpui_renderer_d3d11` : copie du moteur de rendu de GPUI, une ligne changée, pour laisser la place à HyperGlass.
 - Essayé sur Windows 11, dans un faux dossier de modules : thèmes sombre, clair et noir, HyperGlass, Mica, texte à 125 %, langue, le tout changé pendant que le programme tourne ; `--uninstall`. Tous les tests passent.
-- Pas encore essayé : Ouvrir depuis Rusty Files, Windows 10, un PC ARM.
+- Pas encore essayé : Windows 10, un PC ARM.
 - Dépôt public contrôlé avant la publication (fichiers, historique, images, PR, versions) : aucune donnée personnelle trouvée.
 - Version 0.18.0 publiée : la première avec les zips du module.
 - Dans une copie de test de Rusty Files, avec une liste locale : la fiche s'affiche, Installer et Supprimer marchent. Un RUSTY-RDC installé à côté n'est pas touché.
@@ -29,7 +30,9 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 - README refait en anglais, toutes les images reprises (style Rusty avec Mica, HyperGlass, Original).
 - Pas encore essayé : l'aspect de Rusty Files dans un RUSTY-RDC installé normalement (seulement un test automatique).
 - Faille de `zbus` 5 sous Linux (RUSTSEC-2026-0724) : un message piégé coupait la connexion à D-Bus. Pas de version 5 réparée, donc copie réparée dans `vendor/zbus`, avec un test de bout en bout. À retirer quand GPUI passera à une version réparée.
-- Version 0.19.0 publiée.
+- Version 0.19.0 publiée. Mise à jour vers elle et « Ouvrir » essayés dans la copie de test de Rusty Files : ça marche.
+- Demande d'ajout envoyée à Rusty Files : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870).
+- Une fenêtre de Rusty Files avec une liste locale ressemble à la vraie : RUSTY-RDC y était visible, puis plus. Il n'a jamais été dans la liste officielle avant la demande.
 - Ce journal commence.
 
 ## 2026-12-26
