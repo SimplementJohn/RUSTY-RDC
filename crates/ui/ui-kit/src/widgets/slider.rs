@@ -17,7 +17,7 @@ struct Drag {
     active: bool,
 }
 
-/// A trackbar with one tick per position, `0..=max`.
+/// A trackbar with one tick per position, `0..=max`. In the Rusty style it is filled up to the thumb instead.
 pub fn slider(
     id: impl Into<ElementId>,
     max: usize,
@@ -145,7 +145,13 @@ fn paint(bounds: Bounds<Pixels>, max: usize, value: usize, enabled: bool, window
         theme::track_border(),
         BorderStyle::Solid,
     ));
-    for position in 0..=max {
+    if theme::is_rusty() && enabled {
+        let done = at(8., 8., middle(value) - 8., 4.);
+        window.paint_quad(fill(done, theme::accent()).corner_radii(theme::dp(2.)));
+    }
+    // Rusty Files has no ticks.
+    let ticks = if theme::is_rusty() { 0 } else { max + 1 };
+    for position in 0..ticks {
         let height = if position == 0 || position == max { 4. } else { 3. };
         window.paint_quad(fill(at(middle(position), 22., 1., height), theme::tick()));
     }
@@ -162,6 +168,7 @@ fn paint(bounds: Bounds<Pixels>, max: usize, value: usize, enabled: bool, window
             let place = at(middle(value) - 6.5 + inset, 3. + inset, side, side);
             fill(place, color).corner_radii(theme::dp(side / 2.))
         };
+        window.paint_quad(knob(-0.5, theme::popup_border()));
         window.paint_quad(knob(0., theme::popup()));
         window.paint_quad(knob(3., color));
         return;

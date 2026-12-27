@@ -78,7 +78,7 @@ fn card(title: &str, content: impl IntoElement) -> AnyElement {
                 .absolute()
                 .top(theme::dp(1.))
                 .left(theme::dp(10.))
-                .child(Paragraph::new(title.to_owned(), theme::disabled_text())),
+                .child(Paragraph::new(title.to_owned(), theme::text())),
         )
         .child(content)
         .into_any_element()

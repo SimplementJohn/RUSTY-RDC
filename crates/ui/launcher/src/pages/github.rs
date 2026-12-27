@@ -195,6 +195,15 @@ impl Launcher {
         );
         let color = |on: bool| if on { theme::text() } else { theme::disabled_text() };
         let percent = format!("{} %", current.opacity);
+        if theme::is_rusty() {
+            let percent = text(percent, color(has_opacity)).into_any_element();
+            return setting_rows([
+                (tr("Style :", "Style:"), true, style, None),
+                (tr("Langue :", "Language:"), true, language, None),
+                (tr("Matière :", "Material:"), has_material, material, None),
+                (tr("Opacité :", "Opacity:"), has_opacity, opacity, Some(percent)),
+            ]);
+        }
         vec![
             group((2, 120, 250, 70), tr("Apparence", "Appearance")),
             place((10, 134, 27, 8), text(tr("Style :", "Style:"), theme::text())),
@@ -343,6 +352,44 @@ impl Launcher {
         };
         button("update", label, false, enabled, Self::send(cx, event), window, cx)
     }
+}
+
+/// The Appearance card of the Rusty style, as the settings of Rusty Files: a line for each, its control at the right end.
+/// Each has its name, whether it can be changed, the control, and what stands before it.
+fn setting_rows(rows: [(&'static str, bool, AnyElement, Option<AnyElement>); 4]) -> Vec<Div> {
+    const TITLE: f32 = 15.;
+    const ROW: f32 = 26.;
+    let (left, right) = (x(8), x(8));
+    let lines = rows
+        .into_iter()
+        .enumerate()
+        .map(|(index, (name, enabled, control, before))| {
+            let color = if enabled { theme::text() } else { theme::disabled_text() };
+            let middle = (theme::dp(ROW) - theme::line_height()) / 2.;
+            div()
+                .absolute()
+                .top(theme::dp(TITLE + ROW * index as f32))
+                .left(px(1.))
+                .right(px(1.))
+                .h(theme::dp(ROW))
+                .border_t_1()
+                .border_color(theme::border())
+                .child(div().absolute().left(left).top(middle).child(text(name, color)))
+                .children(before.map(|before| div().absolute().right(x(121)).top(middle).child(before)))
+                .child(
+                    div()
+                        .absolute()
+                        .right(right)
+                        .top(theme::dp(2.5))
+                        .w(x(110))
+                        .child(control),
+                )
+        });
+    let card = group((2, 120, 250, 75), tr("Apparence", "Appearance"));
+    vec![
+        card,
+        place((2, 120, 250, 75), div().relative().size_full().children(lines)),
+    ]
 }
 
 /// `12,4 / 38,0 Mo  -  33 %`. Nothing before the first byte.
