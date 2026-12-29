@@ -22,3 +22,12 @@ The program spoke French and English, with both texts beside the widget. That do
 - A changed English text needs its line changed in six files.
 - The six translations were made with AI, with the words of `mstsc` as far as known. No native speaker has read them.
 - Only languages with Latin letters that read from left to right are there. Others need work on fonts and layout first.
+
+## Since then
+
+2026-12-29: Korean joins them, from a contributor (#75). It is the first language without Latin letters.
+
+- Nothing changed in the fonts: Windows and DirectWrite supply the Korean letters. The seven tabs of the main window were looked at on Windows 11 with `--demo`. The other windows were not, and neither was Linux, where the letters need a Korean font on the computer.
+- "Save As..." takes two lines in its button.
+- A changed English text now needs its line changed in seven files.
+- Languages read from right to left still need work on the layout first.

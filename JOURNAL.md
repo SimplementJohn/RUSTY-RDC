@@ -15,6 +15,13 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
   5. [ ] Étape 0.9 : quels serveurs répondent, Wake-on-LAN, recherche rapide
 - **À savoir** : peu de choses ont été essayées avec de vrais serveurs Windows. Voir « Status: early » dans le README.
 
+## 2026-12-29
+
+- Première contribution de l'extérieur : l'interface en coréen, [#75](https://github.com/SimplementJohn/RUSTY-RDC/pull/75), fusionnée. Neuf langues. Elle sera dans la prochaine version.
+- Essayé sur Windows 11 avec `--demo` : les sept onglets de la fenêtre principale s'affichent bien. Reste à faire : le bouton « Enregistrer sous » passe sur deux lignes.
+- Pas encore essayé en coréen : les autres fenêtres, et Linux à l'écran (les tests automatiques y passent).
+- Feuille de route fusionnée (#74).
+
 ## 2026-12-27
 
 - Règles de la liste de Rusty Files lues, écarts trouvés, mode module écrit : aspect de Rusty Files suivi en direct (HyperGlass compris), pas de mise à jour ni d'installation par le programme lui-même, `--uninstall` sans effet de bord. Voir `docs/decisions/0024`.

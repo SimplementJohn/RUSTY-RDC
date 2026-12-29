@@ -15,7 +15,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Steam%20Deck-3b3b3b)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 
-[What's new](#whats-new) · [Install](#install) · [Features](#features) · [Appearance](#appearance) · [Languages](#eight-languages) · [How it works](#how-it-works) · [Problems](#when-something-goes-wrong) · [Limitations](#limitations) · [Roadmap](ROADMAP.md)
+[What's new](#whats-new) · [Install](#install) · [Features](#features) · [Appearance](#appearance) · [Languages](#nine-languages) · [How it works](#how-it-works) · [Problems](#when-something-goes-wrong) · [Limitations](#limitations) · [Roadmap](ROADMAP.md)
 
 <a href="https://github.com/SimplementJohn/RUSTY-RDC/releases/latest"><img src="docs/images/hero.png" alt="The saved servers, a session with the Stats for nerds panel, and the HyperGlass sliders" width="900"></a><br>
 <sub>The saved servers with Mica, a session with the Stats for nerds panel, and the settings of HyperGlass. <i>RUSTY-RDC 0.19.0, Windows 11.</i></sub>
@@ -99,7 +99,7 @@ In the game mode everything is larger and a session fills the screen. `Steam` + 
 | **Remote PC** | Task Manager, lock, restart, shut down, 60 pictures a second |
 | **Stats** | [Ping, losses, throughput](#stats-for-nerds), in a panel or pinned to the screen |
 | **Appearance** | [Mica, HyperGlass or the look of `mstsc`](#appearance), light and dark |
-| **At home** | [Eight languages](#eight-languages), updates by itself |
+| **At home** | [Nine languages](#nine-languages), updates by itself |
 
 ### Your servers, one click away
 
@@ -313,11 +313,16 @@ Nothing is measured while the panel is closed and no chart is pinned. A computer
 
 The grey bar hangs from the top of the screen, with a curve on each side. Drag it along the edge, or onto another monitor: the session follows. The button beside the pin puts the running session on **all your monitors**, and back to one. Pulled down into a window, the session goes back to one monitor and takes the size of the window.
 
-### Eight languages
+### Nine languages
 
-RUSTY-RDC speaks the language of your Windows: **English, French, German, Spanish, Italian, Dutch, Polish or Brazilian Portuguese**, and English for any other. The GitHub tab changes it at once, without a restart.
+<p align="center">
+  <img src="docs/images/korean.png" alt="The Servers, Display and GitHub tabs in Korean"><br>
+  <sub>The Servers, Display and GitHub tabs in Korean, with made-up data. <i>Windows 11.</i></sub>
+</p>
 
-French and English use the words of `mstsc`. The six others were translated with AI and no native speaker has read them yet: corrections are welcome in [`crates/win/languages`](crates/win/languages), one line for each text.
+RUSTY-RDC speaks the language of your Windows: **English, French, German, Spanish, Italian, Dutch, Polish, Brazilian Portuguese or Korean**, and English for any other. The GitHub tab changes it at once, without a restart.
+
+French and English use the words of `mstsc`. German, Spanish, Italian, Dutch, Polish and Portuguese were translated with AI and no native speaker has read them yet. Korean comes from [a contributor](https://github.com/SimplementJohn/RUSTY-RDC/pull/75). Corrections are welcome in [`crates/win/languages`](crates/win/languages), one line for each text.
 
 ### And the rest
 

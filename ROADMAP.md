@@ -61,7 +61,7 @@ Released as an early version. The open boxes are written and wait for a check ag
 
 ## 0.8: in your language
 
-- [x] Eight languages, following Windows or chosen in the GitHub tab
+- [x] Nine languages, following Windows or chosen in the GitHub tab
 - [x] A progress bar for updates
 - [x] "Save As" proposes one file with every server
 
