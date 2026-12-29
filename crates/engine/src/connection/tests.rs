@@ -32,6 +32,7 @@ fn request() -> Request {
         public: false,
         restricted_admin: false,
         remote_guard: false,
+        udp: true,
     }
 }
 
@@ -273,4 +274,37 @@ fn guarded_modes_reach_the_library() {
     request.admin = true;
     let config = built(&request);
     assert!(config.restricted_admin() && config.administrative_session());
+}
+
+#[test]
+fn udp_is_offered_only_when_asked_and_without_a_gateway() {
+    let mut request = request();
+    assert!(built(&request).udp_transport_enabled());
+    request.udp = false;
+    assert!(!built(&request).udp_transport_enabled());
+    request.udp = true;
+    request.settings.gateway = Gateway {
+        usage: GatewayUsage::Use { bypass_local: false },
+        host: "gw.example".into(),
+        logon: GatewayLogon::AskPassword,
+        share_credentials: true,
+    };
+    assert!(!built(&request).udp_transport_enabled());
+}
+
+#[test]
+fn only_old_leftovers_of_the_picture_cache_go() {
+    let folder = tempfile::tempdir().unwrap();
+    let cache = folder.path().join("bitmap-cache.bin");
+    let (left_over, other) = (
+        folder.path().join("bitmap-cache.bin.12-0.tmp"),
+        folder.path().join("other.tmp"),
+    );
+    for file in [&cache, &left_over, &other] {
+        std::fs::write(file, "x").unwrap();
+    }
+    super::clean_beside(&cache, Duration::from_secs(60));
+    assert!(left_over.exists(), "another session may be writing it");
+    super::clean_beside(&cache, Duration::ZERO);
+    assert!(!left_over.exists() && cache.exists() && other.exists());
 }

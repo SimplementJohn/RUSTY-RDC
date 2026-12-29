@@ -1,0 +1,160 @@
+# Prepares the request that puts a new release in the add-on list of Rusty Files: our entry on a branch of our fork, checked,
+# and an issue here with the link of the filled-in request. A person sends it, for two reasons: their rules ask what was
+# tried by hand, and a token that opens requests there could also write to this repository, thus publish an update.
+# build.yml starts it after a release. By hand: Actions > Rusty Files > Run workflow, with the tag.
+name: Rusty Files
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release, such as v0.20.0
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  entry:
+    name: Entry
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the zips and check where they come from
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir zips --pattern '*-addon-*.zip' --pattern SHA256SUMS
+          cd zips
+          sha256sum --check --ignore-missing --strict SHA256SUMS
+          for file in *.zip; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-ref "refs/tags/$TAG" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build.yml"
+          done
+
+      - name: Change our entry
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --retry 5 -fsSL -o addons.json https://raw.githubusercontent.com/gelenmedya/rustyfiles/main/addons.json
+          python3 .github/scripts/rusty_files.py entry addons.json "$TAG" zips
+          python3 .github/scripts/rusty_files.py urls addons.json | while read -r url; do
+            curl --proto '=https' --retry 5 -fsSL -o /dev/null "$url"
+            echo "answers: $url"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: entry
+          path: |
+            addons.json
+            zips/*.zip
+          if-no-files-found: error
+
+  # Runs code of another project, so it has no secret and no permission.
+  try:
+    name: Try
+    needs: entry
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: gelenmedya/rustyfiles
+          path: rustyfiles
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: entry
+          path: entry
+
+      # Read from the file: on Windows the program has no --version, it would open a window and wait.
+      - name: The program has the version of the tag
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item entry/zips/*-x64.zip) program
+          $version = (Get-Item program/rusty-rdc.exe).VersionInfo.ProductVersion
+          if ("v$version" -ne $env:TAG) { throw "the program is $version" }
+          "RUSTY-RDC $version"
+
+      - name: Their tests of the list
+        run: |
+          set -euo pipefail
+          cp entry/addons.json rustyfiles/addons.json
+          rustup toolchain install stable --profile minimal --no-self-update
+          cd rustyfiles
+          cargo +stable test -p rf-app --lib addons
+
+  prepare:
+    name: Prepare the request
+    needs: try
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # RUSTY_FILES_FORK_KEY lives in this environment, which only main may use. It writes to our fork of rustyfiles, nowhere else.
+    environment: rusty-files
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # With its history: a push from a shallow copy can be refused.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SimplementJohn/rustyfiles
+          ssh-key: ${{ secrets.RUSTY_FILES_FORK_KEY }}
+          path: fork
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: entry
+          path: entry
+
+      - name: Push the branch to our fork
+        run: |
+          set -euo pipefail
+          # On the list of now: it may have changed since the first job.
+          git -C fork fetch -q https://github.com/gelenmedya/rustyfiles main
+          git -C fork switch -q -C "rusty-rdc-${TAG#v}" FETCH_HEAD
+          python3 .github/scripts/rusty_files.py entry fork/addons.json "$TAG" entry/zips
+          cd fork
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qam "RUSTY-RDC in the add-on list is ${TAG#v}"
+          git show --stat
+          git push -f origin HEAD
+
+      - name: Tell the maintainer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/rusty_files.py request "$TAG" "$BUILD" > issue.md
+          title="Rusty Files : envoyer la ${TAG#v}"
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title \
+            | jq -r --arg title "$title" 'map(select(.title == $title))[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file issue.md
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file issue.md --assignee "$GITHUB_REPOSITORY_OWNER"
+          fi

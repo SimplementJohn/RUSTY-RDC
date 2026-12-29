@@ -37,7 +37,7 @@ impl Launcher {
                 label(tr("Nom d’utilisateur\u{a0}:", "User name:"), enabled, window, cx),
             ))
             .child(place(
-                if_french((60, 0, 132, 13), (47, 0, 145, 13)),
+                if_long((60, 0, 132, 13), (47, 0, 145, 13)),
                 self.username.clone(),
             ))
             .child(place((0, 20, 196, 24), self.sign_in_hint(window, cx)))
@@ -101,7 +101,7 @@ impl Launcher {
     }
 }
 
-/// Some French controls are elsewhere, to leave room for longer texts.
-pub fn if_french<T>(french: T, english: T) -> T {
-    if ui_kit::i18n::is_french() { french } else { english }
+/// Some controls are elsewhere than in English, to leave room for longer texts.
+pub fn if_long<T>(long: T, english: T) -> T {
+    if ui_kit::i18n::is_long() { long } else { english }
 }

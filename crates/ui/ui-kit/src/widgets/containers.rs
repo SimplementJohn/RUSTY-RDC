@@ -15,37 +15,48 @@ use crate::{
 /// The title breaks the top border, as in a Win32 group box. The content starts at the top left corner of the box,
 /// title included: it must leave room for it.
 pub fn group_box(title: &str, content: impl IntoElement) -> AnyElement {
-    if theme::is_modern() {
+    if theme::is_rusty() {
         return card(title, content);
     }
+    let line = || div().mt(theme::dp(6.)).h(px(1.)).bg(theme::border());
     div()
         .relative()
         .size_full()
         .child(
             div()
                 .absolute()
-                .top(theme::dp(6.))
+                .top(theme::dp(6.) + px(1.))
                 .left_0()
                 .right_0()
                 // Windows draws the box one pixel short of its control.
                 .bottom(theme::dp(1.))
                 .border_1()
+                .border_t_0()
                 .border_color(theme::border()),
         )
+        // The page can be translucent: the title stands in a gap of the border, not over it.
         .child(
             div()
                 .absolute()
                 .top_0()
-                .left(theme::dp(7.))
-                .px(theme::dp(2.))
-                .bg(theme::page())
-                .child(Paragraph::new(title.to_owned(), theme::text())),
+                .left_0()
+                .right_0()
+                .flex()
+                .items_start()
+                .child(line().flex_none().w(theme::dp(7.)))
+                .child(
+                    div()
+                        .flex_none()
+                        .px(theme::dp(2.))
+                        .child(Paragraph::new(title.to_owned(), theme::text())),
+                )
+                .child(line().flex_1()),
         )
         .child(content)
         .into_any_element()
 }
 
-/// The group box of the modern style, with the same place for its content.
+/// The group box of the Rusty style, with the same place for its content.
 fn card(title: &str, content: impl IntoElement) -> AnyElement {
     div()
         .relative()
@@ -67,17 +78,20 @@ fn card(title: &str, content: impl IntoElement) -> AnyElement {
                 .absolute()
                 .top(theme::dp(1.))
                 .left(theme::dp(10.))
-                .child(Paragraph::new(title.to_owned(), theme::disabled_text())),
+                .child(Paragraph::new(title.to_owned(), theme::text())),
         )
         .child(content)
         .into_any_element()
 }
 
-/// The tab strip and the page under it. Ctrl+Tab and Left/Right switch.
+/// The tab strip and the page under it. Ctrl+Tab and Left/Right switch. The titles come closer to each other when they
+/// do not fit in `width`.
+#[expect(clippy::too_many_arguments)]
 pub fn tabs(
     id: impl Into<ElementId>,
     titles: Vec<SharedString>,
     selected: usize,
+    width: Pixels,
     page: impl IntoElement,
     on_change: Handler<usize>,
     window: &mut Window,
@@ -96,9 +110,14 @@ pub fn tabs(
     };
     keys::register(&focus, Role::Tabs(switch), None, window, cx);
 
-    if theme::is_modern() {
-        return modern_tabs(id, &titles, selected, page, on_change, (focus, ring), window);
+    let text: Pixels = titles.iter().map(|title| Line::new(title, window).width()).sum();
+    let around = |wanted: Pixels| wanted.min((width - text) / count as f32).max(px(0.));
+    if theme::is_rusty() {
+        let around = around(px(16.));
+        return rusty_tabs(id, &titles, (selected, around), page, on_change, (focus, ring), window);
     }
+    // The strip begins two pixels from the edge, and the last tab ends there.
+    let around = around(theme::dp(12.));
 
     // Windows places the tabs side by side, from the third pixel, and leaves six pixels around the titles.
     let last = titles.len().saturating_sub(1);
@@ -106,7 +125,7 @@ pub fn tabs(
     let mut tabs = Vec::with_capacity(titles.len());
     let mut selected_tab = None;
     for (index, title) in titles.iter().enumerate() {
-        let width = Line::new(title, window).width() + theme::dp(12.);
+        let width = Line::new(title, window).width() + around;
         let title = Paragraph::new(title.clone(), theme::text());
         let tab = div().absolute().border_t_1().border_r_1().border_color(edge);
         if index == selected {
@@ -118,7 +137,11 @@ pub fn tabs(
                 .h(theme::dp(21.))
                 .border_l_1()
                 .bg(theme::page());
-            let title = div().absolute().top(theme::dp(2.)).left(theme::dp(7.)).child(title);
+            let title = div()
+                .absolute()
+                .top(theme::dp(2.))
+                .left(around / 2. + theme::dp(1.))
+                .child(title);
             let ring = ring.then(|| div().absolute().inset(theme::dp(2.)).child(focus_rectangle()));
             selected_tab = Some(tab.child(title).children(ring));
         } else {
@@ -137,10 +160,17 @@ pub fn tabs(
                         div()
                             .absolute()
                             .top(theme::dp(2.))
-                            .left(theme::dp(6. - first_edge))
+                            .left(around / 2. - theme::dp(first_edge))
                             .child(title),
                     )
-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| on_change(index, window, cx)),
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        let before = window.focused(cx);
+                        on_change(index, window, cx);
+                        // The page took the focus: the strip must not take it back.
+                        if window.focused(cx) != before {
+                            window.prevent_default();
+                        }
+                    }),
             );
         }
         left += width;
@@ -183,10 +213,10 @@ pub fn tabs(
         .into_any_element()
 }
 
-fn modern_tabs(
+fn rusty_tabs(
     id: ElementId,
     titles: &[SharedString],
-    selected: usize,
+    (selected, around): (usize, Pixels),
     page: impl IntoElement,
     on_change: Handler<usize>,
     (focus, ring): (FocusHandle, bool),
@@ -202,7 +232,7 @@ fn modern_tabs(
         let bar = div()
             .absolute()
             .bottom_0()
-            .left(px(8.) + (width - px(18.)) / 2.)
+            .left((width + around - px(18.)) / 2.)
             .w(px(18.))
             .h(px(3.))
             .rounded_full()
@@ -211,16 +241,23 @@ fn modern_tabs(
             .id((id.clone(), index.to_string()))
             .relative()
             .flex_none()
-            .w(width + px(16.))
+            .w(width + around)
             .h(theme::dp(20.))
             .pt(px(3.))
-            .px(px(8.))
+            .px(around / 2.)
             .rounded(theme::radius(0.))
             .hover(|style| style.bg(theme::row_hover()))
             .child(Paragraph::new(title.clone(), color))
             .children(on.then_some(bar))
             .children((on && ring).then(focus_rectangle))
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| on_change(index, window, cx))
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                let before = window.focused(cx);
+                on_change(index, window, cx);
+                // The page took the focus: the strip must not take it back.
+                if window.focused(cx) != before {
+                    window.prevent_default();
+                }
+            })
     });
     let strip = div()
         .track_focus(&focus)

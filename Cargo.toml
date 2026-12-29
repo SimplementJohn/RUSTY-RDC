@@ -4,24 +4,32 @@ members = [
     "crates/credentials",
     "crates/engine",
     "crates/rdpfile",
+    "crates/ssh",
     "crates/test-server",
     "crates/updater",
     "crates/win",
     "crates/ui/*",
 ]
+# Changed copies of libraries: see their CHANGES-RUSTY-RDC.md.
+exclude = ["vendor"]
 resolver = "2"
 
 [workspace.package]
 edition = "2024"
-version = "0.1.0"
+version = "0.19.0"
 license = "MIT"
 publish = false
 
 [workspace.dependencies]
+alacritty_terminal = "0.26"
 anyhow = "1"
+ashpd = { version = "0.13", default-features = false }
+async-io = "2"
 async-trait = "0.1"
 aws-lc-rs = "1"
 base64 = "0.22"
+futures-lite = "2"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 gpui-kit = "=1.1.0"
 image = { version = "0.25", default-features = false }
 ironrdp = { version = "=0.19.0", features = ["input", "pdu"] }
@@ -35,18 +43,40 @@ ironrdp-client = { version = "=0.3.0", features = [
     "rustls",
     "smartcard",
     "sound",
+    "udp",
     "video",
     "webauthn",
 ] }
 ironrdp-cliprdr-native = "=0.10.0"
+ironrdp-core = "0.3"
+ironrdp-dvc = "=0.11.0"
+ironrdp-pdu = "0.12"
+ironrdp-svc = "0.11"
 ironrdp-error = "=0.2.1"
 ironrdp-propertyset = "=0.1.1"
 ironrdp-rdpdr-native = "=0.10.0"
 ironrdp-tls = "=0.3.2"
+libc = "0.2"
 log = "0.4"
+oo7 = { version = "0.7", default-features = false, features = ["async-std", "native_crypto"] }
 raw-window-handle = "0.6"
 rcgen = "0.14"
+# HyperGlass, on its own. Not on crates.io: `deny.toml` allows this one repository.
+rf-glass = { git = "https://github.com/gelenmedya/rustyfiles", rev = "1f93f89c5ddbbc358b33ee79b96e6f41c79eb5be" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "system-proxy"] }
+russh = { version = "0.67.1", default-features = false, features = [
+    "aws-lc-rs",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "flate2",
+    "kex-dh",
+    "kex-ecdh",
+    "kex-mlkem",
+    "key-ecdsa",
+    "key-encryption",
+    "key-rsa",
+] }
+russh-sftp = { version = "4", features = ["raw-string"] }
 rustls = { version = "0.23", default-features = false }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
@@ -54,26 +84,35 @@ serde_json = "1"
 sha2 = "0.11"
 smallvec = "1"
 tempfile = "3"
+roxmltree = "0.21"
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "io-util", "sync"] }
+tokio = { version = "1", features = ["fs", "rt-multi-thread", "macros", "net", "time", "io-util", "sync"] }
 unicode-segmentation = "1"
 windows = { version = "0.62", features = [
+    "Wdk_Foundation",
+    "Wdk_System_SystemServices",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_WNet",
+    "Win32_Networking_WinSock",
     "Win32_Security_Credentials",
     "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
+    "Win32_System_DataExchange",
     "Win32_System_Diagnostics_Debug",
+    "Win32_System_IO",
+    "Win32_System_Kernel",
     "Win32_System_LibraryLoader",
     "Win32_System_Ole",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_System_WindowsProgramming",
+    "Win32_UI_Accessibility",
     "Win32_UI_Controls",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
@@ -82,6 +121,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 x509-cert = "0.3"
+x11rb = "0.13"
 zeroize = "1"
 
 credentials = { path = "crates/credentials" }
@@ -90,10 +130,19 @@ engine = { path = "crates/engine" }
 launcher = { path = "crates/ui/launcher" }
 rdpfile = { path = "crates/rdpfile" }
 session = { path = "crates/ui/session" }
+ssh = { path = "crates/ssh" }
+terminal = { path = "crates/ui/terminal" }
 test-server = { path = "crates/test-server" }
 ui-kit = { path = "crates/ui/ui-kit" }
+dock = { path = "crates/ui/dock" }
+split = { path = "crates/ui/split" }
 updater = { path = "crates/updater" }
 win = { path = "crates/win" }
+
+[patch.crates-io]
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
+ironrdp-dvc = { path = "vendor/ironrdp-dvc" }
+zbus = { path = "vendor/zbus" }
 
 [workspace.lints.clippy]
 todo = "warn"

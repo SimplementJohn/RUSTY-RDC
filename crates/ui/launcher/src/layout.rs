@@ -27,11 +27,11 @@ pub fn place((left, top, width, height): (i32, i32, i32, i32), child: impl IntoE
 #[cfg(test)]
 mod tests {
     use super::{x, y};
-    use gpui_kit::px;
+    use ui_kit::theme::dp;
 
     /// `MulDiv`, which Windows uses here, rounds halves up.
     #[test]
     fn rounds_as_windows() {
-        assert_eq!((x(43), x(2), y(4), y(51)), (px(65.), px(3.), px(7.), px(83.)));
+        assert_eq!((x(43), x(2), y(4), y(51)), (dp(65.), dp(3.), dp(7.), dp(83.)));
     }
 }

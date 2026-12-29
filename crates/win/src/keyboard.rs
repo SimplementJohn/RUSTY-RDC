@@ -20,8 +20,8 @@ use windows::{
         System::Threading::GetCurrentThreadId,
         UI::{
             Input::KeyboardAndMouse::{
-                GetKeyState, GetKeyboardLayout, GetKeyboardLayoutNameW, VIRTUAL_KEY, VK_CAPITAL, VK_CONTROL, VK_MENU,
-                VK_NUMLOCK, VK_SCROLL,
+                GetAsyncKeyState, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutNameW, VIRTUAL_KEY, VK_CAPITAL,
+                VK_CONTROL, VK_MENU, VK_NUMLOCK, VK_SCROLL,
             },
             WindowsAndMessaging::{
                 CallNextHookEx, GUI_INMENUMODE, GUI_INMOVESIZE, GUI_POPUPMENUMODE, GUI_SYSTEMMENUMODE, GUITHREADINFO,
@@ -38,25 +38,7 @@ use windows::{
 use decode::Stroke;
 use system_hook::{Queue, SystemHook};
 
-/// A key as RDP sends it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Key {
-    /// Set 1 scan code, without the E0/E1 prefix.
-    pub scancode: u8,
-    /// E0 prefix.
-    pub extended: bool,
-    /// E1 prefix. Pause comes as two keys, as RDP wants it: 1D with this prefix, then 45 without.
-    pub extended1: bool,
-    pub pressed: bool,
-}
-
-/// What the callback does with a key.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verdict {
-    /// Sent to the session; local Windows must not see it.
-    Consumed,
-    PassThrough,
-}
+pub use crate::key::{Key, Verdict};
 
 /// Captures while alive. Create and drop it on the window's thread.
 pub struct Capture {
@@ -267,6 +249,12 @@ pub fn lock_keys() -> (bool, bool, bool) {
     // SAFETY: plain query. The low bit is the light.
     let is_on = |key: VIRTUAL_KEY| unsafe { GetKeyState(key.0.into()) & 1 != 0 };
     (is_on(VK_SCROLL), is_on(VK_NUMLOCK), is_on(VK_CAPITAL))
+}
+
+/// Whether a virtual key is held now, whichever window got it.
+pub fn is_held(key: u16) -> bool {
+    // SAFETY: plain query. The high bit is the key.
+    unsafe { GetAsyncKeyState(key.into()) < 0 }
 }
 
 /// The active keyboard layout identifier, as RDP announces it (0x040C for French).

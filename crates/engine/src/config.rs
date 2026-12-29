@@ -56,6 +56,8 @@ pub struct Request {
     pub public: bool,
     pub restricted_admin: bool,
     pub remote_guard: bool,
+    /// Offers UDP beside TCP, as mstsc does. Only without a gateway, and the session goes on over TCP where it fails.
+    pub udp: bool,
 }
 
 #[derive(Debug, thiserror::Error)]

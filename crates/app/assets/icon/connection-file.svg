@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The icon of a saved connection. Drawing "monitor" after Lucide, https://lucide.dev, ISC license: see NOTICE.
+       connection-file.ico is made from this file. -->
+  <defs>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#35302d" />
+      <stop offset="1" stop-color="#0d0c0c" />
+    </linearGradient>
+    <linearGradient id="fire" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb347" />
+      <stop offset="1" stop-color="#ff6a00" />
+    </linearGradient>
+  </defs>
+  <path d="M60 10h92l64 64v148a24 24 0 0 1-24 24H64a24 24 0 0 1-24-24V34a24 24 0 0 1 24-24z" fill="url(#page)" stroke="url(#fire)" stroke-width="9" stroke-linejoin="round" />
+  <path d="M150 12v44a20 20 0 0 0 20 20h44z" fill="url(#fire)" />
+  <g fill="none" stroke="url(#fire)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="74" y="104" width="108" height="74" rx="10" fill="#ff7a00" fill-opacity="0.16" />
+    <path d="M128 180v28M100 210h56" />
+  </g>
+</svg>

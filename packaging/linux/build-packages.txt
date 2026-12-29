@@ -1,0 +1,13 @@
+build-essential
+clang
+cmake
+curl
+dpkg-dev
+libasound2-dev
+libxcb1-dev
+libxkbcommon-dev
+libxkbcommon-x11-dev
+nasm
+pkg-config
+squashfs-tools
+zlib1g-dev

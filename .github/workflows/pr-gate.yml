@@ -1,10 +1,11 @@
 # Checks that a pull request is ready for review (CONTRIBUTING.md, "When a PR is ready for review").
-# pull_request_target so it also runs on forks of first-time contributors without approval.
+# Not pull_request_target: GitHub blocks it on public repositories by default, because it gives a token that can write to
+# code from anyone. With a fork the token is read-only, and the result is on the page of the check.
 # It checks out the default branch only and reads the PR as data through the API: never check out or run PR code here.
 name: PR gate
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
 
 permissions:

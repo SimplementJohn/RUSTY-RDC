@@ -9,7 +9,8 @@ use crate::devices::Clipboard;
 use crate::input::Input;
 use crate::link::Link;
 use crate::route::Route;
-use crate::worker::{Shared, Size, Worker};
+use crate::stats::{Measures, Target};
+use crate::worker::{self, Shared, Worker};
 use crate::{Desktop, Framebuffer, Request, RequestError};
 
 /// Awaitable from any executor.
@@ -109,31 +110,32 @@ pub enum MouseButton {
     Forward,
 }
 
-/// A running session. Create and drop it on the UI thread: clipboard redirection owns a hidden window there.
-/// Dropping it disconnects.
+/// A running session. Dropping it disconnects.
 pub struct Session {
     shared: Arc<Shared>,
     link: Arc<Link>,
-    /// Kept for its hidden window.
+    target: Target,
+    /// Ends with the session.
     _clipboard: Option<Clipboard>,
 }
 
 impl Session {
     /// Validates the request and returns at once; the connection goes on in background threads.
-    pub fn start(request: Request) -> Result<(Self, Events), RequestError> {
+    pub fn start(mut request: Request) -> Result<(Self, Events), RequestError> {
         // Fails when a provider is installed already, which is as good.
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
         connection::check_supported(&request)?;
         let route = Route::new(&request)?;
         let link = Arc::new(Link::new());
-        let clipboard = if request.settings.clipboard {
-            Clipboard::open(link.clone())
+        let (clipboard, clipboards) = if request.settings.clipboard {
+            Clipboard::open(link.clone(), worker::MAX_CLIENTS)
                 .inspect_err(|error| log::warn!("the clipboard is not redirected: {error:#}"))
                 .ok()
         } else {
             None
-        };
+        }
+        .unzip();
 
         let (events, receiver) = mpsc::unbounded_channel();
         let trust = Arc::new(Trust::new(
@@ -142,20 +144,35 @@ impl Session {
             events.clone(),
             link.clone(),
         ));
-        let config = connection::config(&request, &route, clipboard.is_some(), {
+        let config = |request: &Request| {
             let trust = trust.clone();
-            Arc::new(move |der, endpoint, reason| trust.decide(der, endpoint, reason))
-        })?;
+            connection::config(
+                request,
+                &route,
+                clipboard.is_some(),
+                Arc::new(move |der, endpoint, reason| trust.decide(der, endpoint, reason)),
+            )
+        };
+        let first = config(&request)?;
+        let reconnects = connection::reconnects(&request);
+        let without_udp = if first.udp_transport_enabled() && reconnects.is_some() {
+            request.udp = false;
+            Some(config(&request)?)
+        } else {
+            None
+        };
         let shared = Arc::new(Shared::default());
+        let target = route.target();
         Worker {
-            config,
-            reconnects: connection::reconnects(&request),
-            first_size: match request.desktop {
-                Desktop::Single { width, height, scale } => Some(valid(width, height, scale)),
-                Desktop::Monitors(_) => None,
+            config: first,
+            without_udp,
+            reconnects,
+            first_desktop: match request.desktop {
+                Desktop::Single { width, height, scale } => valid(width, height, scale),
+                monitors @ Desktop::Monitors(_) => monitors,
             },
             settings: request.settings,
-            clipboards: clipboard.iter().flat_map(|c| [c.backend(), c.backend()]).collect(),
+            clipboards: clipboards.unwrap_or_default(),
             shared: shared.clone(),
             link: link.clone(),
             trust,
@@ -166,6 +183,7 @@ impl Session {
         let session = Self {
             shared,
             link,
+            target,
             _clipboard: clipboard,
         };
         Ok((session, receiver))
@@ -178,6 +196,12 @@ impl Session {
     /// Call before reading the framebuffer, so that later changes send [`Event::Frame`] again.
     pub fn take_frame_signal(&self) {
         self.shared.frame_sent.store(false, Ordering::SeqCst);
+        self.shared.counters.drawn();
+    }
+
+    /// Pings the server and reads the counters of the connection, once a second, until the result is dropped.
+    pub fn measure(&self) -> Measures {
+        Measures::start(self.target.clone(), self.shared.counters.clone())
     }
 
     pub fn key(&self, scancode: u8, extended: bool, extended1: bool, pressed: bool) {
@@ -187,6 +211,16 @@ impl Session {
 
     pub fn ctrl_alt_del(&self) {
         self.shared.input(Input::ctrl_alt_del);
+    }
+
+    /// Presses these keys together. Each is `(extended, scancode)`.
+    pub fn chord(&self, keys: &[(bool, u8)]) {
+        self.shared.input(|input| input.chord(keys));
+    }
+
+    /// Types a text. Returns whether it was sent: never a part of it.
+    pub fn text(&self, text: &str) -> bool {
+        self.shared.input(|input| input.text(text))
     }
 
     /// Releases every key and button held, when the window loses the focus.
@@ -213,7 +247,17 @@ impl Session {
 
     /// Debounced here: call it on every window size change.
     pub fn resize(&self, width: u16, height: u16, scale: u32) {
-        self.shared.wanted_size.send_replace(Some(valid(width, height, scale)));
+        self.shared.wanted.send_replace(Some(valid(width, height, scale)));
+    }
+
+    /// The user chose other monitors. A server that cannot change its desktop is connected to again.
+    pub fn set_desktop(&self, desktop: Desktop) {
+        let desktop = match desktop {
+            Desktop::Single { width, height, scale } => valid(width, height, scale),
+            monitors @ Desktop::Monitors(_) => monitors,
+        };
+        self.shared.insist.store(true, Ordering::SeqCst);
+        self.shared.wanted.send_replace(Some(desktop));
     }
 
     pub fn disconnect(&self) {
@@ -221,9 +265,13 @@ impl Session {
     }
 }
 
-fn valid(width: u16, height: u16, scale: u32) -> Size {
+fn valid(width: u16, height: u16, scale: u32) -> Desktop {
     let (width, height) = connection::valid_size(width.into(), height.into());
-    (width, height, connection::valid_scale(scale))
+    Desktop::Single {
+        width,
+        height,
+        scale: connection::valid_scale(scale),
+    }
 }
 
 impl Drop for Session {

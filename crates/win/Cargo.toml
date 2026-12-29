@@ -11,7 +11,24 @@ doctest = false
 [dependencies]
 log.workspace = true
 raw-window-handle.workspace = true
+tokio.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rf-glass.workspace = true
 windows.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { workspace = true, features = ["async-io", "file_chooser"] }
+libc.workspace = true
+x11rb = { workspace = true, features = ["randr", "render", "resource_manager", "screensaver", "shape", "xinput", "xkb"] }
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+futures-lite.workspace = true
+# The copy in `vendor`, with a peer instead of a bus.
+zbus = { version = "5.19", features = ["p2p"] }

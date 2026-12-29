@@ -1,0 +1,538 @@
+&Add...	추가(&A)...
+&Automatically detect RD Gateway server settings	RD 게이트웨이 서버 설정 자동 검색(&A)
+&Bypass RD Gateway server for local addresses	로컬 주소에는 RD 게이트웨이 서버 사용 안 함(&B)
+&Computer:	컴퓨터(&C):
+&Copy	복사(&C)
+&Copy fingerprint	지문 복사(&C)
+&Desktop composition	바탕 화면 구성(&D)
+&Do not record	녹음하지 않음(&D)
+&Done	완료(&D)
+&Don’t ask me again for connections to this computer	이 컴퓨터에 연결할 때 다시 묻지 않음(&D)
+&Download...	다운로드(&D)...
+&Font smoothing	글꼴 부드럽게(&F)
+&Group name:	그룹 이름(&G):
+&Help	도움말(&H)
+&Install...	설치(&I)...
+&Logon method:	로그온 방법(&L):
+&Menu and window animation	메뉴 및 창 애니메이션(&M)
+&More settings...	추가 설정(&M)...
+&More...	자세히(&M)...
+&Name:	이름(&N):
+&No	아니요(&N)
+&Passphrase of the key:	키 암호(&P):
+&Password:	암호(&P):
+&Picture...	그림(&P)...
+&Play on this computer	이 컴퓨터에서 재생(&P)
+&Ports	포트(&P)
+&Remember me	내 정보 기억(&R)
+&Remember this user	이 사용자 기억(&R)
+&Reset to defaults	기본값으로 재설정(&R)
+&Restart now	지금 다시 시작(&R)
+&Save	저장(&S)
+&Save the password in Windows	Windows에 암호 저장(&S)
+&Save the password in the keyring	키링에 암호 저장(&S)
+&Search, or name of a computer:	검색 또는 컴퓨터 이름(&S):
+&Server name:	서버 이름(&S):
+&Settings...	설정(&S)...
+&Show window contents while dragging	끌 때 창 내용 표시(&S)
+&Smart cards or Windows Hello for Business	스마트 카드 또는 비즈니스용 Windows Hello(&S)
+&Start when the file opens	파일을 열 때 시작(&S)
+&Tags, with commas between:	쉼표로 구분한 태그(&T):
+&Use all my monitors for the remote session	원격 세션에 내 모든 모니터 사용(&U)
+&Use these RD Gateway server settings:	다음 RD 게이트웨이 서버 설정 사용(&U):
+&User name:	사용자 이름(&U):
+&Visual styles	시각적 스타일(&V)
+&WebAuthn (Windows Hello or security keys)	WebAuthn(Windows Hello 또는 보안 키)(&W)
+&Yes	예(&Y)
+, primary	, 기본
+/s	/s
+A Remote Desktop client written in Rust	Rust로 작성된 원격 데스크톱 클라이언트
+A double-click on an .rdp file opens another program for now. The .rrdp files open with RUSTY-RDC already.\n\nDo you want the .rdp files to open with it too?	현재 .rdp 파일을 두 번 클릭하면 다른 프로그램이 열립니다. .rrdp 파일은 이미 RUSTY-RDC로 열립니다.\n\n.rdp 파일도 이 프로그램으로 여시겠습니까?
+A double-click on an .rdp file opens another program for now. You can choose RUSTY-RDC instead. The .rrdp files open with it already.\n\nIn the page of Windows that opens:\n1. Click .rdp.\n2. Choose RUSTY-RDC, then “Set default”.\n\nOpen that page?	현재 .rdp 파일을 두 번 클릭하면 다른 프로그램이 열립니다. 대신 RUSTY-RDC를 선택할 수 있습니다. .rrdp 파일은 이미 이 프로그램으로 열립니다.\n\n열리는 Windows 페이지에서:\n1. .rdp를 클릭합니다.\n2. RUSTY-RDC를 선택한 다음 “기본값 설정”을 클릭합니다.\n\n해당 페이지를 여시겠습니까?
+A double-click opens them all in the dock. RUSTY-RDC only.	두 번 클릭하면 도크에서 모두 열립니다. RUSTY-RDC 전용입니다.
+A free Remote Desktop client written in Rust. Independent project, not affiliated with Microsoft.	Rust로 작성된 무료 원격 데스크톱 클라이언트입니다. Microsoft와 관련 없는 독립 프로젝트입니다.
+A group holds 30 computers at most.	그룹에는 최대 30대의 컴퓨터를 추가할 수 있습니다.
+About	정보
+Access requested to this computer:	이 컴퓨터에 대한 액세스 요청:
+Accounting	회계
+Acrylic	아크릴
+Add a server...	서버 추가...
+Add to favourites	즐겨찾기에 추가
+Added to this file	이 파일에 추가됨
+Advanced	고급
+All	모두
+All files (*.*)	모든 파일 (*.*)
+Allow 60 pictures a second on “{}”, instead of 30?\n\nA setting of that computer changes (DWMFRAMEINTERVAL), for all its sessions. Windows asks there for administrator rights: accept in the session. Then restart it.	“{}”의 초당 화면 수를 30에서 60으로 늘리시겠습니까?\n\n해당 컴퓨터의 모든 세션에 대한 설정(DWMFRAMEINTERVAL)이 변경됩니다. Windows에서 관리자 권한을 요청하면 세션에서 승인하세요. 그런 다음 다시 시작하세요.
+Allow UDP beside TCP	TCP와 함께 UDP 허용
+Allow me to select later	나중에 선택
+Allow the following:	다음 항목 허용:
+Also keeps the name, the colour, the logo and the tags. Not the note.	이름, 색상, 로고 및 태그도 유지합니다. 메모는 제외됩니다.
+Also opens with Remote Desktop Connection of Windows.	Windows의 원격 데스크톱 연결에서도 열 수 있습니다.
+Always &ask for credentials	항상 자격 증명 요청(&A)
+Appearance	모양
+Apply Windows &key combinations:	Windows 키 조합 적용(&K):
+Ask for password (NTLM)	암호 요청(NTLM)
+B	B
+Backup at 10 pm	오후 10시에 백업
+Because of a protocol error, this session will be disconnected. Please try connecting to the remote computer again.	프로토콜 오류로 이 세션의 연결이 끊어집니다. 원격 컴퓨터에 다시 연결해 보세요.
+Bro&wse...	찾아보기(&W)...
+C&lipboard	클립보드(&L)
+Color saturation:	색상 채도:
+C&onnect	연결(&O)
+Can shorten the hitches when packets get lost (Wi-Fi, VPN). Untick it if the connection is unstable. Counts from the next connection on.	패킷 손실 시(Wi-Fi, VPN) 끊김을 줄일 수 있습니다. 연결이 불안정하면 선택을 해제하세요. 다음 연결부터 적용됩니다.
+Cancel	취소
+Certificate	인증서
+Certificate errors	인증서 오류
+Check &now	지금 확인(&N)
+Checking for updates...	업데이트 확인 중...
+Choose a picture	그림 선택
+Choose a private key	개인 키 선택
+Choose the &color depth of the remote session.	원격 세션의 색 농도를 선택하세요(&C).
+Choose the &size of your remote desktop. Drag the slider all the way to the right to use the full screen.	원격 데스크톱의 크기를 선택하세요(&S). 전체 화면을 사용하려면 슬라이더를 오른쪽 끝으로 끄세요.
+Choose the devices and resources on this computer that you want to use in your remote session.	원격 세션에서 사용할 이 컴퓨터의 장치와 리소스를 선택하세요.
+Choose the devices and resources that you want to use in your remote session.	원격 세션에서 사용할 장치와 리소스를 선택하세요.
+Choose your connection speed to optimize &performance.	성능을 최적화할 연결 속도를 선택하세요(&P).
+Click for the stats ({}).	클릭하면 통계를 표시합니다({}).
+Close	닫기
+Close the file	파일 닫기
+Closed: click to connect	연결 끊김: 클릭하여 연결
+Co&nnect	연결(&N)
+Colors	색상
+Compare the fingerprint with the one its administrator gives. If you answer Yes, it is remembered, and you will be warned if it changes.	관리자가 알려 준 지문과 비교하세요. 예를 선택하면 지문이 저장되며 변경 시 경고합니다.
+Configure remote audio settings.	원격 오디오 설정을 구성합니다.
+Configure settings to connect through Remote Desktop Gateway when I am working remotely.	원격 작업 시 원격 데스크톱 게이트웨이를 통해 연결하도록 설정합니다.
+Configure with RUSTY-RDC	RUSTY-RDC로 구성
+Connect	연결
+Connect all	모두 연결
+Connect and don’t warn me	경고 없이 연결
+Connect from anywhere	어디서든 연결
+Connect to	연결 대상
+Connect to {}	{}에 연결
+Connecting to: {host}	연결 중: {host}
+Connecting...	연결 중...
+Connection	연결
+Connection attempt:	연결 시도:
+Connection files (*.rdp, *.rrdp)	연결 파일 (*.rdp, *.rrdp)
+Connection lost	연결 끊김
+Connection quality-dependent features:	연결 품질에 따른 기능:
+Connection settings	연결 설정
+Connection settings only, one computer a file.	연결 설정만 저장하며, 파일 하나에 컴퓨터 한 대를 저장합니다.
+Connects to the session for administering the server.	서버 관리용 세션에 연결합니다.
+Connects with Remote Guard: your credentials stay on this computer.	Remote Guard를 통해 연결합니다. 자격 증명은 이 컴퓨터에 남습니다.
+Connects without sending your credentials to the remote computer, which must allow it. You need to be one of its administrators.	원격 컴퓨터에 자격 증명을 보내지 않고 연결합니다. 원격 컴퓨터에서 이를 허용해야 하며, 관리자 권한이 필요합니다.
+Ctrl+Alt+Del	Ctrl+Alt+Del
+Database	데이터베이스
+Delay measured by the server	서버에서 측정한 지연 시간
+Delete...	삭제...
+Desktop &background	바탕 화면 배경(&B)
+Detect connection quality automatically	연결 품질 자동 검색
+Disconnect	연결 끊기
+Display	디스플레이
+Display configuration	디스플레이 구성
+Display the connection &bar when I use the full screen	전체 화면을 사용할 때 연결 표시줄 표시(&B)
+Do &not play	재생하지 않음(&N)
+Do &not use an RD Gateway server	RD 게이트웨이 서버 사용 안 함(&N)
+Do not connect	연결하지 않음
+Do not start with the file	파일과 함께 시작하지 않음
+Do you want to connect to all of them?	모두 연결하시겠습니까?
+Do you want to connect?	연결하시겠습니까?
+Do you want to delete the credentials saved for this computer?	이 컴퓨터에 대해 저장된 자격 증명을 삭제하시겠습니까?
+Do you want to delete the server “{}” and its saved password?	서버 “{}” 및 저장된 암호를 삭제하시겠습니까?
+Do you want to disconnect the {} sessions of the split screen?	분할 화면의 {}개 세션의 연결을 끊으시겠습니까?
+Do you want to remove the server “{}” from this file?	이 파일에서 서버 “{}”를 제거하시겠습니까?
+Do you want to uninstall RUSTY-RDC? Your settings, connection files and saved credentials are kept.	RUSTY-RDC를 제거하시겠습니까? 설정, 연결 파일, 저장된 자격 증명은 유지됩니다.
+Dock at the edge of the screen	화면 가장자리에 도킹
+Dock in the window	창에 도킹
+Download	다운로드
+Download...	다운로드...
+Downloaded: {} file(s).	다운로드 완료: 파일 {}개.
+Downloading version {}...	버전 {} 다운로드 중...
+Downloading {}	{} 다운로드 중
+Drag the pinned charts where you want them. They stay there once this panel is closed.	고정된 차트를 원하는 위치로 끌어 놓으세요. 이 패널을 닫은 후에도 해당 위치에 유지됩니다.
+Dri&ves	드라이브(&V)
+Drive	드라이브
+Drives that I plug in la&ter	나중에 연결할 드라이브(&T)
+Drop to send to your home folder	놓으면 홈 폴더로 전송됩니다
+Drop to send to {}	놓으면 {}(으)로 전송됩니다
+Duplicate	복제
+Duration	지속 시간
+Edge refraction:	가장자리 굴절:
+Edit...	편집...
+Enter the computer in the General tab first.	먼저 일반 탭에 컴퓨터를 입력하세요.
+Enter the name of the remote computer.	원격 컴퓨터의 이름을 입력하세요.
+Enter your credentials	자격 증명을 입력하세요
+Estimated bandwidth	예상 대역폭
+Everything in one window	한 창에 모두 표시
+Example: ALT+TAB	예: ALT+TAB
+Experience	환경
+F11 to leave full screen	F11 키로 전체 화면 종료
+File of servers	서버 파일
+File “{}”	파일 “{}”
+Files	파일
+Files (Ctrl+Shift+E)	파일(Ctrl+Shift+E)
+First connection to this server. Is it the right one?	이 서버에 처음 연결합니다. 올바른 서버인가요?
+Folders become tags. Passwords are not taken, and drives, ports and the microphone stay unshared.	폴더는 태그로 변환됩니다. 암호는 가져오지 않으며 드라이브, 포트, 마이크는 공유하지 않습니다.
+Follow the log	로그 실시간 보기
+From my servers...	내 서버에서...
+Front desk	프런트 데스크
+Frost:	서리 효과:
+Full Screen	전체 화면
+GB	GB
+Gateway:	게이트웨이:
+General	일반
+GitHub could not be reached. Check your Internet connection.	GitHub에 연결하지 못했습니다. 인터넷 연결을 확인하세요.
+Gives the remote desktop the monitor layout of this computer.	이 컴퓨터의 모니터 배치를 원격 데스크톱에 적용합니다.
+Go to 60 fps...	60fps로 변경...
+Group	그룹
+Group of servers	서버 그룹
+Head office	본사
+Hide &Options	옵션 숨기기(&O)
+Hide &details	세부 정보 숨기기(&D)
+Hide automatically	자동으로 숨기기
+High Color (15 bit)	하이 컬러(15비트)
+High Color (16 bit)	하이 컬러(16비트)
+High-speed broadband (2 Mbps - 10 Mbps)	고속 광대역(2Mbps~10Mbps)
+Highest Quality (32 bit)	최고 품질(32비트)
+Home folder	홈 폴더
+HyperGlass does not work here. Acrylic replaces it.	이 환경에서는 HyperGlass가 작동하지 않아 아크릴로 대체됩니다.
+HyperGlass:	HyperGlass:
+If server &authentication fails:	서버 인증 실패 시(&A):
+Import ({})	가져오기({})
+Import servers	서버 가져오기
+Import...	가져오기...
+Initiating remote connection...	원격 연결 시작 중...
+Install updates from GitHub &automatically	GitHub에서 업데이트 자동 설치(&A)
+Installing version {}...	버전 {} 설치 중...
+Issued by:	발급자:
+Keep on screen	화면에 유지
+Keep this chart on the screen	이 차트를 화면에 유지
+Key file	키 파일
+Key of the server	서버 키
+Keyboard	키보드
+Kind of key:	키 종류:
+Known fingerprint:	알려진 지문:
+LAN (10 Mbps or higher)	LAN(10Mbps 이상)
+Language of the interface, instead of the one of the system.	시스템 언어 대신 사용할 인터페이스 언어입니다.
+Language:	언어:
+Large	크게
+Last 60 seconds	최근 60초
+Later	나중에
+Leave it empty to sign in another way.	다른 방법으로 로그인하려면 비워 두세요.
+Left out, without an address or for another protocol: {}	주소가 없거나 다른 프로토콜이므로 제외됨: {}
+Left out: {} (links, special files).	제외됨: {}(링크, 특수 파일).
+Lists of servers	서버 목록
+Lists of servers (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)	서버 목록 (*.rdg, *.xml, *.csv, *.rdp, *.rrdp)
+Lists the monitors of this computer and their identifiers.	이 컴퓨터의 모니터와 해당 식별자를 나열합니다.
+Local Resources	로컬 리소스
+Local devices and resources	로컬 장치 및 리소스
+Lock	잠금
+Logon settings	로그온 설정
+Lost packets	손실된 패킷
+Low-speed broadband (256 kbps - 2 Mbps)	저속 광대역(256kbps~2Mbps)
+MB	MB
+Make a group...	그룹 만들기...
+Material:	재질:
+Measuring...	측정 중...
+Minimize	최소화
+Modem (56 kbps)	모뎀(56kbps)
+Monitoring	모니터링
+Monitors of this computer:	이 컴퓨터의 모니터:
+Move &down	아래로 이동(&D)
+Move &up	위로 이동(&U)
+My {} servers in one file (.rrdp)	내 서버 {}대를 한 파일(.rrdp)에 저장
+N&ote:	메모(&O):
+Name in the certificate:	인증서의 이름:
+New computer	새 컴퓨터
+No SSH agent answers on this computer, or it holds no key.	이 컴퓨터에서 SSH 에이전트가 응답하지 않거나 키가 없습니다.
+No computer to import.	가져올 컴퓨터가 없습니다.
+No log could be created.	로그를 만들지 못했습니다.
+No ping is possible here (gateway or system rights).	이 환경에서는 ping을 사용할 수 없습니다(게이트웨이 또는 시스템 권한).
+No settings folder.	설정 폴더가 없습니다.
+No thanks	아니요
+None specified	지정되지 않음
+Not found	찾을 수 없음
+Not found on the server.	서버에서 찾을 수 없습니다.
+Not supported. Choose the gateway in the Advanced tab or in an .rdp file.	지원하지 않습니다. 고급 탭 또는 .rdp 파일에서 게이트웨이를 선택하세요.
+Nothing was imported.	가져온 항목이 없습니다.
+On the remote computer	원격 컴퓨터에서
+On this computer	이 컴퓨터에서
+Only when using the full screen	전체 화면을 사용할 때만
+Op&en...	열기(&E)...
+Opacity:	불투명도:
+Open	열기
+Open .&rdp files...	.rdp 파일 열기(&R)...
+Open another session	다른 세션 열기
+Open the folder	폴더 열기
+Opening...	여는 중...
+Opens the given .rdp file for editing.	지정된 .rdp 파일을 편집용으로 엽니다.
+Opens with RUSTY-RDC only.	RUSTY-RDC에서만 열립니다.
+Other computer...	다른 컴퓨터...
+Parent folder	상위 폴더
+Password	암호
+Paste	붙여넣기
+Paste {} line(s)? Each of them may run at once.	{}줄을 붙여넣으시겠습니까? 각 줄이 즉시 실행될 수 있습니다.
+Performance	성능
+Persistent bitm&ap caching	영구 비트맵 캐싱(&A)
+Pictures	그림
+Pictures (*.png, *.jpg, *.ico)	그림 (*.png, *.jpg, *.ico)
+Pictures shown	표시된 화면
+Pin the bar	표시줄 고정
+Play on &remote computer	원격 컴퓨터에서 재생(&R)
+Port:	포트:
+Prin&ters	프린터(&T)
+Private key &file:	개인 키 파일(&F):
+Processes	프로세스
+Prompts you for your credentials when you connect.	연결할 때 자격 증명을 요청합니다.
+R&econnect if the connection is dropped	연결이 끊어지면 다시 연결(&E)
+RD Gateway Server Settings	RD 게이트웨이 서버 설정
+RDP files (*.rdp)	RDP 파일 (*.rdp)
+Rusty Files installs the updates of this add-on, in Settings > Add-ons.	Rusty Files의 설정 > 추가 기능에서 이 추가 기능의 업데이트를 설치합니다.
+RUSTY-RDC cannot sign in with a web account yet. Clear this option in the Advanced tab.	RUSTY-RDC는 아직 웹 계정 로그인을 지원하지 않습니다. 고급 탭에서 이 옵션을 해제하세요.
+RUSTY-RDC does not support this option: {}	RUSTY-RDC에서 지원하지 않는 옵션: {}
+RUSTY-RDC does not support this setting: {}	RUSTY-RDC에서 지원하지 않는 설정: {}
+RUSTY-RDC files (*.rrdp)	RUSTY-RDC 파일 (*.rrdp)
+RUSTY-RDC is installed.\n\nDo you want your .rdp files to open with it too?	RUSTY-RDC가 설치되었습니다.\n\n.rdp 파일도 이 프로그램으로 여시겠습니까?
+RUSTY-RDC is installed.\n\nFor your .rdp files to open with it too and get its icon, Windows wants you to choose it yourself. Do you want to open that page of the settings?	RUSTY-RDC가 설치되었습니다.\n\n.rdp 파일도 이 프로그램으로 열고 해당 아이콘을 사용하려면 Windows에서 직접 선택해야 합니다. 해당 설정 페이지를 여시겠습니까?
+RUSTY-RDC is uninstalled.	RUSTY-RDC가 제거되었습니다.
+RUSTY-RDC will be copied to your home folder and added to the menu of your applications, without administrator rights. The .rrdp files will open with it.\n\nDo you want to install it?	RUSTY-RDC가 관리자 권한 없이 홈 폴더에 복사되며 응용 프로그램 메뉴에 추가됩니다. .rrdp 파일은 이 프로그램으로 열립니다.\n\n설치하시겠습니까?
+RUSTY-RDC will be copied to your programs and added to the Start menu, without administrator rights. The .rrdp files will open with it. You can uninstall it from the Windows settings.\n\nDo you want to install it?	RUSTY-RDC가 관리자 권한 없이 프로그램 폴더에 복사되며 시작 메뉴에 추가됩니다. .rrdp 파일은 이 프로그램으로 열립니다. Windows 설정에서 제거할 수 있습니다.\n\n설치하시겠습니까?
+Received	수신
+Recommended	권장
+Reconnect	다시 연결
+Reconnecting...	다시 연결 중...
+Reconnections	재연결
+Record &from this computer	이 컴퓨터에서 녹음(&F)
+Refresh	새로 고침
+Remote Desktop	원격 데스크톱
+Remote Desktop Connection	원격 데스크톱 연결
+Remote Desktop Connection Usage	원격 데스크톱 연결 사용법
+Remote Desktop Gateway:	원격 데스크톱 게이트웨이:
+Remote Desktop can’t connect to the remote computer for one of these reasons:\n\n1) Remote access to the server is not enabled\n2) The remote computer is turned off\n3) The remote computer is not available on the network\n\nMake sure the remote computer is turned on and connected to the network, and that remote access is enabled.	다음 이유 중 하나로 원격 데스크톱에서 원격 컴퓨터에 연결할 수 없습니다.\n\n1) 서버에서 원격 액세스가 활성화되지 않았습니다\n2) 원격 컴퓨터가 꺼져 있습니다\n3) 네트워크에서 원격 컴퓨터에 액세스할 수 없습니다\n\n원격 컴퓨터가 켜져 있고 네트워크에 연결되어 있으며 원격 액세스가 활성화되어 있는지 확인하세요.
+Remote Desktop can’t find the computer “{host}”. This might mean that “{host}” does not belong to the specified network. Verify the computer name and domain that you are trying to connect to.	원격 데스크톱에서 컴퓨터 “{host}”을(를) 찾을 수 없습니다. “{host}”이(가) 지정된 네트워크에 속하지 않을 수 있습니다. 연결하려는 컴퓨터 이름과 도메인을 확인하세요.
+Remote Desktop files	원격 데스크톱 파일
+Remote audio	원격 오디오
+Remote audio playback	원격 오디오 재생
+Remote audio recording	원격 오디오 녹음
+Remote computer:	원격 컴퓨터:
+Remote computers:	원격 컴퓨터:
+Remote desktop (&RDP)	원격 데스크톱(&RDP)
+Remove from favourites	즐겨찾기에서 제거
+Remove from the dock	도크에서 제거
+Remove from the split screen	분할 화면에서 제거
+Replace	바꾸기
+Restart	다시 시작
+Restart the remote PC...	원격 PC 다시 시작...
+Restart the server...	서버 다시 시작...
+Restart “{}”?\n\nEverybody connected to this computer will be disconnected.	“{}”을(를) 다시 시작하시겠습니까?\n\n이 컴퓨터에 연결된 모든 사용자의 연결이 끊어집니다.
+Restore Down	이전 크기로 복원
+Round-trip time:	왕복 시간:
+Run “rusty-rdc /?” to see every option.	모든 옵션을 보려면 “rusty-rdc /?”를 실행하세요.
+Runs Remote Desktop in public mode: no session data is saved on this computer.	공용 모드에서 원격 데스크톱을 실행합니다. 이 컴퓨터에 세션 데이터가 저장되지 않습니다.
+SHA-256 fingerprint:	SHA-256 지문:
+SSH agent	SSH 에이전트
+SSH delay	SSH 지연 시간
+SSH throughput	SSH 처리량
+Sa&ve As...	다른 이름으로 저장(&V)...
+Sa&ve the passphrase in Windows	Windows에 키 암호 저장(&V)
+Sa&ve the passphrase in the keyring	키링에 키 암호 저장(&V)
+Satellite (2 Mbps - 16 Mbps with high latency)	위성(높은 지연 시간, 2Mbps~16Mbps)
+Save	저장
+Save As	다른 이름으로 저장
+Save all your servers in one .rrdp file, or open a .rrdp or .rdp file.	모든 서버를 하나의 .rrdp 파일에 저장하거나 .rrdp 또는 .rdp 파일을 엽니다.
+Save as a file...	파일로 저장...
+Save as...	다른 이름으로 저장...
+Save the current connection settings to an RDP file or open a saved connection.	현재 연결 설정을 RDP 파일로 저장하거나 저장된 연결을 엽니다.
+Save the current settings to a .rdp or .rrdp file, or open a saved connection.	현재 설정을 .rdp 또는 .rrdp 파일로 저장하거나 저장된 연결을 엽니다.
+Save the group	그룹 저장
+Save the server	서버 저장
+Save {}?	{}을(를) 저장하시겠습니까?
+Save...	저장...
+Saved credentials will be used to connect to this computer. You can [edit] or [delete] these credentials.	저장된 자격 증명을 사용하여 이 컴퓨터에 연결합니다. 이 자격 증명을 [편집]하거나 [삭제]할 수 있습니다.
+Saved password	저장된 암호
+Saved server	저장된 서버
+Select &all	모두 선택(&A)
+Send files	파일 보내기
+Send...	보내기...
+Sending {}	{} 보내는 중
+Sent	전송
+Sent again:	재전송:
+Sent: {} file(s).	전송 완료: 파일 {}개.
+Separate windows	개별 창
+Server authentication	서버 인증
+Server authentication verifies that you are connecting to the intended remote computer. The strength of the verification required to connect is determined by your system security policy.	서버 인증은 연결하려는 원격 컴퓨터가 올바른 컴퓨터인지 확인합니다. 연결에 필요한 인증 수준은 시스템 보안 정책에 따라 결정됩니다.
+Server of the file	파일의 서버
+Server:	서버:
+Servers	서버
+Sessions are open. Do you want to install the new version when the last one is closed?	세션이 열려 있습니다. 마지막 세션을 닫을 때 새 버전을 설치하시겠습니까?
+Settings of “{}”	“{}” 설정
+Several in one .rrdp	한 .rrdp 파일에 여러 대
+Shop	매장
+Shops	매장
+Show	표시
+Show &Options	옵션 표시(&O)
+Show &details	세부 정보 표시(&D)
+Shows the interface with made-up data.	가상의 데이터로 인터페이스를 표시합니다.
+Shows this help.	이 도움말을 표시합니다.
+Shut down the remote PC...	원격 PC 종료...
+Shut down the server...	서버 종료...
+Shut down “{}”?\n\nEverybody connected will be disconnected. RUSTY-RDC cannot turn this computer on again: somebody will have to do it there.	“{}”을(를) 종료하시겠습니까?\n\n연결된 모든 사용자의 연결이 끊어집니다. RUSTY-RDC에서 이 컴퓨터를 다시 켤 수 없습니다. 현장에서 직접 켜야 합니다.
+Small	작게
+Smart card or Windows Hello for Business	스마트 카드 또는 비즈니스용 Windows Hello
+Solid	단색
+Split screen	분할 화면
+Start RUSTY-RDC from the Start menu.	시작 메뉴에서 RUSTY-RDC를 실행하세요.
+Start RUSTY-RDC from the menu of your applications.	응용 프로그램 메뉴에서 RUSTY-RDC를 실행하세요.
+Start with the file	파일과 함께 시작
+Starts Remote Desktop in full-screen mode.	전체 화면 모드에서 원격 데스크톱을 시작합니다.
+Starts when the file opens	파일을 열 때 시작
+Stats for nerds	상세 통계
+Style of the interface for this run.	이번 실행에 사용할 인터페이스 스타일입니다.
+Style:	스타일:
+Surface wash:	표면 색상:
+System information	시스템 정보
+TB	TB
+TCP delay	TCP 지연 시간
+TCP throughput	TCP 처리량
+Take this chart off the screen	화면에서 이 차트 제거
+Task Manager	작업 관리자
+Terminal	터미널
+Terminal (SS&H)	터미널(SS&H)
+The .rdp file to use for the connection.	연결에 사용할 .rdp 파일입니다.
+The Downloads folder cannot be found.	다운로드 폴더를 찾을 수 없습니다.
+The Remote Desktop Gateway server name is blank. Enter a valid server name.	원격 데스크톱 게이트웨이 서버 이름이 비어 있습니다. 올바른 서버 이름을 입력하세요.
+The address of this SSH server is not valid: {}	이 SSH 서버의 주소가 올바르지 않습니다: {}
+The author of this connection file is unknown. Connect only if you know where it comes from.	이 연결 파일의 작성자를 알 수 없습니다. 출처를 알고 있는 경우에만 연결하세요.
+The computer does not answer pings. Losses cannot be measured.	컴퓨터가 ping에 응답하지 않습니다. 패킷 손실을 측정할 수 없습니다.
+The computer name field is blank. Enter the name of a remote computer.	컴퓨터 이름 필드가 비어 있습니다. 원격 컴퓨터의 이름을 입력하세요.
+The computer name is not valid. Examples: server, server.example.com:3390, 192.0.2.10.	컴퓨터 이름이 올바르지 않습니다. 예: server, server.example.com:3390, 192.0.2.10.
+The connection could not start: {}	연결을 시작하지 못했습니다: {}
+The connection has been lost. Attempting to reconnect to your session...	연결이 끊어졌습니다. 세션에 다시 연결하는 중...
+The connection has been terminated because the identity of the remote computer could not be verified.	원격 컴퓨터의 ID를 확인할 수 없어 연결이 종료되었습니다.
+The connection is lost.	연결이 끊어졌습니다.
+The connection to “{host}” was lost.	“{host}”과(와)의 연결이 끊어졌습니다.
+The credentials could not be deleted.	자격 증명을 삭제하지 못했습니다.
+The credentials could not be saved.	자격 증명을 저장하지 못했습니다.
+The file dialog cannot open.	파일 대화 상자를 열 수 없습니다.
+The file is too large.	파일이 너무 큽니다.
+The height of the Remote Desktop window.	원격 데스크톱 창의 높이입니다.
+The identity of the Remote Desktop Gateway cannot be verified. Do you want to connect anyway?	원격 데스크톱 게이트웨이의 ID를 확인할 수 없습니다. 그래도 연결하시겠습니까?
+The identity of the remote computer cannot be verified. Do you want to connect anyway?	원격 컴퓨터의 ID를 확인할 수 없습니다. 그래도 연결하시겠습니까?
+The installation failed.	설치하지 못했습니다.
+The key file cannot be read, or is no private key.	키 파일을 읽을 수 없거나 개인 키 파일이 아닙니다.
+The key of the server “{host}” was not accepted.	서버 “{host}”의 키가 승인되지 않았습니다.
+The keys of the known servers cannot be read. The connection is refused to be safe.	알려진 서버의 키를 읽을 수 없습니다. 안전을 위해 연결을 거부합니다.
+The passphrase of the key is missing or wrong.	키 암호가 없거나 올바르지 않습니다.
+The quality of the connection to the remote computer is	원격 컴퓨터와의 연결 품질:
+The remote computer to connect to.	연결할 원격 컴퓨터입니다.
+The same as /multimon in RUSTY-RDC.	/multimon과 동일합니다(RUSTY-RDC).
+The security certificate could not be authenticated. It may be unsafe to proceed.	보안 인증서를 인증하지 못했습니다. 계속 진행하면 안전하지 않을 수 있습니다.
+The server could not be deleted.	서버를 삭제하지 못했습니다.
+The server could not be saved.	서버를 저장하지 못했습니다.
+The server denies access.	서버가 액세스를 거부합니다.
+The server may have been installed again. But somebody may also pretend to be it and read your password. If in doubt, answer No and ask its administrator.	서버가 재설치되었을 수 있습니다. 그러나 누군가 서버를 사칭하여 암호를 읽을 수도 있습니다. 확실하지 않으면 아니요를 선택하고 관리자에게 문의하세요.
+The server “{host}” accepts none of the keys of this computer.	서버 “{host}”에서 이 컴퓨터의 키를 하나도 허용하지 않습니다.
+The server “{host}” and RUSTY-RDC do not understand each other. The server may be too old.	서버 “{host}”과(와) RUSTY-RDC가 서로 호환되지 않습니다. 서버가 너무 오래되었을 수 있습니다.
+The server “{host}” cannot be found. Check its name.	서버 “{host}”을(를) 찾을 수 없습니다. 이름을 확인하세요.
+The server “{host}” does not accept your key. Its public part has to be added there for this user.	서버 “{host}”에서 키를 허용하지 않습니다. 이 사용자의 공개 키를 해당 서버에 추가해야 합니다.
+The server “{host}” does not answer. Check that it is turned on, that SSH is enabled there, and that the port is the right one.	서버 “{host}”이(가) 응답하지 않습니다. 서버가 켜져 있고 SSH가 활성화되어 있으며 포트가 올바른지 확인하세요.
+The server “{host}” refused the sign-in.	서버 “{host}”에서 로그인을 거부했습니다.
+The settings could not be saved.	설정을 저장하지 못했습니다.
+The split screen already has four sessions. Drag this one onto one of them to take its place.	분할 화면에 이미 세션이 4개 있습니다. 이 세션을 기존 세션 중 하나 위로 끌어 놓아 교체하세요.
+The uninstallation could not finish.	제거를 완료하지 못했습니다.
+The user name or the password is wrong.	사용자 이름 또는 암호가 올바르지 않습니다.
+The width of the Remote Desktop window.	원격 데스크톱 창의 너비입니다.
+Theme of the interface, instead of the one of the system.	시스템 테마 대신 사용할 인터페이스 테마입니다.
+There is no other saved server to add to this file.	이 파일에 추가할 다른 저장된 서버가 없습니다.
+These credentials will be used to connect to {host}.	이 자격 증명은 {host}에 연결하는 데 사용됩니다.
+This computer, for Windows (.rdp)	이 컴퓨터, Windows용(.rdp)
+This connection file cannot be opened.	이 연결 파일을 열 수 없습니다.
+This folder is empty. Drop files here.	이 폴더가 비어 있습니다. 여기에 파일을 놓으세요.
+This is a demonstration: nothing is saved and no connection is made.	데모 모드입니다. 아무것도 저장되지 않으며 연결하지 않습니다.
+This passphrase does not open the key.	이 키 암호로 키를 열 수 없습니다.
+This picture cannot be used. Choose a PNG, JPG or ICO file of 8 MB at most.	이 그림을 사용할 수 없습니다. 최대 8MB의 PNG, JPG 또는 ICO 파일을 선택하세요.
+This server does not offer file transfer (SFTP).	이 서버에서는 파일 전송(SFTP)을 제공하지 않습니다.
+This server, with its look (.rrdp)	모양을 포함한 이 서버(.rrdp)
+This session uses several monitors. Bring it back to one for the split screen.	이 세션은 여러 모니터를 사용합니다. 분할 화면을 사용하려면 모니터 하나로 돌아가세요.
+This system takes care of the program. To remove it: sudo apt remove rusty-rdc	시스템에서 프로그램을 관리합니다. 제거 명령: sudo apt remove rusty-rdc
+Tick the computers to put in the file. The passwords are never in it.	파일에 저장할 컴퓨터를 선택하세요. 암호는 파일에 저장되지 않습니다.
+Tint:	색조:
+Transfer cancelled.	전송 취소됨.
+Transport	전송 방식
+True Color (24 bit)	트루 컬러(24비트)
+Turn on those that start with the .rrdp. The others wait for a click in the dock.	.rrdp 파일을 열 때 자동으로 연결할 컴퓨터를 선택하세요. 나머지는 도크에서 클릭하면 연결됩니다.
+Unknown or incomplete option: {}	알 수 없거나 불완전한 옵션: {}
+Unpin the bar	표시줄 고정 해제
+Up to {} servers in one file (.rrdp)	한 파일(.rrdp)에 최대 {}대의 서버
+Update the packages	패키지 업데이트
+Updates	업데이트
+Updates have not been checked yet.	아직 업데이트를 확인하지 않았습니다.
+Use a web account to sign in to the remote computer	웹 계정을 사용하여 원격 컴퓨터에 로그인
+Use all monitors	모든 모니터 사용
+Use my RD Gateway &credentials for the remote computer	RD 게이트웨이 자격 증명을 원격 컴퓨터에 사용(&C)
+Use this monitor only	이 모니터만 사용
+User authentication	사용자 인증
+User name:	사용자 이름:
+Version {} could not be installed. You can download it yourself.	버전 {}을(를) 설치하지 못했습니다. 직접 다운로드할 수 있습니다.
+Version {} is available.	버전 {}을(를) 사용할 수 있습니다.
+Version {} is installed. It will run at the next start.	버전 {}이(가) 설치되었습니다. 다음 시작 시 실행됩니다.
+Version {} is ready.	버전 {}이(가) 준비되었습니다.
+Version {} is ready: restart	버전 {} 준비됨: 다시 시작
+WAN (10 Mbps or higher with high latency)	WAN(높은 지연 시간, 10Mbps 이상)
+Waits for a click in the dock when the file opens	파일을 열 때 도크를 클릭할 때까지 대기
+Warehouse	창고
+Warn me	경고 표시
+Warning: the key of this server has changed. Do you want to connect anyway?	경고: 이 서버의 키가 변경되었습니다. 그래도 연결하시겠습니까?
+Warning: this file turns off the warning shown when the identity of a remote computer cannot be verified.	경고: 이 파일은 원격 컴퓨터의 ID를 확인할 수 없을 때 표시되는 경고를 끕니다.
+Warning: this file turns off the warning shown when the identity of the remote computer cannot be verified.	경고: 이 파일은 원격 컴퓨터의 ID를 확인할 수 없을 때 표시되는 경고를 끕니다.
+Web site	웹 사이트
+What do you want to save? Passwords are never in the file.	무엇을 저장하시겠습니까? 암호는 파일에 저장되지 않습니다.
+What's new	새로운 기능
+Windows Security	Windows 보안
+You choose which ones. Keeps their names, colours and logos.	저장할 항목을 직접 선택합니다. 이름, 색상 및 로고를 유지합니다.
+You have the latest version.	최신 버전을 사용 중입니다.
+You will be asked for credentials when you connect.	연결 시 자격 증명을 요청합니다.
+You will be asked for credentials when you connect. To use saved credentials, clear the following check box.	연결 시 자격 증명을 요청합니다. 저장된 자격 증명을 사용하려면 다음 확인란을 선택 해제하세요.
+Your .rdp files open with RUSTY-RDC already: double-click one.	.rdp 파일은 이미 RUSTY-RDC로 열립니다. 파일을 두 번 클릭하세요.
+Your Remote Desktop Services session ended, possibly for one of the following reasons:\n\nThe administrator has ended the session.\nAnother connection to the remote computer replaced yours.\nA network problem occurred.\n\nFor help, contact your administrator.	다음 이유 중 하나로 원격 데스크톱 서비스 세션이 종료되었습니다.\n\n관리자가 세션을 종료했습니다.\n원격 컴퓨터에 대한 다른 연결이 기존 연결을 대체했습니다.\n네트워크 문제가 발생했습니다.\n\n도움이 필요하면 관리자에게 문의하세요.
+Your computer can’t connect to the remote computer because an error occurred with the Remote Desktop Gateway server. Contact your network administrator for assistance.	원격 데스크톱 게이트웨이 서버에서 오류가 발생했으므로 원격 컴퓨터에 연결할 수 없습니다. 네트워크 관리자에게 문의하세요.
+Your credentials did not work	자격 증명이 올바르지 않습니다
+Your credentials did not work.\n\nThe credentials that were used to connect to {host} did not work. Please enter new credentials.	자격 증명이 올바르지 않습니다.\n\n{host}에 연결하는 데 사용한 자격 증명이 올바르지 않습니다. 새 자격 증명을 입력하세요.
+Your key {} is protected	키 {}이(가) 보호되어 있습니다
+Your saved settings cannot be read. RUSTY-RDC starts with the default settings.	저장된 설정을 읽을 수 없습니다. RUSTY-RDC가 기본 설정으로 시작됩니다.
+[Code]  -  [Report a problem]  -  [Logs]	[코드]  -  [문제 신고]  -  [로그]
+after a click in the dock	도크를 클릭한 후
+already saved	이미 저장됨
+avg	평균
+by	×
+clipboard	클립보드
+delay	지연 시간
+drawing	그리기
+drives	드라이브
+excellent	매우 좋음
+fair	보통
+gateway	게이트웨이
+good	좋음
+home folder	홈 폴더
+it holds too many computers.	컴퓨터가 너무 많습니다.
+it is damaged near line {}.	{}번째 줄 근처가 손상되었습니다.
+it is too large.	파일이 너무 큽니다.
+jitter	지터
+kB	kB
+lost	손실
+microphone	마이크
+no answer	응답 없음
+not available	사용할 수 없음
+of	/
+pixels	픽셀
+poor	나쁨
+printers	프린터
+security keys	보안 키
+serial ports	직렬 포트
+smart cards	스마트 카드
+the whole file is encrypted. Save it again in mRemoteNG without full file encryption.	전체 파일이 암호화되어 있습니다. mRemoteNG에서 전체 파일 암호화 없이 다시 저장하세요.
+this is not a list of servers we know.	지원하는 서버 목록 형식이 아닙니다.
+{} (copy)	{}(복사본)
+{} asks:	{}의 요청:
+“{}” and {n} more exist already. Replace them?	“{}” 및 {n}개 항목이 이미 존재합니다. 바꾸시겠습니까?
+“{}” does not wait for a command: a program such as an editor fills the terminal, or the connection is lost. Quit it or reconnect, then try again.	“{}”이(가) 명령을 대기하고 있지 않습니다. 편집기 등 프로그램이 터미널을 사용 중이거나 연결이 끊어졌습니다. 프로그램을 종료하거나 다시 연결한 후 시도하세요.
+“{}” exists already. Replace it?	“{}”이(가) 이미 존재합니다. 바꾸시겠습니까?

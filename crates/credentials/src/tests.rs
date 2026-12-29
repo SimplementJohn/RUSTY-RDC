@@ -10,18 +10,14 @@ impl Host {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         Self(format!("{test}-{}-{now}.example", std::process::id()))
     }
-
-    fn mstsc_target(&self) -> HSTRING {
-        HSTRING::from(format!("TERMSRV/{}", self.0))
-    }
 }
 
 impl Drop for Host {
     fn drop(&mut self) {
         let _ = delete(Kind::Server, &self.0);
         let _ = delete(Kind::Gateway, &self.0);
-        // SAFETY: the target is a string that ends with a NUL.
-        let _ = unsafe { CredDeleteW(&self.mstsc_target(), CRED_TYPE_DOMAIN_PASSWORD, None) };
+        let _ = delete(Kind::Saved, &self.0);
+        let _ = delete(Kind::Key, &self.0);
     }
 }
 
@@ -52,44 +48,21 @@ fn server_and_gateway_are_apart_and_the_spelling_does_not_matter() {
     let host = Host::new("kinds");
     save(Kind::Server, &format!("{}:3390", host.0.to_uppercase()), "alice", "one").unwrap();
     save(Kind::Gateway, &host.0, "bob", "two").unwrap();
+    save(Kind::Saved, &host.0, "carol", "three").unwrap();
+    save(Kind::Key, &host.0, "key", "four").unwrap();
+    assert_eq!(loaded(Kind::Saved, &host.0), pair("carol", "three"));
+    assert_eq!(loaded(Kind::Key, &host.0), pair("key", "four"));
     assert_eq!(loaded(Kind::Server, &format!(" {} ", host.0)), pair("alice", "one"));
     assert_eq!(loaded(Kind::Gateway, &format!("{}:443", host.0)), pair("bob", "two"));
     assert_eq!(loaded(Kind::Server, &format!("gateway/{}", host.0)), None);
 }
 
 #[test]
-fn refuses_what_windows_cannot_hold() {
+fn refuses_what_cannot_be_held() {
     let host = Host::new("refused");
     assert!(save(Kind::Server, "", "alice", "x").is_err());
     assert!(save(Kind::Server, &host.0, "ali\0ce", "x").is_err());
-    let error = save(Kind::Server, &host.0, "alice", &"secret".repeat(500)).unwrap_err();
-    assert!(!format!("{error} {error:?}").contains("secret"));
     assert_eq!(loaded(Kind::Server, &host.0), None);
-}
-
-#[test]
-fn reads_only_the_user_name_of_mstsc() {
-    let host = Host::new("mstsc");
-    assert_eq!(mstsc_username(&host.0), None);
-    let (target, username) = (host.mstsc_target(), HSTRING::from(r"CONTOSO\alice"));
-    let mut blob: Vec<u16> = "made up".encode_utf16().collect();
-    let credential = CREDENTIALW {
-        Type: CRED_TYPE_DOMAIN_PASSWORD,
-        TargetName: PWSTR(target.as_ptr().cast_mut()),
-        CredentialBlobSize: (blob.len() * 2) as u32,
-        CredentialBlob: blob.as_mut_ptr().cast(),
-        Persist: CRED_PERSIST_LOCAL_MACHINE,
-        UserName: PWSTR(username.as_ptr().cast_mut()),
-        ..Default::default()
-    };
-    // SAFETY: every pointer is to a live buffer of this function, and Windows only reads.
-    unsafe { CredWriteW(&credential, 0) }.unwrap();
-    assert_eq!(
-        mstsc_username(&format!("{}:3390", host.0)).as_deref(),
-        Some(r"CONTOSO\alice")
-    );
-    let read = Credential::read(&target, CRED_TYPE_DOMAIN_PASSWORD).unwrap().unwrap();
-    assert!(read.blob().is_empty());
 }
 
 #[test]

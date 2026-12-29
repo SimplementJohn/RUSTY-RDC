@@ -270,7 +270,8 @@ fn drive_letter(entry: &str) -> Option<char> {
     let labelled = entry.strip_suffix(')').and_then(|entry| entry.rsplit_once('('));
     let drive = labelled.map_or(entry, |(_label, drive)| drive.trim());
     let mut letters = drive.trim_end_matches('\\').trim_end_matches(':').chars();
-    let letter = letters.next().filter(char::is_ascii_alphabetic)?;
+    // The home folder on Linux.
+    let letter = letters.next().filter(|c| c.is_ascii_alphabetic() || *c == '~')?;
     letters.next().is_none().then_some(letter.to_ascii_uppercase())
 }
 

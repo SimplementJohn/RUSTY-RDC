@@ -2,7 +2,10 @@
 
 use std::time::{Duration, Instant};
 
-use engine::{CertificateReply, Desktop, Event, Events, Failure, FailureKind, MouseButton, Request, Session, SignIn};
+use engine::{
+    CertificateReply, Desktop, DesktopMonitor, Event, Events, Failure, FailureKind, MouseButton, Request, Session,
+    SignIn,
+};
 use rdpfile::{AudioPlayback, Authentication, Document, Settings};
 use test_server::{PASSWORD, Seen, TestServer, USERNAME};
 
@@ -35,6 +38,7 @@ fn request(server: &TestServer) -> Request {
         public: true,
         restricted_admin: false,
         remote_guard: false,
+        udp: true,
     }
 }
 
@@ -74,7 +78,10 @@ impl Client {
 
     /// Accepts the certificates met on the way.
     fn wait(&mut self, wanted: impl Fn(&Event) -> bool) -> Event {
+        let start = Instant::now();
         loop {
+            // Pictures keep coming.
+            assert!(start.elapsed() < PATIENCE * 2, "what is waited for never comes");
             match self.next().expect("the session is over") {
                 event if wanted(&event) => return event,
                 Event::Certificate { reply, .. } => {
@@ -99,7 +106,9 @@ impl Client {
             assert_eq!(frame.size(), (width, height));
             let mut pixels = Vec::new();
             frame.mark_all();
-            frame.take_dirty(|_, _, tile| pixels.extend_from_slice(tile.as_chunks::<4>().0));
+            for tile in frame.take_dirty() {
+                pixels.extend_from_slice(tile.pixels.as_chunks::<4>().0);
+            }
             if !pixels.contains(&[0, 0, 0, 255]) {
                 return pixels;
             }
@@ -240,6 +249,30 @@ fn keys_and_mouse_reach_the_server() {
         ]
     );
     assert!(seen.contains(&Seen::MouseMove { x: 123, y: 45 }));
+}
+
+#[test]
+fn a_text_reaches_the_server_whole_and_in_order() {
+    let server = TestServer::start(640, 480, 0).unwrap();
+    let client = Client::connected(&server);
+    let text = r#"reg add "HKLM\é" /d 15"#;
+    assert!(client.session.text(text));
+    client.session.chord(&[(true, 0x5b), (false, 0x13)]);
+    assert!(!client.session.text(&"x".repeat(2000)));
+    let last = Seen::Key {
+        scancode: 0x5b,
+        extended: true,
+        pressed: false,
+    };
+    let seen = wait_for(&server, |seen| *seen == last);
+    let typed: Vec<u16> = seen
+        .iter()
+        .filter_map(|seen| match seen {
+            Seen::Character(character) => Some(*character),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(String::from_utf16(&typed).unwrap(), text);
 }
 
 #[test]
@@ -387,4 +420,127 @@ fn every_redirection_can_be_on() {
     let mut client = Client::start(request);
     client.wait(|event| matches!(event, Event::Connected));
     client.wait(|event| matches!(event, Event::Frame));
+}
+
+#[test]
+fn a_running_session_is_measured() {
+    let server = TestServer::start(800, 600, 30).unwrap();
+    let mut client = Client::connected(&server);
+    let mut measures = client.session.measure();
+    let start = Instant::now();
+    loop {
+        // The pictures count only when they are drawn.
+        client.wait(|event| matches!(event, Event::Frame));
+        client.session.take_frame_signal();
+        let ready = client
+            .runtime
+            .block_on(async { tokio::time::timeout(Duration::from_millis(1), measures.next()).await });
+        if let Ok(sample) = ready {
+            let sample = sample.unwrap();
+            assert!(matches!(sample.ping, engine::Ping::Answer(_)), "{sample:?}");
+            // The server has no UDP.
+            assert!(!sample.udp);
+            if let Some(traffic) = sample.traffic
+                && traffic.received > 0.
+                && sample.video.pictures > 1.
+            {
+                assert!(sample.video.updates > 1. && sample.video.pixels > 0. && sample.video.delay.is_some());
+                return;
+            }
+        }
+        assert!(start.elapsed() < PATIENCE, "nothing is measured");
+    }
+}
+
+#[test]
+fn other_monitors_during_the_session() {
+    let server = TestServer::start(800, 600, 30).unwrap();
+    let mut client = Client::connected(&server);
+    let monitor = |left, primary| DesktopMonitor {
+        left,
+        top: 0,
+        width: 800,
+        height: 600,
+        primary,
+        scale: 100,
+    };
+    let both = Desktop::Monitors(vec![monitor(0, true), monitor(-800, false)]);
+    client.session.set_desktop(both);
+    client.wait(|event| {
+        matches!(
+            event,
+            Event::Resized {
+                width: 1600,
+                height: 600
+            }
+        )
+    });
+
+    // The library connects again with the first desktop.
+    let resize = |seen: &Seen| matches!(seen, Seen::Resize { width: 1600, .. });
+    wait_for(&server, resize);
+    server.drop_connection();
+    client.wait(|event| matches!(event, Event::Reconnected));
+    wait_for(&server, resize);
+
+    client.session.set_desktop(Desktop::Single {
+        width: 800,
+        height: 600,
+        scale: 100,
+    });
+    client.wait(|event| {
+        matches!(
+            event,
+            Event::Resized {
+                width: 800,
+                height: 600
+            }
+        )
+    });
+}
+
+#[test]
+fn a_session_that_fails_with_udp_goes_on_without_it() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut client = Client::connected(&server);
+    client.wait(|event| matches!(event, Event::Frame));
+
+    server.talk_nonsense();
+    client.wait(|event| matches!(event, Event::Reconnecting { attempt: 1, maximum: 1 }));
+    client.wait(|event| matches!(event, Event::Reconnected));
+    client.picture(640, 480);
+    assert_eq!(client.certificates, 1);
+
+    // Once only: without UDP it has another reason.
+    server.talk_nonsense();
+    let failure = client.end().unwrap();
+    assert_eq!(failure.kind, FailureKind::Protocol, "{failure:?}");
+}
+
+#[test]
+fn a_session_that_fails_ends_when_the_user_wants_no_reconnection() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut request = request(&server);
+    request.settings.reconnect = false;
+    let mut client = Client::start(request);
+    client.wait(|event| matches!(event, Event::Connected));
+    client.wait(|event| matches!(event, Event::Frame));
+    server.talk_nonsense();
+    let failure = client.end().unwrap();
+    assert_eq!(failure.kind, FailureKind::Protocol, "{failure:?}");
+}
+
+/// The windows never wait for the clipboard, not even to open and close it.
+#[cfg(windows)]
+#[test]
+fn the_clipboard_has_a_thread_of_its_own() {
+    let server = TestServer::start(640, 480, 10).unwrap();
+    let mut request = request(&server);
+    request.settings.clipboard = true;
+    let mut client = Client::start(request);
+    client.wait(|event| matches!(event, Event::Connected));
+    client.wait(|event| matches!(event, Event::Frame));
+    let start = Instant::now();
+    drop(client);
+    assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
 }

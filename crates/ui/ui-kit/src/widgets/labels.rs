@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     keys::{self, Role},
-    text::{Paragraph, parse_label},
+    text::{Paragraph, file_kinds, parse_label},
     theme,
 };
 
@@ -27,6 +27,13 @@ pub fn access_key(label: &str) -> Option<char> {
 /// Plain text with the font and widths of mstsc; it wraps.
 pub fn text(content: impl Into<SharedString>, color: impl Into<Hsla>) -> impl IntoElement {
     Paragraph::new(content, color)
+}
+
+/// Text that wraps, with `.rdp` and `.rrdp` in bold.
+pub fn text_about_files(content: impl Into<SharedString>, color: impl Into<Hsla>) -> impl IntoElement {
+    let content = content.into();
+    let kinds = file_kinds(&content);
+    Paragraph::new(content, color).bold(kinds)
 }
 
 /// The caption of the next widget: its access key moves the focus there.

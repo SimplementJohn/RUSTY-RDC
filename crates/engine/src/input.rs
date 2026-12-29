@@ -104,6 +104,34 @@ impl Input {
         }
     }
 
+    /// These keys down in order, then up. `(extended, scancode)`.
+    pub(crate) fn chord(&mut self, keys: &[(bool, u8)]) {
+        if self.full() {
+            return;
+        }
+        self.release_all();
+        for &(extended, scancode) in keys {
+            self.apply(Operation::KeyPressed(Scancode::from_u8(extended, scancode)));
+        }
+        for &(extended, scancode) in keys.iter().rev() {
+            self.apply(Operation::KeyReleased(Scancode::from_u8(extended, scancode)));
+        }
+    }
+
+    /// Characters, whatever the keyboard layout. All of them or none: half a command is another command.
+    pub(crate) fn text(&mut self, text: &str) -> bool {
+        let events = 2 * text.encode_utf16().count();
+        if !self.open || self.queue.len() + events > CAPACITY {
+            return false;
+        }
+        self.release_all();
+        for character in text.chars() {
+            self.apply(Operation::UnicodeKeyPressed(character));
+            self.apply(Operation::UnicodeKeyReleased(character));
+        }
+        true
+    }
+
     pub(crate) fn release_all(&mut self) {
         let released = self.held.release_all();
         self.queue.extend(released);

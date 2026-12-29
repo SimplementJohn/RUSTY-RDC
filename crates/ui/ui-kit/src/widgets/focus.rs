@@ -25,9 +25,9 @@ pub fn use_focus(id: &ElementId, enabled: bool, window: &mut Window, cx: &mut Ap
     })
 }
 
-/// The dotted rectangle, or the ring of the modern style, over the whole parent. The parent must be `relative()`.
+/// The dotted rectangle, or the ring of the Rusty style, over the whole parent. The parent must be `relative()`.
 pub fn focus_rectangle() -> AnyElement {
-    if theme::is_modern() {
+    if theme::is_rusty() {
         return div()
             .absolute()
             .inset_0()

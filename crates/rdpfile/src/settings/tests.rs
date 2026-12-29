@@ -126,6 +126,7 @@ fn texts_sizes_and_drives_round_trip() {
         round_trip(|settings| settings.display = DisplaySize::Fixed { width, height });
     }
     round_trip(|settings| settings.drives.letters = vec!['C', 'Z']);
+    round_trip(|settings| settings.drives.letters = vec!['~']);
     round_trip(|settings| settings.drives.all = true);
 }
 

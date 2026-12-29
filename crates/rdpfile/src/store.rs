@@ -3,25 +3,21 @@
 //! The `Default.rdp` of mstsc is read once, to start with the user's settings, and never written.
 
 use std::{
-    ffi::OsString,
     fs::File,
     io::{self, Read as _, Write as _},
-    os::windows::ffi::OsStringExt as _,
     path::{Path, PathBuf},
-};
-
-use windows::{
-    Win32::{
-        System::Com::CoTaskMemFree,
-        UI::Shell::{FOLDERID_Documents, FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath},
-    },
-    core::GUID,
 };
 
 use crate::{Document, ParseError, document::MAX_BYTES};
 
+#[cfg_attr(windows, path = "store/folders_windows.rs")]
+#[cfg_attr(target_os = "linux", path = "store/folders_linux.rs")]
+mod folders;
+
 const SETTINGS: &str = "Default.rdp";
 const CERTIFICATES: &str = "certificates.txt";
+/// Of SSH servers. Apart from the certificates: one says nothing about the other.
+const HOST_KEYS: &str = "ssh hosts.txt";
 const RECENT: &str = "recent.txt";
 const PREFERENCES: &str = "preferences.txt";
 /// As mstsc.
@@ -45,10 +41,8 @@ pub struct Store {
 impl Store {
     /// The current user's folders.
     pub fn for_user() -> io::Result<Self> {
-        let folder = known_folder(&FOLDERID_RoamingAppData)?.join("RustyRDC");
-        // Windows knows where Documents really is: it is often redirected to a server or to OneDrive.
-        let import = known_folder(&FOLDERID_Documents).ok();
-        Ok(Self::new(folder, import.map(|documents| documents.join(SETTINGS))))
+        let (folder, documents) = folders::for_user()?;
+        Ok(Self::new(folder, documents.map(|documents| documents.join(SETTINGS))))
     }
 
     /// Where everything is kept.
@@ -105,6 +99,46 @@ impl Store {
         self.replace(CERTIFICATES, text.as_bytes())
     }
 
+    /// The key the user accepted for this SSH server, `address` with its port. A file that cannot be read is an error: the
+    /// user would take a changed key for a new one.
+    pub fn host_key(&self, address: &str) -> io::Result<Option<String>> {
+        let address = address.trim().to_lowercase();
+        Ok(self
+            .host_keys()?
+            .into_iter()
+            .find_map(|(known, key)| (known == address).then_some(key)))
+    }
+
+    /// Instead of the one before. `key`: its fingerprint, as `ssh-keygen` writes it.
+    pub fn set_host_key(&self, address: &str, key: &str) -> io::Result<()> {
+        let address = address.trim().to_lowercase();
+        let broken = |text: &str| text.is_empty() || text.contains(|c: char| c.is_whitespace() || c.is_control());
+        if broken(&address) || broken(key) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let mut known = self.host_keys()?;
+        known.retain(|(name, _)| *name != address);
+        known.push((address, key.to_owned()));
+        let lines = known.iter().map(|(address, key)| format!("{address} {key}\r\n"));
+        self.replace(HOST_KEYS, lines.collect::<String>().as_bytes())
+    }
+
+    fn host_keys(&self) -> io::Result<Vec<(String, String)>> {
+        let bytes = read(&self.folder.join(HOST_KEYS))?.unwrap_or_default();
+        // A damaged file is an error: a known server would look like a new one.
+        let damaged = || io::Error::new(io::ErrorKind::InvalidData, "the file is damaged");
+        let text = str::from_utf8(&bytes).map_err(|_| damaged())?;
+        let lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+        lines
+            .map(|line| {
+                let pair = line.split_once(' ');
+                let pair = pair.filter(|(address, key)| !address.is_empty() && key.starts_with("SHA256:"));
+                pair.map(|(address, key)| (address.to_owned(), key.to_owned()))
+                    .ok_or_else(damaged)
+            })
+            .collect()
+    }
+
     /// Computers connected to and their user names, most recent first.
     pub fn recent(&self) -> Vec<(String, String)> {
         self.lines(RECENT)
@@ -145,7 +179,7 @@ impl Store {
     }
 
     /// A file that cannot be read counts as empty: nothing in these is worth an error message.
-    fn lines(&self, name: &str) -> Vec<String> {
+    pub(crate) fn lines(&self, name: &str) -> Vec<String> {
         let bytes = read(&self.folder.join(name)).ok().flatten().unwrap_or_default();
         String::from_utf8_lossy(&bytes).lines().map(str::to_owned).collect()
     }
@@ -161,7 +195,7 @@ impl Store {
     }
 
     /// The new file takes the name of the old one once complete: a crash leaves one or the other.
-    fn replace(&self, name: &str, bytes: &[u8]) -> io::Result<()> {
+    pub(crate) fn replace(&self, name: &str, bytes: &[u8]) -> io::Result<()> {
         std::fs::create_dir_all(&self.folder)?;
         let mut file = tempfile::NamedTempFile::new_in(&self.folder)?;
         file.write_all(bytes)?;
@@ -172,7 +206,7 @@ impl Store {
 }
 
 /// `None` when there is no such file.
-fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
+pub(crate) fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
     let file = match File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -207,16 +241,6 @@ fn is_fingerprint(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn known_folder(id: &GUID) -> io::Result<PathBuf> {
-    // SAFETY: `id` is a valid GUID, and Windows allocates the string it returns.
-    let path = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }?;
-    // SAFETY: on success the string is valid and ends with a NUL.
-    let folder = OsString::from_wide(unsafe { path.as_wide() });
-    // SAFETY: the string is ours to free, and was copied above.
-    unsafe { CoTaskMemFree(Some(path.as_ptr().cast())) };
-    Ok(folder.into())
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -240,14 +264,51 @@ mod tests {
     }
 
     #[test]
+    fn the_key_of_an_ssh_server_is_known_by_its_port_too() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().into(), None);
+        assert_eq!(store.host_key("srv.example:22").unwrap(), None);
+        store.set_host_key("Srv.example:22", "SHA256:one+/").unwrap();
+        store.set_host_key("srv.example:2222", "SHA256:two").unwrap();
+        store.set_host_key("srv.example:2222", "SHA256:three").unwrap();
+        assert_eq!(
+            store.host_key("srv.example:22").unwrap().as_deref(),
+            Some("SHA256:one+/")
+        );
+        assert_eq!(
+            store.host_key("SRV.example:2222").unwrap().as_deref(),
+            Some("SHA256:three")
+        );
+        assert_eq!(store.trusted_fingerprint("srv.example:22"), None, "not a certificate");
+        assert!(store.set_host_key("a b", "SHA256:x").is_err() && store.set_host_key("a:22", "x\ny").is_err());
+        // Not "unknown": the user would accept any key as the first one.
+        for damaged in [
+            &b"\0\0\0\0"[..],
+            b"\xff\xfes\0r\0v\0",
+            b"srv.example:22\r\n",
+            b"srv.example:22 one\r\n",
+        ] {
+            std::fs::write(folder.path().join(HOST_KEYS), damaged).unwrap();
+            assert!(store.host_key("srv.example:22").is_err(), "{damaged:?}");
+            assert!(store.set_host_key("srv.example:22", "SHA256:x").is_err());
+        }
+        std::fs::remove_file(folder.path().join(HOST_KEYS)).unwrap();
+        std::fs::create_dir(folder.path().join(HOST_KEYS)).unwrap();
+        assert!(store.host_key("srv.example:22").is_err());
+    }
+
+    #[test]
     fn the_first_start_imports_the_file_of_mstsc_once() {
         let (_root, store) = store();
         let theirs = store.import.clone().unwrap();
         let original = b"full address:s:first.example\r\npassword 51:b:0102\r\n";
         fs::write(&theirs, original).unwrap();
         // mstsc hides it.
-        let hidden = std::process::Command::new("attrib").arg("+h").arg(&theirs).status();
-        assert!(hidden.unwrap().success());
+        #[cfg(windows)]
+        {
+            let hidden = std::process::Command::new("attrib").arg("+h").arg(&theirs).status();
+            assert!(hidden.unwrap().success());
+        }
 
         assert_eq!(store.load().unwrap(), document("first.example"));
         assert_eq!(fs::read(&theirs).unwrap(), original);
@@ -355,7 +416,8 @@ mod tests {
     #[test]
     fn the_user_folders_are_found() {
         let store = Store::for_user().unwrap();
-        assert!(store.folder.is_absolute() && store.folder.ends_with("RustyRDC"));
-        assert!(store.import.unwrap().ends_with(SETTINGS));
+        let ours = if cfg!(windows) { "RustyRDC" } else { "rusty-rdc" };
+        assert!(store.folder.is_absolute() && store.folder.ends_with(ours));
+        assert_eq!(store.import.is_some_and(|file| file.ends_with(SETTINGS)), cfg!(windows));
     }
 }

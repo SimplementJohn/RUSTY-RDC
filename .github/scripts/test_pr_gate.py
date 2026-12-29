@@ -1,4 +1,5 @@
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest.mock import ANY, patch
 
@@ -203,6 +204,15 @@ class RunTests(unittest.TestCase):
         for changes in ({"draft": True}, {"user": {"type": "Bot"}}, {"author_association": "OWNER"}):
             with self.subTest(changes):
                 self.assertEqual(self.gate("", **changes), (True, []))
+
+    def test_a_read_only_token_still_gives_the_result(self):
+        refused = urllib.error.HTTPError("", 403, "Resource not accessible by integration", {}, None)
+        for body, expected in ((GOOD_BODY, True), ("", False)):
+            with self.subTest(expected=expected), patch("pr_gate.upsert_comment", side_effect=refused):
+                with patch("pr_gate.write_summary") as summary:
+                    passed, _ = self.gate(body)
+                self.assertEqual(passed, expected)
+                self.assertIn("PR gate", summary.call_args.args[0])
 
     def test_a_refused_draft_conversion_is_reported(self):
         github = FakeGitHub({"https://api.github.com/graphql": {"errors": [{"message": "not accessible"}]}})

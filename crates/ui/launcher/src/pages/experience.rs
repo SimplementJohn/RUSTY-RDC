@@ -7,7 +7,7 @@ use ui_kit::{
 use win::icons::Icon;
 
 use super::{group, page, paragraph, picture};
-use crate::{Launcher, layout::place, sign_in::if_french};
+use crate::{Launcher, layout::place, sign_in::if_long};
 
 /// In the order of the list.
 const SPEEDS: [ConnectionSpeed; 7] = [
@@ -76,7 +76,7 @@ impl Launcher {
     pub(crate) fn experience_page(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let enabled = !self.busy;
         let automatic = self.settings.speed == ConnectionSpeed::AutoDetect;
-        let list_top = if_french(32, 28);
+        let list_top = if_long(32, 28);
 
         let mut features_box = page();
         for (index, feature) in features().into_iter().enumerate() {
@@ -87,7 +87,7 @@ impl Launcher {
                 place((54, top + 2, 190, 10), label(&name, enabled, window, cx))
             } else {
                 place(
-                    (if_french(29, 43), top, 213, 12),
+                    (if_long(29, 43), top, 213, 12),
                     checkbox(
                         feature.id,
                         feature.label,
@@ -105,7 +105,7 @@ impl Launcher {
             .child(group((2, 4, 250, 140), tr("Performances", "Performance")))
             .child(picture(13, 16, Icon::Performance, window))
             .child(place(
-                (43, if_french(13, 16), 201, 17),
+                (43, if_long(13, 16), 201, 17),
                 label(
                     tr(
                         "Indi&quez votre vitesse de connexion pour optimiser les performances.",

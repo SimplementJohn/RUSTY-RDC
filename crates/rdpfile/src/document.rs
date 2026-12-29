@@ -49,6 +49,8 @@ pub enum ParseError {
     Encoding,
     #[error("the file is too large to be an .rdp file")]
     TooLarge,
+    #[error("a group holds {0} computers at most")]
+    TooMany(usize),
 }
 
 /// Secret keys are dropped on the way in, so no copy, `Debug` output or saved file can carry a password.

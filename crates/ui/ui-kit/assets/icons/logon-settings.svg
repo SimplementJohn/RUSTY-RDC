@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Drawing "monitor" of Lucide, https://lucide.dev, ISC license: see NOTICE. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2624" />
+      <stop offset="1" stop-color="#0c0b0b" />
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb347" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#ff7a00" />
+    </linearGradient>
+    <linearGradient id="rust" gradientUnits="userSpaceOnUse" x1="4" y1="2" x2="20" y2="22">
+      <stop offset="0" stop-color="#ffb347" />
+      <stop offset="1" stop-color="#ff7a00" />
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2" />
+    </filter>
+  </defs>
+  <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.5" fill="url(#tile)" stroke="url(#edge)" />
+  <g transform="translate(6.4 6.4) scale(0.8)" fill="none" stroke="url(#rust)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <g filter="url(#glow)" opacity="0.6">
+      <rect width="20" height="14" x="2" y="3" rx="2" />
+      <line x1="8" x2="16" y1="21" y2="21" />
+      <line x1="12" x2="12" y1="17" y2="21" />
+    </g>
+    <g>
+      <rect width="20" height="14" x="2" y="3" rx="2" />
+      <line x1="8" x2="16" y1="21" y2="21" />
+      <line x1="12" x2="12" y1="17" y2="21" />
+    </g>
+  </g>
+</svg>

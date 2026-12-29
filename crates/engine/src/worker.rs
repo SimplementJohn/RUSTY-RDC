@@ -19,10 +19,15 @@ use tokio::sync::{Notify, mpsc, watch};
 use tokio::time::sleep;
 
 use crate::certificate::Trust;
+use crate::connection;
 use crate::devices::Devices;
 use crate::input::Input;
 use crate::link::Link;
-use crate::{Event, Failure, FailureKind, Framebuffer, Pointer, Rect, failure};
+use crate::stats::Counters;
+use crate::{Desktop, Event, Failure, FailureKind, Framebuffer, Pointer, Rect, failure};
+
+/// One, a second when the user read the certificate for too long, and a last one without UDP.
+pub(crate) const MAX_CLIENTS: usize = 3;
 
 /// Events waiting for us. The library waits when it is full, so it also bounds the memory.
 const OUTPUT_CAPACITY: usize = 64;
@@ -36,16 +41,20 @@ const RESIZE_DELAY: Duration = Duration::from_millis(300);
 /// Before trying again when the library's input queue is full.
 const RETRY_DELAY: Duration = Duration::from_millis(5);
 
-/// Width, height, scale.
-pub(crate) type Size = (u16, u16, u32);
-
 /// What the interface and the worker share.
 #[derive(Default)]
 pub(crate) struct Shared {
     pub(crate) framebuffer: Arc<Mutex<Framebuffer>>,
     /// An [`Event::Frame`] was sent and not taken yet.
     pub(crate) frame_sent: AtomicBool,
-    pub(crate) wanted_size: watch::Sender<Option<Size>>,
+    pub(crate) counters: Arc<Counters>,
+    pub(crate) wanted: watch::Sender<Option<Desktop>>,
+    /// The user asked for it: also when the server has to be connected to again. Until it is handled.
+    pub(crate) insist: AtomicBool,
+    /// The library connected again by itself, with the desktop it was configured with.
+    reconnected: Notify,
+    /// The library connected again to change the desktop, and is configured with that one now.
+    fell_back: AtomicBool,
     input: Mutex<Input>,
     input_ready: Notify,
     connected: watch::Sender<bool>,
@@ -68,9 +77,12 @@ impl Shared {
 
 pub(crate) struct Worker {
     pub(crate) config: Config,
+    /// The same for after a failure that may come from UDP. `None` when it is not used, or when the user
+    /// does not want to be connected again.
+    pub(crate) without_udp: Option<Config>,
     pub(crate) reconnects: Option<u32>,
     /// `None` with several monitors.
-    pub(crate) first_size: Option<Size>,
+    pub(crate) first_desktop: Desktop,
     pub(crate) settings: Settings,
     /// Made on the interface's thread. One for each client the session may use.
     pub(crate) clipboards: Vec<Box<dyn CliprdrBackendFactory + Send>>,
@@ -107,7 +119,12 @@ impl Worker {
 
     async fn run(mut self) -> Option<Failure> {
         tokio::spawn(forward_input(self.shared.clone(), self.link.clone()));
-        tokio::spawn(forward_size(self.shared.clone(), self.link.clone(), self.first_size));
+        tokio::spawn(forward_desktop(
+            self.shared.clone(),
+            self.link.clone(),
+            self.first_desktop.clone(),
+        ));
+        connection::clean_bitmap_cache();
         let devices = Devices::new(&self.settings).unwrap_or_else(|error| {
             log::warn!("no device is redirected: {error:#}");
             None
@@ -116,19 +133,31 @@ impl Worker {
             .as_ref()
             .and_then(|devices| devices.watch_drives(self.link.clone()));
 
-        let first = self.run_client(devices.as_ref()).await;
+        let mut outcome = self.run_client(devices.as_ref(), false).await;
         // Servers do not wait long for a client: this one left while the user was reading its certificate. The
         // answer is remembered, so the second connection does not ask again.
-        let read_too_long = !first.connected
-            && self.trust.accepted()
-            && matches!(&first.failure, Some(failure) if failure.kind == FailureKind::Unreachable);
+        let read_too_long = !outcome.connected && self.trust.accepted() && outcome.failed(FailureKind::Unreachable);
         if read_too_long && !self.link.is_closing() {
-            return self.run_client(devices.as_ref()).await.failure;
+            outcome = self.run_client(devices.as_ref(), false).await;
         }
-        first.failure
+        // The session still runs on the server. Two connections that cross are where the library and the servers
+        // disagree: once more, over TCP alone.
+        if outcome.connected
+            && outcome.failed(FailureKind::Protocol)
+            && !self.link.is_closing()
+            && let Some(config) = self.without_udp.take()
+        {
+            let detail = outcome.failure.map(|failure| failure.detail).unwrap_or_default();
+            log::warn!("the session failed and goes on without UDP: {detail}");
+            self.config = config;
+            let _ = self.events.send(Event::Reconnecting { attempt: 1, maximum: 1 });
+            outcome = self.run_client(devices.as_ref(), true).await;
+        }
+        outcome.failure
     }
 
-    async fn run_client(&mut self, devices: Option<&Devices>) -> Outcome {
+    /// `again`: the session was there before.
+    async fn run_client(&mut self, devices: Option<&Devices>, again: bool) -> Outcome {
         let (sender, receiver) = output_channel(OUTPUT_CAPACITY);
         let server_error = Arc::new(Mutex::new(None));
         let mut client = RdpClient::new(self.config.clone(), sender)
@@ -154,7 +183,8 @@ impl Worker {
             trust: self.trust.clone(),
             events: self.events.clone(),
             server_error,
-            was_connected: false,
+            was_connected: again,
+            again,
             failure: None,
         };
         let pump = tokio::spawn(pump.run(receiver));
@@ -172,6 +202,12 @@ struct Outcome {
     failure: Option<Failure>,
 }
 
+impl Outcome {
+    fn failed(&self, kind: FailureKind) -> bool {
+        self.failure.as_ref().is_some_and(|failure| failure.kind == kind)
+    }
+}
+
 /// Turns the library's events into ours.
 struct Pump {
     shared: Arc<Shared>,
@@ -180,6 +216,8 @@ struct Pump {
     events: mpsc::UnboundedSender<Event>,
     server_error: Arc<Mutex<Option<ErrorInfo>>>,
     was_connected: bool,
+    /// This client replaces another, and has not connected yet.
+    again: bool,
     failure: Option<Failure>,
 }
 
@@ -236,9 +274,13 @@ impl Pump {
         match event {
             RdpOutputEvent::DesktopSize(size) => self.resize(size.width.into(), size.height.into()),
             RdpOutputEvent::DesktopUpdate(update) => self.draw(&update),
-            RdpOutputEvent::Connected | RdpOutputEvent::AutoReconnected => {
+            event @ (RdpOutputEvent::Connected | RdpOutputEvent::AutoReconnected) => {
+                if std::mem::take(&mut self.again) || matches!(event, RdpOutputEvent::AutoReconnected) {
+                    self.shared.reconnected.notify_one();
+                }
                 self.shared.set_connected(true);
                 let first = !std::mem::replace(&mut self.was_connected, true);
+                log::info!("{}", if first { "connected" } else { "connected again" });
                 self.send(if first { Event::Connected } else { Event::Reconnected });
             }
             RdpOutputEvent::AutoReconnecting {
@@ -248,6 +290,7 @@ impl Pump {
                 ..
             } => {
                 self.shared.set_connected(false);
+                log::warn!("the connection is lost, attempt {attempt} of {maximum_attempts}");
                 self.send(Event::Reconnecting {
                     attempt,
                     maximum: maximum_attempts,
@@ -256,6 +299,7 @@ impl Pump {
             }
             RdpOutputEvent::DisplayResizeFallback(reason) => {
                 log::info!("the server cannot change size, connecting again: {reason:?}");
+                self.shared.fell_back.store(true, Ordering::SeqCst);
                 self.shared.set_connected(false);
                 if !matches!(reason, DisplayResizeFallbackReason::ReactivationTimedOut) {
                     self.shared.fixed_size.store(true, Ordering::SeqCst);
@@ -279,6 +323,7 @@ impl Pump {
                 let server_error = self.server_error.lock().unwrap_or_else(PoisonError::into_inner).take();
                 self.failure = failure::termination(&result, server_error);
             }
+            RdpOutputEvent::MonitorLayoutRejected => log::warn!("the server refuses these monitors"),
             _ => {}
         }
     }
@@ -288,6 +333,7 @@ impl Pump {
         if frame.size() != (width, height) {
             frame.resize(width, height);
             drop(frame);
+            log::info!("the desktop is {width}x{height}");
             self.send(Event::Resized { width, height });
         }
     }
@@ -307,7 +353,11 @@ impl Pump {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .write(rect, update.buffer());
+        self.shared
+            .counters
+            .updated(u64::from(rect.width) * u64::from(rect.height));
         if !self.shared.frame_sent.swap(true, Ordering::SeqCst) {
+            self.shared.counters.announced();
             self.send(Event::Frame);
         }
     }
@@ -341,29 +391,60 @@ async fn forward_input(shared: Arc<Shared>, link: Arc<Link>) {
     }
 }
 
-async fn forward_size(shared: Arc<Shared>, link: Arc<Link>, mut asked: Option<Size>) {
-    let mut wanted = shared.wanted_size.subscribe();
+fn desktop_size(change: &RdpInputEvent) -> Option<(u32, u32)> {
+    match change {
+        RdpInputEvent::Resize { width, height, .. } => Some(((*width).into(), (*height).into())),
+        RdpInputEvent::MonitorLayout(layout) => Some(layout.desktop_size()),
+        _ => None,
+    }
+}
+
+async fn forward_desktop(shared: Arc<Shared>, link: Arc<Link>, mut asked: Desktop) {
+    let mut configured = asked.clone();
+    let mut wanted = shared.wanted.subscribe();
     let mut connected = shared.connected.subscribe();
     // `shared` owns both senders, so waiting on them never fails.
-    while wanted.changed().await.is_ok() {
+    loop {
+        let again = tokio::select! {
+            _ = wanted.changed() => false,
+            () = shared.reconnected.notified() => true,
+        };
         while tokio::time::timeout(RESIZE_DELAY, wanted.changed()).await.is_ok() {}
-        let _ = connected.wait_for(|connected| *connected).await;
-        if shared.fixed_size.load(Ordering::SeqCst) {
-            return;
+        if shared.fell_back.swap(false, Ordering::SeqCst) {
+            configured = asked.clone();
         }
-        let size = *wanted.borrow_and_update();
-        let Some((width, height, scale_factor)) = size.filter(|_| size != asked) else {
+        if again {
+            asked = configured.clone();
+        }
+        let _ = connected.wait_for(|connected| *connected).await;
+        let insist = shared.insist.swap(false, Ordering::SeqCst);
+        let Some(desktop) = wanted.borrow_and_update().clone() else {
             continue;
         };
-        asked = size;
-        let resize = || RdpInputEvent::Resize {
-            width,
-            height,
-            scale_factor,
-            physical_size: None,
-        };
-        while !link.try_send(resize()) {
-            sleep(RETRY_DELAY).await;
+        if desktop == asked || (shared.fixed_size.load(Ordering::SeqCst) && !insist) {
+            continue;
         }
+        // A server does not answer when it has that size already, and the library would connect again in the end.
+        let has_it = again && {
+            let frame = shared.framebuffer.lock().unwrap_or_else(PoisonError::into_inner);
+            connection::layout_change(&desktop).is_ok_and(|event| desktop_size(&event) == Some(frame.size()))
+        };
+        if !has_it {
+            ask(&link, &desktop).await;
+        }
+        asked = desktop;
+    }
+}
+
+async fn ask(link: &Link, desktop: &Desktop) {
+    loop {
+        let event = match connection::layout_change(desktop) {
+            Ok(event) => event,
+            Err(error) => return log::warn!("cannot ask for these monitors: {error:#}"),
+        };
+        if link.try_send(event) {
+            return;
+        }
+        sleep(RETRY_DELAY).await;
     }
 }

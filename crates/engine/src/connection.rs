@@ -1,8 +1,9 @@
 //! From a [`Request`] to the `ironrdp-client` configuration.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use ironrdp::displaycontrol::pdu::{DeviceScaleFactor, DisplayControlMonitorLayout, MonitorLayoutEntry};
 use ironrdp::pdu::gcc::{
     ClientMonitorData, ClientMonitorExtendedData, ConnectionType, ExtendedMonitorInfo, Monitor, MonitorFlags,
     MonitorOrientation,
@@ -11,12 +12,12 @@ use ironrdp::pdu::rdp::capability_sets::MajorPlatformType;
 use ironrdp::pdu::rdp::client_info::PerformanceFlags;
 use ironrdp_cfg::{AudioMode, DriveRedirection, RemoteGuardMode};
 use ironrdp_client::config::{AudioQualityMode, ClipboardType, Config, ConfigBuilder, TransportKind};
+use ironrdp_client::rdp::RdpInputEvent;
 use ironrdp_propertyset::PropertySet;
 use ironrdp_tls::{CertificateValidation, CertificateValidationCallback};
 use rdpfile::{
     AudioCapture, AudioPlayback, AudioQuality, ColorDepth, ConnectionSpeed, Document, Drives, Experience, Value,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayoutNameW;
 
 use crate::route::Route;
 use crate::{Desktop, DesktopMonitor, Request, RequestError};
@@ -140,7 +141,7 @@ pub(crate) fn config(
         // Client.
         .with_client_build(CLIENT_BUILD)
         .with_client_dir("C:\\")
-        .with_client_name(std::env::var("COMPUTERNAME").unwrap_or_else(|_| "RUSTY-RDC".into()))
+        .with_client_name(computer_name().unwrap_or_else(|| "RUSTY-RDC".into()))
         .with_platform(MajorPlatformType::WINDOWS)
         .with_keyboard_layout(keyboard_layout())
         // Display.
@@ -202,7 +203,10 @@ pub(crate) fn config(
             })
             .with_gateway_username(&gateway.sign_in.username)
             .with_gateway_password(gateway.sign_in.password.as_str()),
-        None => builder.with_transport(TransportKind::Direct),
+        None => builder
+            .with_transport(TransportKind::Direct)
+            // Its certificate goes through the same checks as the one of TCP.
+            .with_udp_transport(request.udp),
     };
     Ok(with_desktop(builder, &request.desktop)?.build()?)
 }
@@ -247,16 +251,87 @@ pub(crate) fn drives(drives: &Drives) -> DriveRedirection {
     if drives.all {
         return DriveRedirection::all();
     }
-    let letters: Vec<_> = drives.letters.iter().map(|letter| format!("{letter}:")).collect();
+    let letters: Vec<_> = drives
+        .letters
+        .iter()
+        .filter(|letter| letter.is_ascii_alphabetic())
+        .map(|letter| format!("{letter}:"))
+        .collect();
     DriveRedirection::parse(&letters.join(";")).with_dynamic(drives.dynamic)
 }
 
+/// The library writes its cache beside the old one first. A program that ends meanwhile leaves that file behind.
+pub(crate) fn clean_bitmap_cache() {
+    if let Some(cache) = bitmap_cache() {
+        clean_beside(&cache, Duration::from_secs(60 * 60));
+    }
+}
+
+/// `age`: younger files may be in use, by another session.
+fn clean_beside(cache: &Path, age: Duration) {
+    let (Some(folder), Some(name)) = (cache.parent(), cache.file_name().and_then(|name| name.to_str())) else {
+        return;
+    };
+    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let file = entry.file_name();
+        let is_left_over = file
+            .to_str()
+            .and_then(|file| file.strip_prefix(name)?.strip_prefix('.')?.strip_suffix(".tmp"))
+            .is_some();
+        let modified = entry.metadata().and_then(|data| data.modified());
+        let is_old = modified.is_ok_and(|modified| modified.elapsed().is_ok_and(|elapsed| elapsed >= age));
+        if is_left_over && is_old {
+            _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn bitmap_cache() -> Option<PathBuf> {
+    let absolute = |name: &str| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    let cache = absolute("XDG_CACHE_HOME").or_else(|| Some(absolute("HOME")?.join(".cache")))?;
+    Some(cache.join("rusty-rdc").join("bitmap-cache.bin"))
+}
+
+fn computer_name() -> Option<String> {
+    #[cfg(windows)]
+    return std::env::var("COMPUTERNAME").ok();
+    #[cfg(target_os = "linux")]
+    {
+        // Without its domain, as Windows gives it.
+        let name = std::fs::read_to_string("/proc/sys/kernel/hostname").ok()?;
+        let name = name.trim().split('.').next()?.to_owned();
+        (!name.is_empty()).then_some(name)
+    }
+}
+
+#[cfg(windows)]
 fn bitmap_cache() -> Option<PathBuf> {
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
     Some(local.join("RustyRDC").join("bitmap-cache.bin"))
 }
 
+#[cfg(target_os = "linux")]
+static KEYBOARD_LAYOUT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x0409);
+
+/// With the number Windows gives it. For the connections to come: only the program can ask the X server.
+#[cfg(target_os = "linux")]
+pub fn set_keyboard_layout(layout: u32) {
+    KEYBOARD_LAYOUT.store(layout, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[cfg(target_os = "linux")]
 fn keyboard_layout() -> u32 {
+    KEYBOARD_LAYOUT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(windows)]
+fn keyboard_layout() -> u32 {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayoutNameW;
     let mut name = [0; 9];
     // SAFETY: the buffer has the KL_NAMELENGTH characters the function writes, terminator included.
     if unsafe { GetKeyboardLayoutNameW(&mut name) }.is_err() {
@@ -352,6 +427,37 @@ fn with_monitors(builder: ConfigBuilder, monitors: &[DesktopMonitor]) -> Result<
         .with_monitor_extended_layout(ClientMonitorExtendedData {
             extended_monitors_info: extended,
         }))
+}
+
+/// For a session that is running.
+pub(crate) fn layout_change(desktop: &Desktop) -> anyhow::Result<RdpInputEvent> {
+    let monitors = match desktop {
+        Desktop::Single { width, height, scale } => {
+            return Ok(RdpInputEvent::Resize {
+                width: *width,
+                height: *height,
+                scale_factor: *scale,
+                physical_size: None,
+            });
+        }
+        Desktop::Monitors(monitors) => monitors,
+    };
+    let entries = monitors.iter().map(|monitor| {
+        let entry = if monitor.primary {
+            MonitorLayoutEntry::new_primary(monitor.width, monitor.height)
+        } else {
+            MonitorLayoutEntry::new_secondary(monitor.width, monitor.height)
+        }?;
+        let scale = valid_scale(monitor.scale);
+        entry
+            .with_position(monitor.left, monitor.top)?
+            .with_device_scale_factor(DeviceScaleFactor::from_desktop_scale_factor(scale))
+            .with_desktop_scale_factor(scale)
+    });
+    let entries = entries.collect::<Result<Vec<_>, _>>()?;
+    Ok(RdpInputEvent::MonitorLayout(DisplayControlMonitorLayout::new(
+        &entries,
+    )?))
 }
 
 #[cfg(test)]

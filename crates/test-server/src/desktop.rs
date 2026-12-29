@@ -25,6 +25,7 @@ impl RdpServerInputHandler for Input {
         let (scancode, extended, pressed) = match event {
             KeyboardEvent::Pressed { code, extended, .. } => (code, extended, true),
             KeyboardEvent::Released { code, extended, .. } => (code, extended, false),
+            KeyboardEvent::UnicodePressed(character) => return record(&self.0, Seen::Character(character)),
             _ => return,
         };
         record(
@@ -63,6 +64,10 @@ impl Desktop {
         }
     }
 
+    pub(crate) fn size_setter(&self) -> watch::Sender<(u16, u16)> {
+        self.size.clone()
+    }
+
     fn current_size(&self) -> DesktopSize {
         let (width, height) = *self.size.borrow();
         DesktopSize { width, height }
@@ -96,6 +101,11 @@ impl RdpServerDisplay for Desktop {
             sent: false,
             size,
         }))
+    }
+
+    /// How many the client may ask for.
+    async fn monitor_count(&mut self) -> u32 {
+        16
     }
 
     fn request_layout(&mut self, layout: DisplayControlMonitorLayout) {

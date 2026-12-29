@@ -1,4 +1,4 @@
-# Builds rusty-rdc.exe for x64 and ARM64. A `v*` tag also publishes a GitHub release; a tag with `-`
+# Builds rusty-rdc.exe for x64 and ARM64, alone and as the zip of the Rusty Files add-on, and the .deb and the AppImage for Linux. A `v*` tag also publishes a GitHub release; a tag with `-`
 # (v0.2.0-rc.1) is a pre-release. A manual run on a branch only builds. nightly.yml starts it on a nightly tag.
 # Tests live in test.yml.
 name: Build
@@ -41,7 +41,8 @@ jobs:
       TARGET: ${{ matrix.target }}
       # The exe is all we ship: without this it needs the Visual C++ runtime, which a fresh Windows lacks.
       RUSTFLAGS: -C target-feature=+crt-static
-      # Public half of the update signing key. A build without it reports new versions but installs none.
+      CMAKE_TOOLCHAIN_FILE: ${{ github.workspace }}/.github/static-crt.cmake
+      # Public half of the update signing key. It also marks the build as ours: see `is_official` in crates/updater.
       RUSTY_RDC_UPDATE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,9 +64,52 @@ jobs:
           path: target/${{ matrix.target }}/release/rusty-rdc.exe
           if-no-files-found: error
 
+  linux:
+    name: Linux x64
+    # The oldest system we support: a program needs the C library it was linked with, or a newer one.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      RUSTY_RDC_UPDATE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
+
+      - name: Install packages
+        run: sudo apt-get update -q && xargs sudo apt-get install -yq --no-install-recommends < packaging/linux/build-packages.txt
+
+      - name: Build
+        run: cargo build -p app --release --locked
+
+      # A manual run has no tag: its files get the version of Cargo.toml.
+      - name: Package
+        run: |
+          set -euo pipefail
+          version="$(cargo metadata --format-version 1 --no-deps --locked | jq -r '.packages[] | select(.name == "app").version')"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          bash packaging/linux/package.sh target/release/rusty-rdc "$version" dist
+
+      # Both start where only the program and what it says it needs are installed.
+      - name: Try them
+        run: |
+          set -euo pipefail
+          sudo apt-get install -yq ./dist/*.deb
+          rusty-rdc --version
+          ./dist/*.AppImage --appimage-extract-and-run --version
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rusty-rdc-linux-x64
+          path: dist/*
+          if-no-files-found: error
+
   release:
     name: Release
-    needs: build
+    needs: [build, linux]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -114,10 +158,19 @@ jobs:
           for arch in x64 arm64; do
             cp "dist/rusty-rdc-windows-$arch/rusty-rdc.exe" "release/rusty-rdc-$version-windows-$arch.exe"
           done
+          cp dist/rusty-rdc-linux-x64/* release/
           # Installs the toolchain of rust-toolchain.toml: the script reads the crates with cargo metadata.
           rustup toolchain install --no-self-update
           python3 .github/scripts/third_party_licenses.py "release/rusty-rdc-$version-THIRD_PARTY_LICENSES.txt"
           cp NOTICE "release/rusty-rdc-$version-NOTICE.txt"
+          # The add-on of Rusty Files: the program at the top, with the name of the add-on (docs/decisions/0024).
+          for arch in x64 arm64; do
+            folder="$RUNNER_TEMP/addon-$arch"
+            mkdir "$folder"
+            cp "dist/rusty-rdc-windows-$arch/rusty-rdc.exe" LICENSE NOTICE "$folder"
+            cp "release/rusty-rdc-$version-THIRD_PARTY_LICENSES.txt" "$folder/THIRD_PARTY_LICENSES.txt"
+            (cd "$folder" && zip -9 -X "$GITHUB_WORKSPACE/release/rusty-rdc-$version-addon-$arch.zip" ./*)
+          done
 
       # The app installs an update only with this signature. It covers the version, the architecture and the bytes:
       # same line as `message` in crates/updater/src/signature.rs.
@@ -133,11 +186,14 @@ jobs:
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           (umask 077; printf '%s\n' "$RELEASE_SIGNING_KEY" > "$work/key")
-          # The public key is the one compiled into the app, so a mismatched secret fails here.
+          # The app checks with the key in its source, so another variable or secret fails here.
+          grep -qF "\"$PUBLIC_KEY\"" crates/updater/src/lib.rs
           { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; printf '%s' "$PUBLIC_KEY" | base64 -d; } |
             openssl pkey -pubin -inform DER -out "$work/public"
-          for arch in x64 arm64; do
-            program="release/rusty-rdc-${TAG#v}-windows-$arch.exe"
+          # The .deb has none: its updates are not ours to install.
+          for file in x64=windows-x64.exe arm64=windows-arm64.exe linux-x64=linux-x64.AppImage; do
+            arch="${file%%=*}"
+            program="release/rusty-rdc-${TAG#v}-${file#*=}"
             hash="$(sha256sum "$program" | cut -d' ' -f1)"
             printf 'rusty-rdc update %s %s sha256:%s\n' "$TAG" "$arch" "$hash" > "$work/message"
             openssl pkeyutl -sign -inkey "$work/key" -rawin -in "$work/message" -out "$work/signature"
@@ -163,3 +219,18 @@ jobs:
           body_path: ${{ runner.temp }}/notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
+
+  # A job of its own: if it fails, the release is out all the same.
+  rusty-files:
+    name: Tell Rusty Files
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start rusty-files.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run rusty-files.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$GITHUB_REF_NAME"

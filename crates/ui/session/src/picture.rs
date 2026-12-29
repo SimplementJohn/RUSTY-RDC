@@ -6,7 +6,7 @@ use engine::{Rect, Session, TILE};
 use gpui_kit::*;
 use image::{Frame, RgbaImage};
 
-use crate::placement::Placement;
+use crate::{placement::Placement, switch::reduce};
 
 #[derive(Default)]
 pub struct Picture {
@@ -31,6 +31,11 @@ impl Picture {
         self.size
     }
 
+    #[cfg(test)]
+    pub fn set_size(&mut self, size: (u32, u32)) {
+        self.size = size;
+    }
+
     /// Replaces the tiles that changed. Called while a window draws, so at most once per screen refresh however many
     /// updates the server sends, and never while every window is minimized.
     pub fn refresh(&mut self, session: &Session, window: &mut Window, cx: &mut App) {
@@ -38,13 +43,11 @@ impl Picture {
             return;
         }
         session.take_frame_signal();
-        let mut changed = Vec::new();
-        let size = {
+        let (changed, size) = {
             let framebuffer = session.framebuffer();
-            // Only copies here: the engine waits for this lock.
+            // Nothing slow here: the engine waits for this lock.
             let mut framebuffer = framebuffer.lock().unwrap_or_else(PoisonError::into_inner);
-            framebuffer.take_dirty(|index, rect, pixels| changed.push((index, rect, pixels)));
-            framebuffer.size()
+            (framebuffer.take_dirty(), framebuffer.size())
         };
         if size != self.size {
             self.size = size;
@@ -53,7 +56,9 @@ impl Picture {
                 release(old, window, cx);
             }
         }
-        for (index, rect, pixels) in changed {
+        for engine::Tile { index, rect, pixels } in changed {
+            // GPUI wants pixels of its own.
+            let pixels = Arc::unwrap_or_clone(pixels);
             // GPUI keeps images in BGRA too: the "RGBA" of the type is only a name here.
             let tile = RgbaImage::from_raw(rect.width, rect.height, pixels).map(|pixels| Tile {
                 rect,
@@ -61,6 +66,19 @@ impl Picture {
             });
             release(std::mem::replace(&mut self.tiles[index], tile), window, cx);
         }
+    }
+
+    /// A small copy, for the dock.
+    pub fn reduced(&self, most: (u32, u32)) -> Option<Arc<RenderImage>> {
+        let columns = self.size.0.div_ceil(TILE);
+        reduce(self.size, most, |x, y| {
+            let index = (y / TILE * columns + x / TILE) as usize;
+            let color = self.tiles.get(index).and_then(Option::as_ref).and_then(|tile| {
+                let place = ((y - tile.rect.y) * tile.rect.width + x - tile.rect.x) as usize * 4;
+                tile.image.as_bytes(0)?.get(place..place + 4)?.try_into().ok()
+            });
+            color.unwrap_or_default()
+        })
     }
 
     /// The tiles a window shows, with their place in logical pixels. The others must not go to its graphics memory.
@@ -84,6 +102,11 @@ impl Picture {
 }
 
 impl Tile {
+    /// Out of the graphics memory. A window that still shows it takes it again.
+    pub fn release(self, window: &mut Window, cx: &mut App) {
+        release(Some(self), window, cx);
+    }
+
     pub fn paint(self, bounds: Bounds<Pixels>, window: &mut Window) {
         if let Err(error) = window.paint_image(bounds, bounds, Corners::default(), self.image, 0, false) {
             log::error!("cannot draw a part of the remote desktop: {error:#}");

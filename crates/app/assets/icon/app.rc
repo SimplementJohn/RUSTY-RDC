@@ -2,6 +2,8 @@
 
 // Resource 1: Explorer and the taskbar show the first icon.
 1 ICON "rusty-rdc.ico"
+// Resource 2: the files that open with the program. See crates/win/src/install.rs.
+2 ICON "connection-file.ico"
 
 1 VERSIONINFO
 FILEVERSION APP_VERSION_NUMBERS

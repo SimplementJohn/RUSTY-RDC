@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 anyhow.workspace = true
-ironrdp = { workspace = true, features = ["cliprdr", "connector", "graphics", "mstsgu", "session"] }
+ironrdp = { workspace = true, features = ["cliprdr", "connector", "displaycontrol", "graphics", "mstsgu", "session"] }
 ironrdp-cfg.workspace = true
 ironrdp-client.workspace = true
 ironrdp-cliprdr-native.workspace = true
@@ -25,12 +25,22 @@ sha2.workspace = true
 smallvec.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-windows.workspace = true
 x509-cert.workspace = true
 zeroize.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
 [dev-dependencies]
+ironrdp-core.workspace = true
+ironrdp-dvc.workspace = true
+ironrdp-pdu.workspace = true
+ironrdp-svc.workspace = true
 rcgen.workspace = true
+tempfile.workspace = true
 test-server.workspace = true
 
 [lints]

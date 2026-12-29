@@ -1,7 +1,24 @@
 //! Where the remote desktop is in a window, in physical pixels.
 
-use engine::Rect;
+use engine::{Desktop, DesktopMonitor, Rect};
 use win::monitors::Monitor;
+
+/// One desktop over these monitors. The protocol wants a primary one, at 0, 0: the first when there is none.
+pub fn desktop_over(monitors: &[Monitor]) -> Desktop {
+    let primary = monitors.iter().position(|monitor| monitor.primary).unwrap_or(0);
+    let origin = monitors
+        .get(primary)
+        .map_or((0, 0), |monitor| (monitor.left, monitor.top));
+    let relative = monitors.iter().enumerate().map(|(index, monitor)| DesktopMonitor {
+        left: monitor.left - origin.0,
+        top: monitor.top - origin.1,
+        width: monitor.width,
+        height: monitor.height,
+        primary: index == primary,
+        scale: monitor.scale,
+    });
+    Desktop::Monitors(relative.collect())
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Placement {
@@ -10,6 +27,22 @@ pub struct Placement {
     /// Window pixels for one remote pixel.
     pub scale: f32,
     pub desktop: (u32, u32),
+}
+
+/// The size of the desktop that covers them all.
+pub fn extent(monitors: &[Monitor]) -> (u32, u32) {
+    let span = |start: fn(&Monitor) -> i32, length: fn(&Monitor) -> u32| {
+        let end = monitors
+            .iter()
+            .map(|monitor| start(monitor) + length(monitor) as i32)
+            .max();
+        let start = monitors.iter().map(start).min();
+        end.zip(start).map_or(0, |(end, start)| (end - start) as u32)
+    };
+    (
+        span(|monitor| monitor.left, |monitor| monitor.width),
+        span(|monitor| monitor.top, |monitor| monitor.height),
+    )
 }
 
 impl Placement {
@@ -39,17 +72,29 @@ impl Placement {
     pub fn on_monitor(desktop: (u32, u32), monitors: &[Monitor], index: usize) -> Self {
         let left = monitors.iter().map(|monitor| monitor.left).min().unwrap_or(0);
         let top = monitors.iter().map(|monitor| monitor.top).min().unwrap_or(0);
-        let right = monitors.iter().map(|monitor| monitor.left + monitor.width as i32).max();
-        let bottom = monitors.iter().map(|monitor| monitor.top + monitor.height as i32).max();
-        let all = right.zip(bottom).map(|(right, bottom)| (right - left, bottom - top));
         let monitor = monitors[index];
-        if all == Some((desktop.0 as i32, desktop.1 as i32)) {
+        if extent(monitors) == desktop {
             Self::unscaled(desktop, (left - monitor.left, top - monitor.top))
         } else if index == 0 {
             // The server made a desktop for one monitor only.
             Self::unscaled(desktop, (0, 0))
         } else {
             Self::unscaled(desktop, (monitor.width as i32, 0))
+        }
+    }
+
+    /// The desktop still covers these monitors, and the window only shows the first: all of the window, so that nothing
+    /// of the others is in view.
+    pub fn of_first(monitors: &[Monitor], client: (u32, u32)) -> Self {
+        let desktop = extent(monitors);
+        let whole = Self::on_monitor(desktop, monitors, 0);
+        let monitor = monitors[0];
+        let scale = |client: u32, length: u32| client as f32 / length.max(1) as f32;
+        let scale = scale(client.0, monitor.width).max(scale(client.1, monitor.height));
+        Self {
+            origin: (whole.origin.0 * scale, whole.origin.1 * scale),
+            scale,
+            desktop,
         }
     }
 
@@ -123,6 +168,17 @@ mod tests {
         let [primary, second] = [0, 1].map(|index| Placement::on_monitor((1920, 1080), &monitors, index));
         assert!(primary.contains(0., 0.));
         assert!(!second.contains(1919., 0.));
+    }
+
+    #[test]
+    fn the_first_monitor_alone_fills_a_window() {
+        let monitors = [monitor(0, 0, true), monitor(-1920, 200, false)];
+        let full = Placement::of_first(&monitors, (1920, 1080));
+        assert_eq!(full, Placement::on_monitor((3840, 1280), &monitors, 0));
+        // Of another shape: a part is cut off, and the other monitor stays out of view.
+        let window = Placement::of_first(&monitors, (960, 270));
+        assert_eq!(window.to_remote(0., 0.), (1920, 0));
+        assert_eq!(window.to_remote(959., 0.), (3838, 0));
     }
 
     #[test]

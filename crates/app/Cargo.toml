@@ -18,12 +18,18 @@ embed-resource = "3"
 [dependencies]
 credentials.workspace = true
 dialogs.workspace = true
+dock.workspace = true
 engine.workspace = true
 gpui-kit.workspace = true
 launcher.workspace = true
 log.workspace = true
 rdpfile.workspace = true
+serde_json.workspace = true
 session.workspace = true
+split.workspace = true
+ssh.workspace = true
+terminal.workspace = true
+tokio.workspace = true
 ui-kit.workspace = true
 updater.workspace = true
 win.workspace = true
@@ -31,7 +37,7 @@ zeroize.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true
-serde_json.workspace = true
+gpui-kit = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 test-server.workspace = true
 

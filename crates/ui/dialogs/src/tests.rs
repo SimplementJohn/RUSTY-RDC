@@ -2,64 +2,20 @@ use std::{cell::RefCell, rc::Rc};
 
 use engine::{CertificateInfo, CertificateReply};
 use gpui_kit::{AnyWindowHandle, App, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
-use rdpfile::{AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, GatewayLogon, GatewayUsage};
-use windows::{
-    Win32::{
-        Foundation::HWND,
-        UI::{
-            Input::KeyboardAndMouse::IsWindowEnabled,
-            WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP},
-        },
-    },
-    core::w,
+use rdpfile::{
+    AudioCapture, AudioPlayback, AudioQuality, Drives, Gateway, GatewayLogon, GatewayUsage, Logo, Protocol, SshSignIn,
 };
+#[cfg_attr(windows, path = "tests/owner_windows.rs")]
+#[cfg_attr(target_os = "linux", path = "tests/owner_linux.rs")]
+mod owner;
+
+use owner::Owner;
 
 use super::{
-    AudioChoice, Done, ResourceChoice, audio, certificate, confirm, gateway, message, progress, resources, sign_in,
+    AskAnswer, Asked, AskedField, AudioChoice, Done, GroupEntry, HostKeyQuestion, ImportEntry, PasswordChange,
+    ResourceChoice, ask, audio, certificate, confirm, gateway, group, host_key, import, message, progress, resources,
+    server, sign_in,
 };
-
-/// A real, invisible window: the dialogs disable it.
-struct Owner(HWND);
-
-impl Owner {
-    fn new() -> Self {
-        let style = (WINDOW_EX_STYLE::default(), WS_POPUP);
-        // SAFETY: a plain system class, without parameter.
-        let window = unsafe {
-            CreateWindowExW(
-                style.0,
-                w!("STATIC"),
-                None,
-                style.1,
-                0,
-                0,
-                10,
-                10,
-                None,
-                None,
-                None,
-                None,
-            )
-        };
-        Self(window.unwrap())
-    }
-
-    fn hwnd(&self) -> isize {
-        self.0.0 as isize
-    }
-
-    fn enabled(&self) -> bool {
-        // SAFETY: the window lives as long as `self`.
-        unsafe { IsWindowEnabled(self.0) }.as_bool()
-    }
-}
-
-impl Drop for Owner {
-    fn drop(&mut self) {
-        // SAFETY: created by this thread, and not used any more.
-        _ = unsafe { DestroyWindow(self.0) };
-    }
-}
 
 type Answers<T> = Rc<RefCell<Vec<Option<T>>>>;
 
@@ -238,7 +194,8 @@ fn resources_tick_one_drive(cx: &mut TestAppContext) {
     let expected = ResourceChoice {
         smart_cards: true,
         webauthn: true,
-        ports: true,
+        // Off elsewhere: the box does not answer.
+        ports: cfg!(windows),
         drives: Drives {
             all: false,
             dynamic: true,
@@ -268,4 +225,240 @@ fn a_gateway_without_a_name_is_refused(cx: &mut TestAppContext) {
     assert_eq!(answer.host, "gw.example");
     assert_eq!(answer.usage, GatewayUsage::Use { bypass_local: true });
     assert_eq!(answer.logon, GatewayLogon::SmartCard);
+}
+
+#[gpui_kit::test]
+fn a_server_is_filled_in_with_the_keyboard(cx: &mut TestAppContext) {
+    let new = rdpfile::Server::new(rdpfile::Document::default());
+    let (answers, mut window) = show(cx, |done, cx| server(0, new, None, Some(false), done, cx));
+    // Without an address there is nothing to save.
+    window.simulate_input("Paie");
+    window.simulate_keystrokes("enter");
+    assert!(answers.borrow().is_empty());
+    window.simulate_input("srv.example");
+    window.simulate_keystrokes("tab tab");
+    window.simulate_input("not-a-password");
+    // A password needs a user name: the focus goes there.
+    window.simulate_keystrokes("enter");
+    assert!(answers.borrow().is_empty());
+    window.simulate_input("alice");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(
+        (answer.server.title(), answer.server.address()),
+        ("Paie", "srv.example")
+    );
+    assert_eq!(answer.server.document.str("username"), Some("alice"));
+    assert!(!answer.more && answer.picture.is_none());
+    assert!(!format!("{answer:?}").contains("not-a-password"));
+    assert!(matches!(answer.password, PasswordChange::Replace(password) if *password == "not-a-password"));
+}
+
+#[gpui_kit::test]
+fn an_ssh_server_gets_its_port_and_its_logo(cx: &mut TestAppContext) {
+    let new = rdpfile::Server::new(rdpfile::Document::default());
+    let (answers, mut window) = show(cx, |done, cx| server(0, new.clone(), None, Some(false), done, cx));
+    window.simulate_keystrokes("alt-h alt-d");
+    // As for the program of the command line.
+    window.simulate_input("alice@srv-ssh.example");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(answer.server.address(), "srv-ssh.example:22");
+    assert_eq!(answer.server.document.str("username"), Some("alice"));
+    assert_eq!(answer.server.protocol, Protocol::Ssh(SshSignIn::Password));
+    assert_eq!(answer.server.logo, Logo::Drawn("terminal".into()));
+
+    // Back to a remote desktop: as if nothing had happened.
+    let (answers, mut window) = show(cx, |done, cx| server(0, new.clone(), None, Some(false), done, cx));
+    window.simulate_keystrokes("alt-h alt-r alt-d");
+    window.simulate_input("srv.example");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(answer.server.address(), "srv.example");
+    assert_eq!(answer.server.logo, new.logo);
+    assert_eq!(answer.server.protocol, Protocol::Rdp);
+
+    // The logo the user chose stays.
+    let mut chosen = new;
+    chosen.logo = Logo::Drawn("cloud".into());
+    let (answers, mut window) = show(cx, |done, cx| server(0, chosen, None, Some(false), done, cx));
+    window.simulate_keystrokes("alt-h alt-d");
+    window.simulate_input("[2001:db8::1]:2222");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(answer.server.address(), "[2001:db8::1]:2222");
+    assert_eq!(answer.server.logo, Logo::Drawn("cloud".into()));
+}
+
+#[gpui_kit::test]
+fn questions_are_answered_in_their_order(cx: &mut TestAppContext) {
+    let asked = Asked {
+        heading: "srv-ssh.example".into(),
+        fields: vec![
+            AskedField {
+                caption: "User".into(),
+                visible: true,
+                required: true,
+                value: String::new(),
+            },
+            AskedField {
+                caption: "Password".into(),
+                ..AskedField::default()
+            },
+        ],
+        ..Asked::default()
+    };
+    let (answers, mut window) = show(cx, |done, cx| ask(0, "SSH", asked, done, cx));
+    window.simulate_keystrokes("enter");
+    assert!(answers.borrow().is_empty(), "a user is needed");
+    window.simulate_input("alice");
+    window.simulate_keystrokes("tab");
+    window.simulate_input("not-a-password");
+    window.simulate_keystrokes("enter");
+    let AskAnswer { answers, remember } = answers.borrow_mut().remove(0).unwrap();
+    let answers: Vec<_> = answers.iter().map(|answer| answer.as_str()).collect();
+    assert_eq!(answers, ["alice", "not-a-password"]);
+    assert!(!remember);
+}
+
+#[gpui_kit::test]
+fn the_key_of_a_server_is_accepted_only_on_yes(cx: &mut TestAppContext) {
+    for known in [None, Some("SHA256:other".to_owned())] {
+        let asked = HostKeyQuestion {
+            host: "srv-ssh.example:22".into(),
+            algorithm: "ssh-ed25519".into(),
+            fingerprint: "SHA256:demo".into(),
+            known,
+        };
+        for (keys, expected) in [("enter", None), ("escape", None), ("alt-o", Some(()))] {
+            let (answers, mut window) = show(cx, |done, cx| host_key(0, asked.clone(), done, cx));
+            window.simulate_keystrokes(keys);
+            assert_eq!(*answers.borrow(), [expected], "{keys}");
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn an_untouched_password_is_kept(cx: &mut TestAppContext) {
+    let mut known = rdpfile::Server::new(rdpfile::Document::default());
+    known
+        .document
+        .set("full address", rdpfile::Value::Str("srv.example".into()));
+    let (answers, mut window) = show(cx, |done, cx| server(0, known, None, Some(true), done, cx));
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert!(matches!(answer.password, PasswordChange::Keep));
+}
+
+#[gpui_kit::test]
+fn a_server_of_a_file_has_no_password(cx: &mut TestAppContext) {
+    let new = rdpfile::Server::new(rdpfile::Document::default());
+    let (answers, mut window) = show(cx, |done, cx| server(0, new, None, None, done, cx));
+    window.simulate_keystrokes("tab");
+    window.simulate_input("srv.example");
+    window.simulate_keystrokes("tab");
+    window.simulate_input("alice");
+    window.simulate_keystrokes("tab");
+    window.simulate_input("Prod");
+    window.simulate_keystrokes("enter");
+    let answer = answers.borrow_mut().remove(0).unwrap();
+    assert_eq!(answer.server.tags, ["Prod"]);
+    assert_eq!(answer.server.document.str("username"), Some("alice"));
+    assert!(matches!(answer.password, PasswordChange::Keep));
+}
+
+#[gpui_kit::test]
+fn a_group_keeps_the_ticked_computers_with_their_changes(cx: &mut TestAppContext) {
+    let entry = |address: &str, chosen| {
+        let mut document = rdpfile::Document::default();
+        document.set("full address", rdpfile::Value::Str(address.into()));
+        GroupEntry {
+            server: rdpfile::Server::new(document),
+            picture: None,
+            file: None,
+            chosen,
+        }
+    };
+    let entries = vec![
+        entry("a.example", true),
+        entry("b.example", false),
+        entry("c.example", true),
+    ];
+    let (answers, mut cx) = show(cx, |done, cx| group(0, "Paie".into(), entries, None, done, cx));
+    // The name of the first computer, then down one place.
+    cx.simulate_keystrokes("alt-o");
+    cx.simulate_input("Un");
+    cx.simulate_keystrokes("alt-s");
+    // Not without an address: a new computer keeps the window open.
+    cx.simulate_keystrokes("alt-a alt-c");
+    assert!(answers.borrow().is_empty());
+    cx.simulate_input("d.example");
+    cx.simulate_keystrokes("alt-c");
+    let answers = answers.borrow();
+    let [Some(answer)] = &answers[..] else {
+        panic!("{answers:?}");
+    };
+    assert!(answer.file.is_none());
+    assert_eq!(answer.group.name, "Paie");
+    let members = answer.group.members.iter();
+    let members: Vec<_> = members
+        .map(|member| (member.server.title(), member.server.address()))
+        .collect();
+    assert_eq!(
+        members,
+        [
+            ("Un", "a.example"),
+            ("c.example", "c.example"),
+            ("d.example", "d.example")
+        ]
+    );
+}
+
+#[gpui_kit::test]
+fn a_group_goes_back_into_its_file(cx: &mut TestAppContext) {
+    let mut document = rdpfile::Document::default();
+    document.set("full address", rdpfile::Value::Str("a.example".into()));
+    let entries = vec![GroupEntry {
+        server: rdpfile::Server::new(document),
+        picture: None,
+        file: None,
+        chosen: true,
+    }];
+    let file = std::path::PathBuf::from("Paie.rrdp");
+    let from = Some(file.clone());
+    let (answers, mut cx) = show(cx, |done, cx| group(0, "Paie".into(), entries, from, done, cx));
+    cx.simulate_keystrokes("alt-a");
+    cx.simulate_input("b.example");
+    cx.simulate_keystrokes("enter");
+    let answers = answers.borrow();
+    let answer = answers[0].as_ref().unwrap();
+    assert_eq!(answer.file, Some(file));
+    assert_eq!(answer.group.members.len(), 2);
+}
+
+#[gpui_kit::test]
+fn an_import_leaves_out_what_is_saved_already(cx: &mut TestAppContext) {
+    let entry = |address: &str, known| {
+        let mut document = rdpfile::Document::default();
+        document.set("full address", rdpfile::Value::Str(address.into()));
+        ImportEntry {
+            server: rdpfile::Server::new(document),
+            known,
+            chosen: !known,
+        }
+    };
+    let entries = || vec![entry("a.example", true), entry("b.example", false)];
+    let addresses = |answers: &[Option<Vec<rdpfile::Server>>]| {
+        let servers = answers[0].as_ref().unwrap().iter();
+        servers.map(|server| server.address().to_owned()).collect::<Vec<_>>()
+    };
+    let (answers, mut window) = show(cx, |done, cx| import(0, entries(), Vec::new(), done, cx));
+    window.simulate_keystrokes("enter");
+    assert_eq!(addresses(&answers.borrow()), ["b.example"]);
+    let (answers, mut window) = show(cx, |done, cx| import(0, entries(), Vec::new(), done, cx));
+    // All, then none: nothing to import keeps the window open.
+    window.simulate_keystrokes("alt-t alt-t enter");
+    assert!(answers.borrow().is_empty());
+    window.simulate_keystrokes("alt-t enter");
+    assert_eq!(addresses(&answers.borrow()), ["a.example", "b.example"]);
 }

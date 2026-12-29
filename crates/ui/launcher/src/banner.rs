@@ -1,19 +1,19 @@
 use gpui_kit::*;
-use ui_kit::{i18n::tr, icon::logo, theme};
+use ui_kit::{fonts, i18n::tr, icon::logo, theme};
 
 /// The banner and the grooved line under it.
 pub const HEIGHT: f32 = 72.;
 
 pub fn banner(window: &Window) -> impl IntoElement {
-    // The modern style shows the material of the window here.
-    let (gradient, groove) = if theme::is_modern() {
+    // The Rusty style shows the material of the window here.
+    let (gradient, groove) = if theme::is_rusty() {
         (Vec::new(), Vec::new())
     } else {
         (theme::banner_rows().to_vec(), theme::banner_groove().to_vec())
     };
     let gradient = gradient.windows(2).map(|pair| {
         let ((top, from), (bottom, to)) = (pair[0], pair[1]);
-        let color = linear_gradient(180., linear_color_stop(rgb(from), 0.), linear_color_stop(rgb(to), 1.));
+        let color = linear_gradient(180., linear_color_stop(from, 0.), linear_color_stop(to, 1.));
         div().w_full().h(theme::dp(bottom - top)).bg(color)
     });
     let title = |left: f32, top: f32, size: f32, text: &'static str| {
@@ -31,16 +31,18 @@ pub fn banner(window: &Window) -> impl IntoElement {
         .relative()
         .w_full()
         .h(theme::dp(HEIGHT))
-        .font_family(if theme::is_modern() {
+        .font_family(if theme::is_rusty() {
             theme::heading_font()
-        } else {
+        } else if cfg!(windows) {
             "Tahoma"
+        } else {
+            fonts::TEXT
         })
         .children(gradient)
         .children(
             groove
                 .into_iter()
-                .map(|color| div().w_full().h(theme::dp(1.)).bg(rgb(color))),
+                .map(|color| div().w_full().h(theme::dp(1.)).bg(color)),
         )
         .child(
             div()

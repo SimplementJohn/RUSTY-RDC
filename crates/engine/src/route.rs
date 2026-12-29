@@ -5,6 +5,7 @@ use ironrdp_client::config::Destination;
 use rdpfile::{Document, Gateway, GatewayLogon, GatewayUsage};
 use rustls::pki_types::ServerName;
 
+use crate::stats::Target;
 use crate::{Request, RequestError, SignIn};
 
 const DEFAULT_PORT: u16 = 3389;
@@ -28,6 +29,15 @@ impl Route {
             server: destination(&request.settings.address, &request.document)?,
             gateway: gateway(&request.settings.gateway, request)?,
         })
+    }
+}
+
+impl Route {
+    pub(crate) fn target(&self) -> Target {
+        Target {
+            server: (self.server.name().to_owned(), self.server.port()),
+            gateway: self.gateway.as_ref().map(|gateway| gateway.endpoint.clone()),
+        }
     }
 }
 

@@ -31,6 +31,11 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_key_in_the_program_is_a_key() {
+        assert_eq!(STANDARD.decode(crate::PUBLIC_KEY).unwrap().len(), 32);
+    }
+
+    #[test]
     fn only_the_signed_bytes_version_and_architecture_pass() {
         let pair = Ed25519KeyPair::generate().unwrap();
         let key = STANDARD.encode(pair.public_key().as_ref());

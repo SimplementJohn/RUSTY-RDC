@@ -5,6 +5,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const EXTENSION: &str = if cfg!(windows) { "exe" } else { "AppImage" };
+
 pub struct Paths {
     program: PathBuf,
     previous: PathBuf,
@@ -12,16 +14,13 @@ pub struct Paths {
 }
 
 impl Paths {
-    pub fn current() -> io::Result<Self> {
-        Ok(Self::beside(&std::env::current_exe()?))
-    }
-
     /// Same folder, because a rename cannot cross volumes.
-    fn beside(program: &Path) -> Self {
+    pub fn beside(program: &Path) -> Self {
+        let named = |step: &str| program.with_extension(format!("{step}.{EXTENSION}"));
         Self {
             program: program.to_owned(),
-            previous: program.with_extension("old.exe"),
-            staged: program.with_extension("new.exe"),
+            previous: named("old"),
+            staged: named("new"),
         }
     }
 }
@@ -36,6 +35,9 @@ pub fn install(paths: &Paths, program: &[u8]) -> io::Result<()> {
             let _ = fs::remove_file(&paths.staged);
         })?;
     drop(staged);
+    // Elsewhere than in Windows, a program is a file that is marked as one.
+    #[cfg(unix)]
+    fs::set_permissions(&paths.staged, fs::metadata(&paths.program)?.permissions())?;
     if paths.previous.exists() {
         fs::remove_file(&paths.previous)?;
     }
