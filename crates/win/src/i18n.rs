@@ -116,6 +116,10 @@ impl Language {
     }
 
     pub fn from_code(code: &str) -> Option<Self> {
+        // The Korean locale is also commonly supplied as a regional tag.
+        if code.eq_ignore_ascii_case("ko-KR") || code.eq_ignore_ascii_case("ko_KR") {
+            return Some(Self::Korean);
+        }
         let known = KNOWN.iter().find(|about| about.code.eq_ignore_ascii_case(code))?;
         Some(known.language)
     }
@@ -242,8 +246,11 @@ mod tests {
     fn korean_is_registered_and_has_translations() {
         let korean = Language::from_code("ko").unwrap();
         assert_eq!(korean, Language::Korean);
+        assert_eq!(Language::from_code("ko-KR"), Some(Language::Korean));
+        assert_eq!(Language::from_code("KO_kr"), Some(Language::Korean));
         assert_eq!(korean.name(), "한국어");
         assert_eq!(korean.texts()["Connect"], "연결");
+        assert_eq!(korean.texts()["by"], "×");
         assert_eq!(korean.texts()["Connecting to: {host}"], "연결 중: {host}");
     }
 
