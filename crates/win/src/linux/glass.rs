@@ -9,6 +9,18 @@ pub struct Glass {
     pub saturation: u8,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Off,
+    Starting,
+    Running,
+    Failed,
+}
+
+pub fn state(_: isize) -> State {
+    State::Off
+}
+
 pub fn is_attached(_: isize, _: bool) -> bool {
     false
 }
@@ -21,6 +33,6 @@ pub fn attach(_: isize, _: bool, _: Glass) -> bool {
 
 pub fn detach(_: isize) {}
 
-pub fn tidy() -> bool {
-    true
+pub fn tidy() -> Option<String> {
+    None
 }

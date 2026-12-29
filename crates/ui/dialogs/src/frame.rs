@@ -178,8 +178,8 @@ pub fn open<T: 'static, V: Render>(
                         true
                     });
                     theme::follow_windows(window, cx);
-                    theme::dress(window);
-                    ui_kit::host::observe(window, cx, |window, _| theme::dress(window));
+                    theme::keep_dressed(window, cx);
+                    ui_kit::host::observe(window, cx, theme::dress);
                     let focus = cx.focus_handle();
                     focus.focus(window, cx);
                     let cancel = answer.cancel();
