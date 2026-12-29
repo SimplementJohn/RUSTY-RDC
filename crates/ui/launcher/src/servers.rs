@@ -8,13 +8,13 @@ use ui_kit::{
     i18n::tr,
     theme,
     tile::{Picture, tile},
-    widgets::{Popup, button, file_kinds, hint_view, label, popup, pressable, scroll_list},
+    widgets::{Popup, button, button_width, file_kinds, hint_view, label, popup, pressable, scroll_list},
 };
 use win::icons::Icon;
 
 use crate::{
     Launcher, LauncherEvent,
-    layout::{place, y},
+    layout::{button_row, y},
     pages::{group, page, paragraph_about_files, picture},
 };
 
@@ -373,30 +373,24 @@ impl Launcher {
                     )
                 },
             ))
-            .child(place(
-                (103, 30, 65, 14),
-                button(
-                    "save-servers",
-                    &plain(tr("En&registrer sous...", "Sa&ve As...")),
-                    false,
-                    !self.busy && !self.servers.is_empty(),
-                    Self::send(cx, || LauncherEvent::MakeGroup),
-                    window,
-                    cx,
-                ),
-            ))
-            .child(place(
-                (172, 30, 65, 14),
-                button(
-                    "open-file",
-                    &plain(tr("Ou&vrir...", "Op&en...")),
-                    false,
-                    !self.busy,
-                    Self::send(cx, || LauncherEvent::Open),
-                    window,
-                    cx,
-                ),
-            ))
+            .child(button_row((41, 30, 196, 14), {
+                let save = plain(tr("En&registrer sous...", "Sa&ve As..."));
+                let open = plain(tr("Ou&vrir...", "Op&en..."));
+                let can_save = !self.busy && !self.servers.is_empty();
+                [
+                    (
+                        "save-servers",
+                        save,
+                        can_save,
+                        Self::send(cx, || LauncherEvent::MakeGroup),
+                    ),
+                    ("open-file", open, !self.busy, Self::send(cx, || LauncherEvent::Open)),
+                ]
+                .map(|(id, label, enabled, action)| {
+                    let button = button(id, &label, false, enabled, action, window, cx);
+                    (button_width(&label, window), button)
+                })
+            }))
     }
 
     fn card(&self, card: &Card, highlighted: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
