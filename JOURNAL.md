@@ -4,7 +4,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 
 ## Où on en est
 
-- **Version publiée** : 0.19.0.
+- **Version publiée** : 0.20.0.
 - **RUSTY-RDC est dans la liste de Rusty Files** depuis le 2026-12-27, version 0.19.0, « expérimental » : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870).
 - **Mises à jour là-bas** : `rusty-files.yml` prépare la demande après chaque version et ouvre une issue ici. John passe le zip sur VirusTotal, coche ce qu'il a essayé et envoie. Ne pas supprimer le fork `SimplementJohn/rustyfiles`.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
@@ -17,10 +17,11 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 
 ## 2026-12-29
 
-- Première contribution de l'extérieur : l'interface en coréen, [#75](https://github.com/SimplementJohn/RUSTY-RDC/pull/75), fusionnée. Neuf langues. Elle sera dans la prochaine version.
+- Première contribution de l'extérieur : l'interface en coréen, [#75](https://github.com/SimplementJohn/RUSTY-RDC/pull/75), fusionnée. Neuf langues.
 - Essayé sur Windows 11 avec `--demo` : les sept onglets de la fenêtre principale s'affichent bien. Le bouton « Enregistrer sous » passait sur deux lignes : il s'élargit maintenant avec son texte.
 - Pas encore essayé en coréen : les autres fenêtres, et Linux à l'écran (les tests automatiques y passent).
-- Feuille de route fusionnée (#74).
+- Feuille de route fusionnée (#74). L'action qui publie les versions passe en 3.1.0 (#1).
+- Version 0.20.0 : le coréen. Ensuite, envoyer la demande préparée par `rusty-files.yml`.
 
 ## 2026-12-27
 
