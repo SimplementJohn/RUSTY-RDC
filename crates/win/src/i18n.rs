@@ -22,6 +22,7 @@ pub enum Language {
     Dutch,
     Polish,
     Portuguese,
+    Korean,
 }
 
 struct About {
@@ -48,7 +49,7 @@ const fn about(language: Language, code: &'static str, name: &'static str, prima
 }
 
 /// In the order of the enumeration, which is the one of the list the user sees.
-static KNOWN: [About; 8] = [
+static KNOWN: [About; 9] = [
     about(Language::English, "en", "English", 0x09, ""),
     about(Language::French, "fr", "Français", 0x0C, ""),
     about(
@@ -93,6 +94,13 @@ static KNOWN: [About; 8] = [
         0x16,
         include_str!("../languages/pt.tsv"),
     ),
+    about(
+        Language::Korean,
+        "ko",
+        "한국어",
+        0x12,
+        include_str!("../languages/ko.tsv"),
+    ),
 ];
 
 type Texts = HashMap<String, String>;
@@ -108,6 +116,10 @@ impl Language {
     }
 
     pub fn from_code(code: &str) -> Option<Self> {
+        // The Korean locale is also commonly supplied as a regional tag.
+        if code.eq_ignore_ascii_case("ko-KR") || code.eq_ignore_ascii_case("ko_KR") {
+            return Some(Self::Korean);
+        }
         let known = KNOWN.iter().find(|about| about.code.eq_ignore_ascii_case(code))?;
         Some(known.language)
     }
@@ -222,11 +234,24 @@ mod tests {
             (0x0C07, Language::German),
             (0x080A, Language::Spanish),
             (0x0816, Language::Portuguese),
+            (0x0412, Language::Korean),
             // Japanese.
             (0x0411, Language::English),
         ] {
             assert_eq!(from_id(id), language, "{id:x}");
         }
+    }
+
+    #[test]
+    fn korean_is_registered_and_has_translations() {
+        let korean = Language::from_code("ko").unwrap();
+        assert_eq!(korean, Language::Korean);
+        assert_eq!(Language::from_code("ko-KR"), Some(Language::Korean));
+        assert_eq!(Language::from_code("KO_kr"), Some(Language::Korean));
+        assert_eq!(korean.name(), "한국어");
+        assert_eq!(korean.texts()["Connect"], "연결");
+        assert_eq!(korean.texts()["by"], "×");
+        assert_eq!(korean.texts()["Connecting to: {host}"], "연결 중: {host}");
     }
 
     #[test]
