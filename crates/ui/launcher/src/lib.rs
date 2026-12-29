@@ -219,9 +219,9 @@ impl Launcher {
 
     pub fn new(settings: Settings, environment: Environment, window: &mut Window, cx: &mut Context<Self>) -> Self {
         theme::follow_windows(window, cx);
-        theme::dress(window);
+        theme::keep_dressed(window, cx);
         cx.observe_global_in::<LookChanged>(window, |this, window, cx| {
-            theme::dress(window);
+            theme::dress(window, cx);
             this.resize(window, cx);
             cx.notify();
         })
@@ -355,7 +355,7 @@ impl Launcher {
         if !ui_kit::host::is_followed() {
             theme::set_appearance(appearance);
         }
-        theme::dress(window);
+        theme::dress(window, cx);
         self.resize(window, cx);
         cx.emit(LauncherEvent::AppearanceChanged(appearance));
         cx.notify();

@@ -5,7 +5,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::OnceLock,
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use gpui_kit::{Context, Rgba, rgba};
@@ -30,7 +30,47 @@ const LOOK: &str = "RUSTYFILES_LOOK";
 const STYLE: &str = "add-on style";
 /// The same for a program that is not the add-on. The two share their preferences.
 const STYLE_BESIDE: &str = "rusty files look";
-const EVERY: Duration = Duration::from_secs(1);
+const EVERY: Duration = Duration::from_millis(500);
+/// How long after each failure the glass is tried again, as Rusty Files does. Most failures pass: a monitor that wakes
+/// up, a driver that starts again, another program that takes the screen.
+const TRY_GLASS_AFTER: [Duration; 3] = [
+    Duration::from_secs(5),
+    Duration::from_secs(30),
+    Duration::from_secs(120),
+];
+/// Glass that held this long starts over with the first pause.
+const GLASS_HOLDS: Duration = Duration::from_secs(300);
+
+/// When to try the glass again.
+#[derive(Default)]
+struct GlassRetry {
+    tries: usize,
+    failed_at: Option<Instant>,
+    tried_at: Option<Instant>,
+}
+
+impl GlassRetry {
+    /// `true`: now.
+    fn is_due(&mut self, works: bool, now: Instant) -> bool {
+        if works {
+            self.failed_at = None;
+            if self.tried_at.is_some_and(|tried| now - tried >= GLASS_HOLDS) {
+                *self = Self::default();
+            }
+            return false;
+        }
+        let failed_at = *self.failed_at.get_or_insert(now);
+        let due = TRY_GLASS_AFTER
+            .get(self.tries)
+            .is_some_and(|pause| now - failed_at >= *pause);
+        if due {
+            self.tries += 1;
+            self.failed_at = None;
+            self.tried_at = Some(now);
+        }
+        due
+    }
+}
 
 /// The file with the look of Rusty Files. `None`: this program is not an add-on.
 fn look_file() -> Option<&'static Path> {
@@ -244,6 +284,7 @@ impl Client {
         }
         cx.spawn(async move |this, cx| {
             let mut seen: Option<SystemTime> = None;
+            let mut retry = GlassRetry::default();
             loop {
                 let changed = cx
                     .background_executor()
@@ -261,12 +302,17 @@ impl Client {
                     look = Some(new);
                 }
                 let alive = this.update(cx, |this, cx| {
-                    let works = win::glass::tidy();
-                    if !works {
-                        log::warn!("the glass stopped: acrylic instead");
+                    let failure = win::glass::tidy();
+                    if let Some(why) = &failure {
+                        log::warn!("the glass stopped: acrylic instead ({why})");
                         host::give_up_glass();
                     }
-                    if look.is_some() || !works {
+                    let again = retry.is_due(host::glass_works(), Instant::now());
+                    if again {
+                        log::info!("the glass is tried again");
+                        host::try_glass_again();
+                    }
+                    if look.is_some() || failure.is_some() || again {
                         look.into_iter().for_each(apply);
                         host::changed(cx);
                         this.rename_windows(cx);
@@ -297,6 +343,24 @@ mod tests {
 
     fn line(text: &str) -> Line {
         Line::read(text.split_whitespace().map(str::to_owned))
+    }
+
+    #[test]
+    fn lost_glass_is_tried_again_three_times() {
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let mut retry = GlassRetry::default();
+        assert!(!retry.is_due(true, at(0)));
+        assert!(!retry.is_due(false, at(10)) && !retry.is_due(false, at(14)));
+        assert!(retry.is_due(false, at(15)));
+        // Tried, and lost at once.
+        assert!(!retry.is_due(false, at(16)) && !retry.is_due(false, at(45)));
+        assert!(retry.is_due(false, at(46)));
+        assert!(!retry.is_due(false, at(47)) && retry.is_due(false, at(167)));
+        assert!(!retry.is_due(false, at(168)) && !retry.is_due(false, at(9_000)));
+        // The user chose it again, and it held: a later failure has all its tries.
+        assert!(!retry.is_due(true, at(9_001)));
+        assert!(!retry.is_due(false, at(9_002)) && retry.is_due(false, at(9_007)));
     }
 
     #[test]

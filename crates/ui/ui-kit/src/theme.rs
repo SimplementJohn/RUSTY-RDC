@@ -4,13 +4,19 @@
 //! These functions answer for the current theme, which follows Windows: call them while rendering, never keep a colour
 //! and never write one (`rgb(...)`) in a view. Add a role here instead.
 
-use std::cell::Cell;
+use std::{
+    cell::Cell,
+    time::{Duration, Instant},
+};
 
 use gpui_kit::{
     App, Background, Pixels, Rgba, Window, WindowAppearance, WindowBackgroundAppearance, linear_color_stop,
     linear_gradient, px, rgb, rgba,
 };
-use win::{glass::Glass, window::Backdrop};
+use win::{
+    glass::{Glass, State},
+    window::Backdrop,
+};
 
 use crate::{fonts, host};
 
@@ -214,8 +220,61 @@ pub fn init(cx: &mut App) {
     });
 }
 
+/// [`dress`] now, and again each time Windows goes from light to dark or back: a material has the shade it was made with.
+/// After [`follow_windows`].
+pub fn keep_dressed(window: &mut Window, cx: &mut App) {
+    dress(window, cx);
+    window
+        .observe_window_appearance(|window, cx| later(window, cx, dress))
+        .detach();
+}
+
+/// Once GPUI is done with a change of Windows: it sets the shade of the title bar and the material last, to that of
+/// Windows, which may not be ours.
+fn later(window: &Window, cx: &App, then: fn(&mut Window, &mut App)) {
+    window.spawn(cx, async move |cx| _ = cx.update(then)).detach();
+}
+
+/// How long the first picture of the glass is looked for often. It takes about 50 ms.
+const FIRST_PICTURE: Duration = Duration::from_millis(300);
+
+/// Takes the acrylic away from under the glass once the glass has a picture.
+fn wait_for_glass(window: &Window, cx: &App) {
+    let hwnd = win::window::hwnd(window);
+    let started = Instant::now();
+    window
+        .spawn(cx, async move |cx| {
+            loop {
+                let pause = if started.elapsed() < FIRST_PICTURE { 8 } else { 50 };
+                cx.background_executor().timer(Duration::from_millis(pause)).await;
+                let state = win::glass::state(hwnd);
+                if state == State::Starting {
+                    // The window may close before it has any glass.
+                    if cx.update(|_, _| ()).is_err() {
+                        break;
+                    }
+                    continue;
+                }
+                // Else it failed, or the window has something else now: what is behind it stays.
+                if state == State::Running {
+                    _ = cx.update(|window, _| show_glass(window));
+                }
+                break;
+            }
+        })
+        .detach();
+}
+
+/// Nothing of Windows between the glass and the picture of the window.
+fn show_glass(window: &mut Window) {
+    HAS_BACKDROP.set(true);
+    window.set_background_appearance(WindowBackgroundAppearance::MicaBackdrop);
+    win::window::set_backdrop(win::window::hwnd(window), None, is_dark());
+    window.refresh();
+}
+
 /// Gives the window the chosen material. The ground of the view lets it through.
-pub fn dress(window: &mut Window) {
+pub fn dress(window: &mut Window, cx: &mut App) {
     let hwnd = win::window::hwnd(window);
     let look = appearance();
     if look.style == Style::Rusty && look.material == Material::Glass && host::glass_works() {
@@ -225,13 +284,13 @@ pub fn dress(window: &mut Window) {
             win::glass::set_look(glass);
             return window.refresh();
         }
-        // A material of Windows would lie between the glass and the picture.
-        win::window::set_backdrop(hwnd, None, is_dark());
         if win::glass::attach(hwnd, is_dark(), glass) {
-            HAS_BACKDROP.set(true);
-            window.set_background_appearance(WindowBackgroundAppearance::MicaBackdrop);
-            win::window::set_backdrop(hwnd, None, is_dark());
-            return window.refresh();
+            if win::glass::state(hwnd) == State::Running {
+                return show_glass(window);
+            }
+            // Until the glass has a picture, the window would show the desktop as it is.
+            put_behind(window, Some(Backdrop::Acrylic));
+            return wait_for_glass(window, cx);
         }
         host::give_up_glass();
     }
@@ -243,6 +302,11 @@ pub fn dress(window: &mut Window) {
         // Glass that does not work here.
         (_, Material::Acrylic | Material::Glass) => Some(Backdrop::Acrylic),
     };
+    put_behind(window, backdrop);
+}
+
+/// A material of Windows, or a solid window.
+fn put_behind(window: &mut Window, backdrop: Option<Backdrop>) {
     let has_backdrop = win::window::set_backdrop(win::window::hwnd(window), backdrop, is_dark()) && backdrop.is_some();
     HAS_BACKDROP.set(has_backdrop);
     // For GPUI, it only means a transparent picture: `set_backdrop` comes last and decides.
@@ -361,9 +425,10 @@ pub fn follow_windows(window: &mut Window, cx: &mut App) {
     }
     take(window);
     window
-        .observe_window_appearance(|window, _| {
+        .observe_window_appearance(|window, cx| {
             take(window);
             window.refresh();
+            later(window, cx, |window, _| take(window));
         })
         .detach();
     host::observe(window, cx, |window, _| {
