@@ -9,8 +9,18 @@ use super::{
 };
 use crate::{
     keys::{self, Role},
+    text::{Line, parse_label},
     theme,
 };
+
+const MIN_WIDTH: f32 = 75.;
+
+/// The width a button needs to show `label` on one line.
+pub fn button_width(label: &str, window: &Window) -> Pixels {
+    let (text, _) = parse_label(label);
+    // The border and a little air on each side, and never less than the smallest button.
+    (Line::new(&text, window).width() + theme::dp(12.)).max(theme::dp(MIN_WIDTH))
+}
 
 /// A push button. `default`: accent border, and Enter triggers it from anywhere in the window.
 pub fn button(
@@ -54,7 +64,7 @@ pub fn button(
         .track_focus(&focus)
         .relative()
         .size_full()
-        .min_w(theme::dp(75.))
+        .min_w(theme::dp(MIN_WIDTH))
         .min_h(theme::dp(23.))
         // The Windows theme leaves one pixel around the drawn button.
         .p(theme::dp(1.))

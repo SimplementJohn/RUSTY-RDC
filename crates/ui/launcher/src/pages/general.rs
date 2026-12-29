@@ -2,14 +2,14 @@ use gpui_kit::*;
 use ui_kit::{
     i18n::tr,
     theme,
-    widgets::{button, label},
+    widgets::{button, button_width, label},
 };
 use win::icons::Icon;
 
 use super::{group, page, paragraph, paragraph_about_files, picture};
 use crate::{
     Launcher, LauncherEvent,
-    layout::{place, x, y},
+    layout::{button_row, place, x, y},
 };
 
 fn about_files() -> &'static str {
@@ -61,41 +61,21 @@ impl Launcher {
             ))
             .child(picture(13, 131, Icon::ConnectionFile, window))
             .child(paragraph_about_files((43, 130, 204, 16), about_files()))
-            .child(place(
-                (43, 150, 65, 14),
-                button(
-                    "save",
+            .child(button_row((43, 150, 203, 14), {
+                let [save, save_as, open] = [
                     tr("&Enregistrer", "&Save"),
-                    false,
-                    enabled,
-                    Self::send(cx, || LauncherEvent::Save),
-                    window,
-                    cx,
-                ),
-            ))
-            .child(place(
-                (112, 150, 65, 14),
-                button(
-                    "save-as",
                     tr("En&registrer sous...", "Sa&ve As..."),
-                    false,
-                    enabled,
-                    Self::send(cx, || LauncherEvent::SaveAs),
-                    window,
-                    cx,
-                ),
-            ))
-            .child(place(
-                (181, 150, 65, 14),
-                button(
-                    "open",
                     tr("Ou&vrir...", "Op&en..."),
-                    false,
-                    enabled,
-                    Self::send(cx, || LauncherEvent::Open),
-                    window,
-                    cx,
-                ),
-            ))
+                ];
+                [
+                    ("save", save, Self::send(cx, || LauncherEvent::Save)),
+                    ("save-as", save_as, Self::send(cx, || LauncherEvent::SaveAs)),
+                    ("open", open, Self::send(cx, || LauncherEvent::Open)),
+                ]
+                .map(|(id, label, action)| {
+                    let button = button(id, label, false, enabled, action, window, cx);
+                    (button_width(label, window), button)
+                })
+            }))
     }
 }

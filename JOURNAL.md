@@ -18,7 +18,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 ## 2026-12-29
 
 - Première contribution de l'extérieur : l'interface en coréen, [#75](https://github.com/SimplementJohn/RUSTY-RDC/pull/75), fusionnée. Neuf langues. Elle sera dans la prochaine version.
-- Essayé sur Windows 11 avec `--demo` : les sept onglets de la fenêtre principale s'affichent bien. Reste à faire : le bouton « Enregistrer sous » passe sur deux lignes.
+- Essayé sur Windows 11 avec `--demo` : les sept onglets de la fenêtre principale s'affichent bien. Le bouton « Enregistrer sous » passait sur deux lignes : il s'élargit maintenant avec son texte.
 - Pas encore essayé en coréen : les autres fenêtres, et Linux à l'écran (les tests automatiques y passent).
 - Feuille de route fusionnée (#74).
 

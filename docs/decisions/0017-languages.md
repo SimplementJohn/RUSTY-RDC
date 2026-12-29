@@ -28,6 +28,6 @@ The program spoke French and English, with both texts beside the widget. That do
 2026-12-29: Korean joins them, from a contributor (#75). It is the first language without Latin letters.
 
 - Nothing changed in the fonts: Windows and DirectWrite supply the Korean letters. The seven tabs of the main window were looked at on Windows 11 with `--demo`. The other windows were not, and neither was Linux, where the letters need a Korean font on the computer.
-- "Save As..." takes two lines in its button.
+- "Save As..." did not fit in its button. The buttons of that row now grow with their text, and the others give way.
 - A changed English text now needs its line changed in seven files.
 - Languages read from right to left still need work on the layout first.

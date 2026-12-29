@@ -27,7 +27,7 @@ use std::rc::Rc;
 use gpui_kit::{App, Window};
 
 pub use crate::{keys::keep_all as keep_all_keys, text::file_kinds};
-pub use button::button;
+pub use button::{button, button_width};
 pub use containers::{group_box, tabs};
 pub use disclosure::disclosure;
 pub use dropdown::dropdown;

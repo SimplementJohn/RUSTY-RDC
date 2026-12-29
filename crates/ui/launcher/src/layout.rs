@@ -24,6 +24,31 @@ pub fn place((left, top, width, height): (i32, i32, i32, i32), child: impl IntoE
         .child(child)
 }
 
+/// Buttons side by side, against the right edge of `(left, top, width, height)`. Each is as wide as those of mstsc, unless
+/// its label needs more: then the others give way.
+pub fn button_row<const N: usize>(
+    (left, top, width, height): (i32, i32, i32, i32),
+    buttons: [(Pixels, AnyElement); N],
+) -> Div {
+    let usual = x(65);
+    place(
+        (left, top, width, height),
+        div()
+            .size_full()
+            .flex()
+            .justify_end()
+            .gap(x(4))
+            .children(buttons.map(|(needed, button)| {
+                div()
+                    .h_full()
+                    .flex_basis(usual.max(needed))
+                    .flex_shrink(1.)
+                    .min_w(needed)
+                    .child(button)
+            })),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::{x, y};
