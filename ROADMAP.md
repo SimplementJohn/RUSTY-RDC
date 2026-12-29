@@ -2,6 +2,18 @@
 
 What we are building, in order. No dates.
 
+The numbers below name steps, not releases: the program is at 0.19 and some boxes of earlier steps are still open.
+
+## Now
+
+| | What | Why it comes first |
+|---|---|---|
+| 1 | **Check it against real Windows hosts**: sign-in, certificates, resize, clipboard, sound, drives, printers, gateway, UDP, H.264 | People install it from Rusty Files now. Most of this was only tried with our test server |
+| 2 | **Try it where it never ran**: Windows 10, an ARM64 PC, a PC without a graphics card | The same |
+| 3 | **Answer the first reports**, and repair what breaks | Trust in a program that handles passwords |
+| 4 | **The first update through Rusty Files**, prepared by `rusty-files.yml` | The workflow has not run as a whole yet |
+| 5 | [Which servers answer](#09-which-servers-answer) | The next new feature |
+
 ## 0.1: a client you can use every day
 
 Released as an early version. The open boxes are written and wait for a check against a real Windows host.
@@ -81,7 +93,9 @@ Released as an early version. The open boxes are written and wait for a check ag
 
 - [x] An add-on for Rusty Files, with its look
 - [x] HyperGlass for the Rusty style
-- [ ] In the add-on list of Rusty Files
+- [x] In the add-on list of Rusty Files, as experimental
+- [x] A request for each new version, prepared by our workflow
+- [ ] No longer marked as experimental there
 - [ ] A list on a network share, read only
 - [ ] Remembering a file you trust
 
