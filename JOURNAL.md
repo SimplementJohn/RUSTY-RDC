@@ -21,7 +21,10 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 - Essayé sur Windows 11 avec `--demo` : les sept onglets de la fenêtre principale s'affichent bien. Le bouton « Enregistrer sous » passait sur deux lignes : il s'élargit maintenant avec son texte.
 - Pas encore essayé en coréen : les autres fenêtres, et Linux à l'écran (les tests automatiques y passent).
 - Feuille de route fusionnée (#74). L'action qui publie les versions passe en 3.1.0 (#1).
-- Version 0.20.0 : le coréen. Ensuite, envoyer la demande préparée par `rusty-files.yml`.
+- HyperGlass parfois tout à fait transparent : corrigé. La fenêtre laissait tout voir avant la première image du verre. Mesuré sur Windows 11, là où la capture de Windows échoue et où le verre démarre plus lentement : l'acrylique tient maintenant la place. Le verre perdu est retenté après 5 s, 30 s et 2 min, et le journal du programme dit pourquoi il s'est arrêté.
+- Aussi corrigé, sans l'avoir vu à l'écran : la matière suit le passage de Windows du clair au sombre.
+- Pas trouvé : pourquoi le verre s'est arrêté une fois, 12 s après un démarrage. La raison sera dans le journal du programme la prochaine fois.
+- Version 0.20.0 : le coréen et la réparation de HyperGlass (#79). Ensuite, envoyer la demande préparée par `rusty-files.yml`.
 
 ## 2026-12-27
 

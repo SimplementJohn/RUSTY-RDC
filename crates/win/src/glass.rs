@@ -17,6 +17,16 @@ pub struct Glass {
     pub saturation: u8,
 }
 
+/// What a window shows of its glass.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Off,
+    /// Nothing yet: a see-through window would show the desktop as it is.
+    Starting,
+    Running,
+    Failed,
+}
+
 /// The windows that have it, and whether it is the dark one.
 static WINDOWS: Mutex<BTreeMap<isize, bool>> = Mutex::new(BTreeMap::new());
 
@@ -26,6 +36,15 @@ fn windows() -> std::sync::MutexGuard<'static, BTreeMap<isize, bool>> {
 
 pub fn is_attached(hwnd: isize, dark: bool) -> bool {
     windows().get(&hwnd) == Some(&dark)
+}
+
+pub fn state(hwnd: isize) -> State {
+    match rf_glass::state(hwnd) {
+        rf_glass::GlassState::Off => State::Off,
+        rf_glass::GlassState::Starting => State::Starting,
+        rf_glass::GlassState::Running => State::Running,
+        rf_glass::GlassState::Failed(_) => State::Failed,
+    }
 }
 
 /// Of every window at once.
@@ -56,18 +75,18 @@ pub fn detach(hwnd: isize) {
     }
 }
 
-/// Forgets the windows that closed. `false`: the glass of one stopped, and it needs another material.
-pub fn tidy() -> bool {
+/// Forgets the windows that closed. `Some`: why the glass of one stopped. It needs another material.
+pub fn tidy() -> Option<String> {
     let known: Vec<isize> = windows().keys().copied().collect();
-    let mut works = true;
+    let mut failure = None;
     for hwnd in known {
         // SAFETY: a plain query, for any value.
         let is_open = unsafe { IsWindow(Some(HWND(hwnd as *mut _))) }.as_bool();
         if !is_open {
             detach(hwnd);
-        } else if let rf_glass::GlassState::Failed(_) = rf_glass::state(hwnd) {
-            works = false;
+        } else if let rf_glass::GlassState::Failed(why) = rf_glass::state(hwnd) {
+            failure = Some(why);
         }
     }
-    works
+    failure
 }
