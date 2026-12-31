@@ -4,7 +4,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 
 ## Où on en est
 
-- **Version publiée** : 0.20.0.
+- **Version publiée** : 0.21.0.
 - **RUSTY-RDC est dans la liste de Rusty Files** depuis le 2026-12-27, version 0.19.0, « expérimental » : [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870).
 - **Mises à jour là-bas** : `rusty-files.yml` prépare la demande après chaque version et ouvre une issue ici. John passe le zip sur VirusTotal, coche ce qu'il a essayé et envoie. Ne pas supprimer le fork `SimplementJohn/rustyfiles`.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
@@ -19,9 +19,11 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
 
 - Premiers retours d'un utilisateur, réparés :
   - Le dock suivait la fenêtre d'une session avec du retard. Mesuré dans le vrai programme, avec le serveur de test : un déplacement entier de retard à chaque pas (8 px sur 8). Maintenant 0 : la fenêtre emmène le dock dans le même appel de Windows.
+  - Le même déplacement sous Linux (Openbox, écran virtuel) : 4,7 ms de retard avant, 0,45 ms après.
   - Clic molette dans un terminal SSH : colle le dernier texte sélectionné, sinon le presse-papiers. Sous Linux, c'est la sélection du système.
   - Les points du bouton « ··· » des cartes sont au milieu.
-- Pas essayé : un vrai serveur SSH, et le passage d'un écran à un autre d'échelle différente pendant le déplacement.
+- Version 0.21.0 : ces trois réparations (#82). Ensuite, envoyer la demande préparée par `rusty-files.yml` ; celle de la 0.20.0 (#80) n'était pas encore partie.
+- Pas essayé : un vrai serveur SSH, le clic molette sur un écran Linux, et le passage d'un écran à un autre d'échelle différente pendant le déplacement.
 
 ## 2026-12-29
 
