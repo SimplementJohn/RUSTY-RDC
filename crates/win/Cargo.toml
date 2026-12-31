@@ -30,5 +30,5 @@ workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 futures-lite.workspace = true
-# The copy in `vendor`, with a peer instead of a bus.
-zbus = { version = "5.19", features = ["p2p"] }
+# With a peer instead of a bus.
+zbus = { version = "5.19.2", features = ["p2p"] }
