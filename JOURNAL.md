@@ -21,6 +21,7 @@ Où en est RUSTY-RDC, jour par jour. Le plus récent en premier. Les règles de 
   - Le dock suivait la fenêtre d'une session avec du retard. Mesuré dans le vrai programme, avec le serveur de test : un déplacement entier de retard à chaque pas (8 px sur 8). Maintenant 0 : la fenêtre emmène le dock dans le même appel de Windows.
   - Clic molette dans un terminal SSH : colle le dernier texte sélectionné, sinon le presse-papiers. Sous Linux, c'est la sélection du système.
   - Les points du bouton « ··· » des cartes sont au milieu.
+- Deux nouvelles failles de D-Bus sous Linux (RUSTSEC-2026-0740 et 0741) : `zbus` et `zvariant` mis à jour. La version 5.19.2 de `zbus` répare aussi celle du 27 : la copie de `vendor/zbus` est retirée, son test reste.
 - Pas essayé : un vrai serveur SSH, et le passage d'un écran à un autre d'échelle différente pendant le déplacement.
 
 ## 2026-12-29

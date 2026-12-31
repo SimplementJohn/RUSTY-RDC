@@ -142,7 +142,6 @@ win = { path = "crates/win" }
 [patch.crates-io]
 gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
 ironrdp-dvc = { path = "vendor/ironrdp-dvc" }
-zbus = { path = "vendor/zbus" }
 
 [workspace.lints.clippy]
 todo = "warn"

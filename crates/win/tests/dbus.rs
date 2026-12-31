@@ -1,4 +1,4 @@
-//! `vendor/zbus`: a message with a header field or a flag that nobody knows must not cut us off from D-Bus.
+//! `zbus`: a message with a header field or a flag that nobody knows must not cut us off from D-Bus.
 //! See RUSTSEC-2026-0724.
 #![cfg(target_os = "linux")]
 
