@@ -13,7 +13,10 @@ use x11rb::{
     },
 };
 
-use super::x11::{ByWindow, Display};
+use super::{
+    overlay,
+    x11::{ByWindow, Display},
+};
 
 /// About one window, or about the screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,6 +132,9 @@ fn wait(display: &Display, sender: &UnboundedSender<Message>) {
         let Some(message) = message(display, &event) else {
             continue;
         };
+        if let (Some(window), Happened::Moved) = message {
+            overlay::go_along(window);
+        }
         if sender.send(message).is_err() {
             return;
         }

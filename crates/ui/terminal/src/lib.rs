@@ -6,6 +6,7 @@ mod ink;
 mod overlay;
 mod preview;
 mod search;
+mod selection;
 mod stats;
 mod view;
 

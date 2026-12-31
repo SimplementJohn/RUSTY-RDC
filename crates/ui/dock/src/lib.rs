@@ -149,10 +149,13 @@ pub struct Dock {
     place: Place,
     separate: bool,
     inside: bool,
-    /// Where the session in front is, when the dock is in it. Else it is at the edge of the main screen.
-    over: Option<Monitor>,
+    /// The window of the session in front and its inside, when the dock is in it. Else it is at the edge of the main
+    /// screen.
+    over: Option<(isize, Monitor)>,
     /// The one or the other.
     monitor: Monitor,
+    /// Its window goes along with that of the session.
+    stays: bool,
     visible: bool,
     /// The user works elsewhere: it lies on this window, under those that cover it. Else it is above them all.
     lies_on: Option<isize>,
@@ -237,6 +240,7 @@ impl Dock {
             inside: true,
             over: None,
             monitor,
+            stays: false,
             visible: false,
             lies_on: None,
             animated: win::window::has_animations(),
@@ -298,10 +302,17 @@ impl Dock {
         cx.notify();
     }
 
-    /// The inside of the window the dock is in, `None` for the main screen.
-    pub fn set_over(&mut self, over: Option<Monitor>, cx: &mut Context<Self>) {
+    /// The window the dock is in, and its inside. `None` for the main screen.
+    pub fn set_over(&mut self, over: Option<(isize, Monitor)>, cx: &mut Context<Self>) {
+        let window = |over: Option<(isize, Monitor)>| over.map(|(window, _)| window);
+        let another = window(self.over) != window(over);
         self.over = over;
+        self.stays &= !another;
         self.follow_monitor(cx);
+        if another && over.is_some() && !self.stays {
+            // Just as large and at the same place as the last one.
+            self.put(cx);
+        }
     }
 
     /// Its window, 0 until it is there.
@@ -363,14 +374,25 @@ impl Dock {
 
     /// A screen may have come or gone, or changed its size.
     fn follow_monitor(&mut self, cx: &mut Context<Self>) {
-        let wanted = self.over.or_else(|| win::monitors::all().first().copied());
-        if let Some(monitor) = wanted
-            && monitor != self.monitor
-        {
-            self.monitor = monitor;
-            self.put(cx);
-            cx.notify();
+        let wanted = match self.over {
+            Some((_, inside)) => Some(inside),
+            None => win::monitors::all().first().copied(),
+        };
+        let Some(monitor) = wanted.filter(|monitor| *monitor != self.monitor) else {
+            return;
+        };
+        let before = std::mem::replace(&mut self.monitor, monitor);
+        let moved = Monitor {
+            left: monitor.left,
+            top: monitor.top,
+            ..before
+        };
+        // Its window went along already, and shows the same.
+        if self.stays && moved == monitor {
+            return;
         }
+        self.put(cx);
+        cx.notify();
     }
 
     fn show(&mut self, cx: &mut Context<Self>) {
@@ -425,12 +447,23 @@ impl Dock {
     }
 
     /// Puts the window at its edge of the screen, or of the session.
-    fn put(&self, cx: &mut Context<Self>) {
+    fn put(&mut self, cx: &mut Context<Self>) {
         let (hwnd, monitor) = (self.hwnd, self.monitor);
         if hwnd == 0 {
             return;
         }
         let width = (WINDOW * self.scale()).round() as i32;
+        self.stays = self.over.is_some();
+        if let Some((host, _)) = self.over {
+            let inside = overlay::Inside {
+                host,
+                right: self.place.side == Side::Right,
+                width,
+                height: self.height(),
+            };
+            cx.spawn(async move |_, _| overlay::stay_in(hwnd, inside)).detach();
+            return;
+        }
         let left = match self.place.side {
             Side::Left => monitor.left,
             Side::Right => monitor.left + monitor.width as i32 - width,

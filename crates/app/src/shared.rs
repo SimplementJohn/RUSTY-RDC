@@ -263,20 +263,21 @@ impl Client {
     }
 
     /// The inside of the session in front, or under the mouse, for a dock that is in it.
-    pub(crate) fn inside_of_active(&self, cx: &App) -> Option<Monitor> {
+    pub(crate) fn inside_of_active(&self, cx: &App) -> Option<(isize, Monitor)> {
         if self.sessions.outside {
             return None;
         }
         let hwnd = self.frame_of(self.with_dock(cx)?, cx);
         let (left, top, width, height) = window::client_bounds(hwnd)?;
-        Some(Monitor {
+        let inside = Monitor {
             left,
             top,
             width,
             height,
             primary: false,
             scale: monitors::of_window(hwnd)?.scale,
-        })
+        };
+        Some((hwnd, inside))
     }
 
     /// Any window of this program.

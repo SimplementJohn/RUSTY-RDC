@@ -138,6 +138,7 @@ Add a server, choose **Terminal (SSH)**, and it gets the `>_` logo and port 22. 
 |---|---|
 | Copy | Select, then `Ctrl+C` or `Ctrl+Shift+C`. With nothing selected, `Ctrl+C` stops the command as usual |
 | Paste | `Ctrl+V`, `Ctrl+Shift+V` or a right-click. Several lines are asked about first, unless the program there can take them safely |
+| Paste what you selected last | Middle button of the mouse, without copying first. With nothing selected yet, it pastes the clipboard. In a program that uses the mouse, hold `Shift` |
 | Search | `Ctrl+Shift+F`, in the last 10,000 lines |
 | Change the size of the text | `Ctrl` and the wheel. `Ctrl+0` goes back |
 | Go full screen | `F11`, `Alt+Enter` or the maximize button. The bar at the top is that of a remote desktop: pin, signal, minimize, restore, close. Drag it down for a window |

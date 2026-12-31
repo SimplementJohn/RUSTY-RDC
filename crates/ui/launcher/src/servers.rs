@@ -433,12 +433,15 @@ impl Launcher {
                 .h(theme::dp(16.))
                 .rounded(theme::dp(4.))
                 .flex()
+                .items_center()
                 .justify_center()
+                .gap(theme::dp(2.))
                 .invisible()
                 .group_hover(group.clone(), |style| style.visible())
                 .hover(|style| style.bg(theme::row_hover()))
                 .on_click(clicked)
-                .child(line("···", theme::text()))
+                // Drawn: the dots of a font are not in the middle of their line.
+                .children([(); 3].map(|()| div().size(theme::dp(2.)).rounded_full().bg(theme::text())))
         };
         let start = self.file.is_some().then(|| start_switch(&id, !server.waits, cx));
         let content = face(highlighted)
