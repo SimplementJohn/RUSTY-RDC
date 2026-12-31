@@ -26,7 +26,7 @@ use crate::{
     ink::Ink,
     preview,
     search::Search,
-    stats,
+    selection, stats,
 };
 
 /// Of the text.
@@ -518,7 +518,10 @@ impl View {
             (true, false, _, "v") | (false, false, true, "insert") => self.paste(cx),
             (true, false, true, "f") => self.open_search(window, cx),
             (true, false, true, "e") => self.toggle_files(window, cx),
-            (true, false, true, "a") => self.terminal.select_all(),
+            (true, false, true, "a") => {
+                self.terminal.select_all();
+                selection::keep(self.terminal.selected(), cx);
+            }
             (true, false, true, "s") => self.toggle_stats(cx),
             (true, false, _, "0") => self.set_text_size(DEFAULT_SIZE, cx),
             (true, false, _, "+" | "=") => self.set_text_size(self.text_size + 1., cx),
@@ -546,7 +549,18 @@ impl View {
     }
 
     fn paste(&mut self, cx: &mut Context<Self>) {
-        let text = cx.read_from_clipboard().and_then(|item| item.text());
+        self.paste_text(cx.read_from_clipboard().and_then(|item| item.text()), cx);
+    }
+
+    /// What was selected last, as terminals do on Linux. What was copied when nothing was.
+    fn paste_selection(&mut self, cx: &mut Context<Self>) {
+        match selection::last(cx) {
+            Some(text) => self.paste_text(Some(text), cx),
+            None => self.paste(cx),
+        }
+    }
+
+    fn paste_text(&mut self, text: Option<String>, cx: &mut Context<Self>) {
         let Some(text) = text.filter(|text| self.is_connected() && !text.is_empty()) else {
             return;
         };
@@ -612,6 +626,7 @@ impl View {
                 cx.notify();
             }
             MouseButton::Right => self.paste(cx),
+            MouseButton::Middle => self.paste_selection(cx),
             _ => {}
         }
     }
@@ -623,7 +638,7 @@ impl View {
         if self.selecting {
             // The release may have gone to another program.
             if event.pressed_button != Some(MouseButton::Left) {
-                self.selecting = false;
+                self.end_selection(cx);
                 return;
             }
             let cell = self.metrics.map_or(px(16.), |metrics| metrics.cell.height);
@@ -646,9 +661,15 @@ impl View {
             .mouse(button, true, true, row, column, held(event.modifiers));
     }
 
-    fn mouse_up(&mut self, event: &MouseUpEvent) {
+    fn end_selection(&mut self, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.selecting) {
+            selection::keep(self.terminal.selected(), cx);
+        }
+    }
+
+    fn mouse_up(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) {
         if event.button == MouseButton::Left {
-            self.selecting = false;
+            self.end_selection(cx);
         }
         if self.held.is_some()
             && self.held == button(event.button)
@@ -741,7 +762,7 @@ impl View {
                     if phase == DispatchPhase::Bubble {
                         up.update(cx, |view, cx| {
                             view.bar_released(event.position, window, cx);
-                            view.mouse_up(event);
+                            view.mouse_up(event, cx);
                         });
                     }
                 });
@@ -865,6 +886,12 @@ impl View {
     #[cfg(test)]
     pub fn cursor_is_lit(&self) -> bool {
         self.lit
+    }
+
+    /// Where the text starts, and the size of a character.
+    #[cfg(test)]
+    pub fn first_cell(&self) -> (Point<Pixels>, gpui_kit::Size<Pixels>) {
+        (self.origin, self.metrics.unwrap().cell)
     }
 
     #[cfg(test)]

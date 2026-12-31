@@ -223,7 +223,7 @@ fn it_goes_into_a_window_and_fits_a_low_one(cx: &mut TestAppContext) {
         scale: 150,
     };
     dock.update(cx, |dock, cx| {
-        dock.set_over(Some(window), cx);
+        dock.set_over(Some((1, window)), cx);
         assert_eq!(dock.monitor, window);
         let geometry = dock.geometry();
         let area = geometry.dock();

@@ -168,6 +168,54 @@ fn copy_takes_the_selection_and_else_interrupts(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_middle_button_pastes_what_was_selected_last(cx: &mut TestAppContext) {
+    let bench = bench(cx);
+    let (server, _session, _events) = connect(&bench.terminal);
+    cx.write_to_clipboard(ClipboardItem::new_string("copied".into()));
+    let mut window = main_window(cx);
+    let middle = |window: &mut VisualTestContext, modifiers| {
+        let at = point(px(200.), px(100.));
+        window.simulate_mouse_down(at, MouseButton::Middle, modifiers);
+        window.simulate_mouse_up(at, MouseButton::Middle, modifiers);
+    };
+    middle(&mut window, Modifiers::none());
+    assert_eq!(received(&server, 6), "copied", "nothing was selected yet");
+
+    bench.terminal.show("\x1b[2J\x1b[Hhello world");
+    window.run_until_parked();
+    let (from, cell) = bench.handle.view.read_with(&window, |view, _| view.first_cell());
+    let row = from.y + cell.height / 2.;
+    let end = point(from.x + cell.width * 4.9, row);
+    window.simulate_mouse_down(point(from.x + px(1.), row), MouseButton::Left, Modifiers::none());
+    window.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
+    window.simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    middle(&mut window, Modifiers::none());
+    assert_eq!(received(&server, 5), "hello");
+    // A click takes the selection away, not what it was.
+    window.simulate_click(point(px(200.), px(100.)), Modifiers::none());
+    assert_eq!(bench.terminal.selected(), None);
+    middle(&mut window, Modifiers::none());
+    assert_eq!(received(&server, 5), "hello");
+    let clipboard = cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(clipboard.as_deref(), Some("copied"));
+
+    // A program that asked for the mouse gets the button, but for Shift.
+    bench.terminal.show("\x1b[?1000h\x1b[?1006h");
+    // Drawn again, as when the session says that something changed.
+    bench.handle.view.update(&mut window, |_, cx| cx.notify());
+    window.run_until_parked();
+    middle(&mut window, Modifiers::none());
+    assert!(received(&server, 6).starts_with("\x1b[<1;"));
+    middle(&mut window, Modifiers::shift());
+    let start = Instant::now();
+    let mut rest = String::new();
+    while !rest.contains("hello") {
+        assert!(start.elapsed() < Duration::from_secs(20), "only {rest:?}");
+        rest += &received(&server, 1);
+    }
+}
+
+#[gpui_kit::test]
 fn several_lines_are_pasted_after_a_yes(cx: &mut TestAppContext) {
     let bench = bench(cx);
     let (server, _session, _events) = connect(&bench.terminal);
