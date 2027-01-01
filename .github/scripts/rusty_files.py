@@ -2,7 +2,9 @@
 
     rusty_files.py entry <addons.json> <tag> <folder of the zips>    changes our entry in the file
     rusty_files.py urls <addons.json>                                 the addresses that our entry names
-    rusty_files.py request <tag> <link of the build>                  the text of the issue, with the link that sends
+    rusty_files.py request <tag> <link of the build> [<scan.json>]    the text of the issue, with the link that sends
+
+scan.json is the answer of VirusTotal for the x64 zip: {"sha256": "...", "stats": {"malicious": 0, ...}}. It may be missing.
 """
 import hashlib
 import json
@@ -83,9 +85,34 @@ def urls(text):
     return [file["url"] for file in entry["files"].values()] + [entry["icon"], *entry["screenshots"]]
 
 
-def request(tag, build):
+def scanned(path):
+    """The link of the result, the alerts and the programs that gave an answer. `None` without a result."""
+    if not Path(path).is_file():
+        return None
+    scan = json.loads(Path(path).read_text())
+    if not re.fullmatch("[0-9a-f]{64}", scan["sha256"]):
+        raise SystemExit("the scan does not name its file")
+    stats = scan["stats"]
+    alerts = stats["malicious"] + stats["suspicious"]
+    answers = alerts + stats["undetected"] + stats["harmless"]
+    # No answer at all is not a clean result.
+    return (f"https://www.virustotal.com/gui/file/{scan['sha256']}", alerts, answers) if answers else None
+
+
+def request(tag, build, scan=None):
     """What only a person can say is a box to tick, never a claim."""
     version = version_of(tag)
+    zip_link = f"[the x64 zip]({OURS}/releases/download/{tag}/{ID}-{version}-addon-x64.zip)"
+    checked, by_hand = "", "- [ ] VirusTotal has a clean result for the x64 zip\n"
+    if scan is None:
+        first = f"Upload {zip_link} to [VirusTotal](https://www.virustotal.com/gui/home/upload), and add the link of the result to the request."
+    else:
+        result, alerts, answers = scan
+        if alerts:
+            first = f"**VirusTotal has {alerts} alerts out of {answers}** for {zip_link}: read [the result]({result}) before you send anything."
+        else:
+            first = f"Nothing to do for VirusTotal: [0 alerts out of {answers}]({result}), and the link is in the request."
+            checked, by_hand = f"- VirusTotal has [0 alerts out of {answers}]({result}) for the x64 zip.\n", ""
     title = f"RUSTY-RDC in the add-on list is {version}"
     body = f"""RUSTY-RDC {version}: [what changed]({OURS}/releases/tag/{tag}).
 
@@ -97,21 +124,20 @@ Only our entry changes: the version, the two zips with their SHA-256 and size, a
 - Every address of the entry answers.
 - The program in the x64 zip has the version {version}.
 - `cargo test -p rf-app --lib addons` passes with this entry in the list.
-
+{checked}
 **Tried by hand, on Windows 11 x64** (ticked only if done)
 
 - [ ] Update from the version before, in rustyfiles' window
 - [ ] Open
 - [ ] Remove
-- [ ] VirusTotal has a clean result for the x64 zip
-
+{by_hand}
 Not tried: Windows 10, an ARM64 PC.
 """
     link = f"{THEIRS}/compare/main...SimplementJohn:rustyfiles:{branch(tag)}?expand=1&title={quote(title)}&body={quote(body)}"
     issue = f"""The update to {version} for the add-on list of Rusty Files is ready and checked.
 
-1. Upload [the x64 zip]({OURS}/releases/download/{tag}/{ID}-{version}-addon-x64.zip) to [VirusTotal](https://www.virustotal.com/gui/home/upload).
-2. **[Open the filled-in request]({link})**, tick what you really tried, add the VirusTotal link, then click "Create pull request".
+1. {first}
+2. **[Open the filled-in request]({link})**, tick what you really tried, then click "Create pull request".
 3. Close this issue.
 """
     return title, issue
@@ -129,8 +155,8 @@ def main(arguments):
             Path(path).write_bytes(updated(text, version, zips(folder, version)).encode())
         case ["urls", path]:
             print("\n".join(urls(Path(path).read_bytes().decode())))
-        case ["request", tag, build]:
-            print(request(tag, build)[1])
+        case ["request", tag, build, *scan] if len(scan) < 2:
+            print(request(tag, build, scanned(scan[0]) if scan else None)[1])
         case _:
             raise SystemExit(__doc__)
 
