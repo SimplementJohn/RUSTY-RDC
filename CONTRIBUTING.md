@@ -1,6 +1,6 @@
 # Contributing to RUSTY-RDC
 
-Contributions are welcome, in English or French, written by hand or with AI agents. You answer for what you send: read it, run it, and say what you did not test.
+Contributions are welcome, in English, written by hand or with AI agents. You answer for what you send: read it, run it, and say what you did not test.
 
 ## Before you start
 

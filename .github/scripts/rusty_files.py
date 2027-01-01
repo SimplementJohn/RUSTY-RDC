@@ -108,11 +108,11 @@ Only our entry changes: the version, the two zips with their SHA-256 and size, a
 Not tried: Windows 10, an ARM64 PC.
 """
     link = f"{THEIRS}/compare/main...SimplementJohn:rustyfiles:{branch(tag)}?expand=1&title={quote(title)}&body={quote(body)}"
-    issue = f"""La mise à jour {version} pour la liste de Rusty Files est prête et vérifiée.
+    issue = f"""The update to {version} for the add-on list of Rusty Files is ready and checked.
 
-1. Dépose [le zip x64]({OURS}/releases/download/{tag}/{ID}-{version}-addon-x64.zip) sur [VirusTotal](https://www.virustotal.com/gui/home/upload).
-2. **[Ouvre la demande déjà remplie]({link})**, coche ce que tu as vraiment essayé, puis clique sur « Create pull request ».
-3. Ferme cette issue.
+1. Upload [the x64 zip]({OURS}/releases/download/{tag}/{ID}-{version}-addon-x64.zip) to [VirusTotal](https://www.virustotal.com/gui/home/upload).
+2. **[Open the filled-in request]({link})**, tick what you really tried, add the VirusTotal link, then click "Create pull request".
+3. Close this issue.
 """
     return title, issue
 
