@@ -529,7 +529,7 @@ RUSTY-RDC connects to the computers you ask for, pings the remote desktops once 
 
 ## Contributing
 
-Issues and pull requests are welcome, in English or in French. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then [GUARDRAILS.md](GUARDRAILS.md): what must match `mstsc`, and the rules for certificates and passwords.
+Issues and pull requests are welcome, in English. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then [GUARDRAILS.md](GUARDRAILS.md): what must match `mstsc`, and the rules for certificates and passwords.
 
 <a href="https://github.com/SimplementJohn/RUSTY-RDC/graphs/contributors"><img src="https://contrib.rocks/image?repo=SimplementJohn/RUSTY-RDC" alt="Contributors"></a>
 

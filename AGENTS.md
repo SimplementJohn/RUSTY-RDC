@@ -28,7 +28,8 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 
 ## Rules
 
-- Comments and code in English. Comments say why, not what.
+- The project is in English only: code, comments, commits, issues, pull requests, answers, documents, and what the workflows write. The one exception is the translations the program shows.
+- Comments in the code say why, not what.
 - Every text the user sees goes through `ui_kit::i18n::tr(french, english)`. Take the words from `mstsc`. Add the text to each file of `crates/win/languages`: English, a tab, the translation. A test finds what is missing.
 - `unsafe` lives in `crates/win` where possible, always with a `SAFETY` comment.
 - No password in a log, an error, a `Debug` output or a file. Certificates are never accepted without the user's choice.

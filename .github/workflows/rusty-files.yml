@@ -150,7 +150,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 .github/scripts/rusty_files.py request "$TAG" "$BUILD" > issue.md
-          title="Rusty Files : envoyer la ${TAG#v}"
+          title="Rusty Files: send ${TAG#v}"
           number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title \
             | jq -r --arg title "$title" 'map(select(.title == $title))[0].number // empty')"
           if [ -n "$number" ]; then
