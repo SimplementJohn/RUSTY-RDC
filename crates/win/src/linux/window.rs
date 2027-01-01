@@ -334,6 +334,11 @@ pub fn caret_blinks() -> bool {
     true
 }
 
+/// Not hidden by [`set_visible`].
+pub fn is_shown(hwnd: isize) -> bool {
+    on(hwnd).is_some_and(|(display, window)| display.is_mapped(window))
+}
+
 /// Shows a window in front, or hides it from the screen and the taskbar.
 pub fn set_visible(hwnd: isize, visible: bool) {
     let Some((display, window)) = on(hwnd) else { return };

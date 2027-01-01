@@ -1,7 +1,11 @@
 use win::{foreground, window};
 
 pub fn focus(hwnd: isize) {
-    foreground::bring(hwnd);
+    // `bring` also shows a hidden window. The main window hides when a session opens, before the focus comes back to it
+    // from the progress dialog: it must stay hidden.
+    if window::is_shown(hwnd) {
+        foreground::bring(hwnd);
+    }
 }
 
 /// Shows a new, hidden window over the middle of `owner`, with this client size in logical pixels.
