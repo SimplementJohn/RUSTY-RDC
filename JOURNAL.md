@@ -21,6 +21,9 @@ Where RUSTY-RDC stands, day by day. The newest first. The rules for keeping it a
 - The project is in English only: issues, pull requests, comments, documents and this journal, which was translated. The rule is in `AGENTS.md`. The program itself keeps its nine languages.
 - The issues that `rusty-files.yml` opens are in English too.
 - Open issues sorted: #80 (send 0.20.0) closed, 0.21.0 replaces it. #85 (send 0.21.0) stays open until the VirusTotal link is posted.
+- Report of a user on Linux, repaired: after opening a server from the Servers tab, the main window came back over the session. The closing "Connecting to" dialog gave the focus back to the main window, and on Linux that also showed it again. Windows does not do that.
+  - Tried in the real program with the SSH test server (Openbox, virtual screen): 3 times out of 3 in front before, 3 out of 3 hidden after. Cancelling a dialog still gives the focus back to the main window.
+  - Not tried: a Remote Desktop session, which takes the same path, and other window managers (GNOME, KDE).
 
 ## 2026-12-31
 
