@@ -59,6 +59,6 @@ GPUI and IronRDP are pinned to exact versions. Update them alone in a pull reque
 1. Set the version in the root `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and merge that as `chore(release): 0.2.0`. Lines that start with `- ` in the commit body become the highlights of the release.
 2. Tag that commit `v0.2.0` and push the tag. A tag with a dash, such as `v0.2.0-rc.1`, gives a pre-release.
 3. The Build workflow builds both `.exe` files and publishes them with notes, licenses, checksums and attestations. If a build fails, nothing is published.
-4. Once RUSTY-RDC is in the add-on list of Rusty Files, `rusty-files.yml` prepares the request for the new version and opens an issue here. Follow its link, tick what you tried, and send it. To run it again: `gh workflow run rusty-files.yml -f tag=v0.2.0`.
+4. Once RUSTY-RDC is in the add-on list of Rusty Files, `rusty-files.yml` prepares the request for the new version and opens an issue here. It also scans the x64 zip with VirusTotal, when the environment `rusty-files` has the secret `VIRUSTOTAL_API_KEY`. Follow the link of the issue, tick what you tried, and send it. To run it again: `gh workflow run rusty-files.yml -f tag=v0.2.0`.
 
 After the first stable release, a nightly pre-release is published for every day with changes on `main`.

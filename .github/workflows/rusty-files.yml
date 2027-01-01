@@ -106,8 +106,9 @@ jobs:
     name: Prepare the request
     needs: try
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # RUSTY_FILES_FORK_KEY lives in this environment, which only main may use. It writes to our fork of rustyfiles, nowhere else.
+    timeout-minutes: 40
+    # Both secrets live in this environment, which only main may use. RUSTY_FILES_FORK_KEY writes to our fork of rustyfiles,
+    # nowhere else. VIRUSTOTAL_API_KEY is the key of a free account of VirusTotal.
     environment: rusty-files
     permissions:
       contents: read
@@ -143,13 +144,40 @@ jobs:
           git show --stat
           git push -f origin HEAD
 
+      # Without the key or an answer, the issue asks the maintainer to do it by hand.
+      - name: Scan the x64 zip with VirusTotal
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] || { echo "::warning::VIRUSTOTAL_API_KEY is not set"; exit 0; }
+          zip="$(ls entry/zips/*-x64.zip)"
+          api=https://www.virustotal.com/api/v3
+          ask() { printf 'x-apikey: %s' "$KEY" | curl --proto '=https' --retry 5 -fsS -H @- "$@"; }
+          id="$(ask -F "file=@$zip" "$api/files" | jq -er .data.id)"
+          # Free accounts have 4 requests a minute.
+          for _ in $(seq 40); do
+            sleep 30
+            ask "$api/analyses/$id" > analysis.json
+            status="$(jq -r .data.attributes.status analysis.json)"
+            echo "$status"
+            if [ "$status" = completed ]; then
+              jq --arg sha256 "$(sha256sum "$zip" | cut -d ' ' -f 1)" '{sha256: $sha256, stats: .data.attributes.stats}' \
+                analysis.json | tee scan.json
+              exit 0
+            fi
+          done
+          echo "::warning::VirusTotal has no result yet"
+
       - name: Tell the maintainer
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          python3 .github/scripts/rusty_files.py request "$TAG" "$BUILD" > issue.md
+          python3 .github/scripts/rusty_files.py request "$TAG" "$BUILD" scan.json > issue.md
           title="Rusty Files: send ${TAG#v}"
           number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title \
             | jq -r --arg title "$title" 'map(select(.title == $title))[0].number // empty')"

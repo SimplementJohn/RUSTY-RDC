@@ -1,8 +1,10 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from rusty_files import OURS, request, updated, urls, version_of
+from rusty_files import OURS, request, scanned, updated, urls, version_of
 
 NEW = {"x64": ("c" * 64, 30), "arm64": ("d" * 64, 40)}
 
@@ -80,6 +82,37 @@ class RequestTests(unittest.TestCase):
         self.assertIn("- [ ] Open", query["body"][0])
         self.assertNotIn("[x]", query["body"][0])
         self.assertLess(len(link), 8000)
+        self.assertIn("- [ ] VirusTotal", query["body"][0])
+        self.assertIn("1. Upload [the x64 zip]", issue)
+
+    def scan(self, **stats):
+        everything = {"malicious": 0, "suspicious": 0, "undetected": 0, "harmless": 0, "timeout": 3, **stats}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "scan.json"
+            path.write_text(json.dumps({"sha256": "e" * 64, "stats": everything}))
+            return scanned(path)
+
+    def body(self, scan):
+        issue = request("v0.20.0", "https://build.example/1", scan)[1]
+        link = next(part for part in issue.split("(") if "/compare/" in part).split(")**")[0]
+        return issue, parse_qs(urlsplit(link).query)["body"][0]
+
+    def test_a_clean_scan_is_in_the_request(self):
+        issue, body = self.body(self.scan(undetected=54))
+        self.assertIn("- VirusTotal has [0 alerts out of 54](https://www.virustotal.com/gui/file/" + "e" * 64, body)
+        self.assertNotIn("[ ] VirusTotal", body)
+        self.assertIn("Nothing to do for VirusTotal", issue)
+
+    def test_an_alert_is_never_called_clean(self):
+        for stats in ({"malicious": 1, "undetected": 53}, {"suspicious": 1, "undetected": 53}):
+            issue, body = self.body(self.scan(**stats))
+            self.assertIn("**VirusTotal has 1 alerts out of 54**", issue)
+            self.assertIn("- [ ] VirusTotal", body)
+            self.assertNotIn("0 alerts", body)
+
+    def test_no_answer_is_not_a_clean_scan(self):
+        self.assertIsNone(self.scan())
+        self.assertIsNone(scanned("nowhere/scan.json"))
 
 
 if __name__ == "__main__":

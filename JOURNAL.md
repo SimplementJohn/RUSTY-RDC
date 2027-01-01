@@ -7,7 +7,7 @@ Where RUSTY-RDC stands, day by day. The newest first. The rules for keeping it a
 - **Published version**: 0.21.0.
 - **RUSTY-RDC is in the list of Rusty Files** since 2026-12-27, version 0.19.0, "experimental": [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870).
 - **Waiting for us**: the request for 0.21.0, [#8766](https://github.com/gelenmedya/rustyfiles/pull/8766), is read and found fine. Before the merge, its maintainer wants the VirusTotal link of the x64 zip. Followed in #85.
-- **Updates there**: `rusty-files.yml` prepares the request after each version and opens an issue here. John puts the zip on VirusTotal, ticks what he tried and sends it. Do not delete the fork `SimplementJohn/rustyfiles`.
+- **Updates there**: `rusty-files.yml` prepares the request after each version and opens an issue here. The zip goes to VirusTotal by itself once its key is set. John ticks what was tried and sends it. Do not delete the fork `SimplementJohn/rustyfiles`.
 - **Next, in order** (details in `ROADMAP.md`):
   1. [ ] Try it with real Windows servers: sign-in, certificates, resize, clipboard, sound, drives, printers, gateway, UDP, H.264
   2. [ ] Try it on Windows 10, an ARM PC, a PC without a graphics card
@@ -24,6 +24,8 @@ Where RUSTY-RDC stands, day by day. The newest first. The rules for keeping it a
 - Report of a user on Linux, repaired: after opening a server from the Servers tab, the main window came back over the session. The closing "Connecting to" dialog gave the focus back to the main window, and on Linux that also showed it again. Windows does not do that.
   - Tried in the real program with the SSH test server (Openbox, virtual screen): 3 times out of 3 in front before, 3 out of 3 hidden after. Cancelling a dialog still gives the focus back to the main window.
   - Not tried: a Remote Desktop session, which takes the same path, and other window managers (GNOME, KDE).
+
+- `rusty-files.yml` sends the x64 zip to VirusTotal and puts the result in the request. It needs the secret `VIRUSTOTAL_API_KEY` in the environment `rusty-files`; without it, the issue asks for the upload by hand, as before. The script has tests; the scan itself has not run yet.
 
 ## 2026-12-31
 
@@ -66,7 +68,7 @@ Where RUSTY-RDC stands, day by day. The newest first. The rules for keeping it a
 - Request to be added sent to Rusty Files: [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870).
 - First answer: interested, will read the code of 0.19.0. Asks for a VirusTotal result of the x64 zip, and "rustyfiles" in lowercase in our texts. Both are done and sent: 0 alerts out of 54.
 - A Rusty Files window with a local list looks like the real one: RUSTY-RDC was visible in it, then no longer. It was never in the official list before the request.
-- Updates at Rusty Files prepared by CI: after each version, `rusty-files.yml` checks the zips, changes our entry on our fork and opens an issue here with the request already filled in. John ticks what he tried and sends it. Script tried with the real files of 0.19.0; the whole workflow, not yet: it needs a version newer than 0.19.0. Its key, `RUSTY_FILES_FORK_KEY`, is in place: it writes only to the fork, and only `main` can use it.
+- Updates at Rusty Files prepared by CI: after each version, `rusty-files.yml` checks the zips, changes our entry on our fork and opens an issue here with the request already filled in. John ticks what was tried and sends it. Script tried with the real files of 0.19.0; the whole workflow, not yet: it needs a version newer than 0.19.0. Its key, `RUSTY_FILES_FORK_KEY`, is in place: it writes only to the fork, and only `main` can use it.
 - Request [#6870](https://github.com/gelenmedya/rustyfiles/pull/6870) accepted at 18:11. The sensitive parts of the code were read there (passwords, network, certificates, SSH, updates), not all of it, and no connection was tried.
 - Roadmap updated: a "Now" part says what to do first.
 - This journal starts.
